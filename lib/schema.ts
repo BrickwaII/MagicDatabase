@@ -3,7 +3,7 @@
 // sheet; reads map columns by header name so a reordered sheet still works.
 
 export const TABS = {
-  Players: ["player_id", "display_name", "email", "role", "active", "avatar"],
+  Players: ["player_id", "display_name", "email", "role", "active", "avatar", "avatar_crop"],
   Decks: [
     "deck_id",
     "owner_player_id",
@@ -67,6 +67,8 @@ export interface Player {
   active: boolean;
   /** Profile picture: a Scryfall card image the player picked ("" = none yet). */
   avatar: string;
+  /** How the picture sits in its circle: "x,y,zoom" (x/y 0–100 %, zoom 1–4); "" = centred. */
+  avatar_crop: string;
 }
 
 export interface Deck {
@@ -197,6 +199,7 @@ export const parse = {
     role: oneOf(r.role, ["player", "admin"] as const, "player"),
     active: r.active === undefined || r.active === "" ? true : bool(r.active),
     avatar: r.avatar ?? "",
+    avatar_crop: r.avatar_crop ?? "",
   }),
   deck: (r: RawRow): Deck => ({
     deck_id: r.deck_id ?? "",

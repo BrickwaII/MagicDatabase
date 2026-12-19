@@ -147,10 +147,10 @@ export async function bulkLinkAction(items: { deck_id: string; links: CommanderL
 }
 
 /** Profile page: save the picked profile picture. */
-export async function setAvatarAction(playerId: string, image: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function setAvatarAction(playerId: string, image: string, crop = ""): Promise<{ ok: true } | { ok: false; error: string }> {
   const actor = await requirePlayer();
   try {
-    await setPlayerAvatar(playerId, image, actor);
+    await setPlayerAvatar(playerId, image, actor, crop);
   } catch (e) {
     if (e instanceof AppError) return { ok: false, error: e.message };
     throw e;

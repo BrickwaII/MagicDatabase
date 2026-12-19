@@ -29,3 +29,13 @@ describe("ago", () => {
     ]);
   });
 });
+
+describe("profile picture framing", () => {
+  it("treats a blank or broken position as centred, unzoomed", async () => {
+    const { parseCrop, cropToString } = await import("@/components/Avatar");
+    expect(parseCrop("")).toEqual({ x: 50, y: 50, zoom: 1 });
+    expect(parseCrop(undefined)).toEqual({ x: 50, y: 50, zoom: 1 });
+    expect(parseCrop("30,abc,2")).toEqual({ x: 50, y: 50, zoom: 1 });
+    expect(parseCrop(cropToString({ x: 30, y: 20, zoom: 1.5 }))).toEqual({ x: 30, y: 20, zoom: 1.5 });
+  });
+});

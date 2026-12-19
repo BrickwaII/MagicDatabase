@@ -119,7 +119,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
     start(async () => {
       const res = await addPlayerAction(name);
       if (!res.ok) return setError(res.error);
-      setPlayers((ps) => [...ps, { player_id: res.id, display_name: name.trim(), email: "", role: "player", active: true, avatar: "" }]);
+      setPlayers((ps) => [...ps, { player_id: res.id, display_name: name.trim(), email: "", role: "player", active: true, avatar: "", avatar_crop: "" }]);
       setSeat(seat, { player_id: res.id, deck_id: "" });
       setNewPlayer(null);
     });

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DeckArt } from "@/components/DeckArt";
+import { Avatar } from "@/components/Avatar";
 import { requirePlayer } from "@/lib/auth";
 import { listDeckCommanders, listDecks, listGames, listPlayers } from "@/lib/data";
 import { deckImages, deckRecords } from "@/lib/deckView";
@@ -11,7 +11,10 @@ export default async function Players() {
   const images = deckImages(cmds);
   const rows = players.map((p) => {
     const theirs = decks.filter((d) => d.owner_player_id === p.player_id);
-    const top = [...theirs].sort((a, b) => (records.get(b.deck_id)?.games ?? 0) - (records.get(a.deck_id)?.games ?? 0))[0];
+    // Fallback picture: their most-played deck that has a linked commander.
+    const top = [...theirs]
+      .filter((d) => images.get(d.deck_id)?.length)
+      .sort((a, b) => (records.get(b.deck_id)?.games ?? 0) - (records.get(a.deck_id)?.games ?? 0))[0];
     const played = games.filter((g) => g.seats.some((s) => s.player_id === p.player_id)).length;
     return { p, decks: theirs.length, top, played };
   });
@@ -22,7 +25,7 @@ export default async function Players() {
       <div className="player-grid">
         {rows.map(({ p, decks: n, top, played }) => (
           <Link key={p.player_id} href={`/players/${p.player_id}`} className="card player-card">
-            <DeckArt images={p.avatar ? [p.avatar] : top ? (images.get(top.deck_id) ?? []).slice(0, 1) : []} colors={top?.colors ?? ""} name={p.display_name} />
+            <Avatar src={p.avatar || (top ? (images.get(top.deck_id)?.[0] ?? "") : "")} crop={p.avatar ? p.avatar_crop : ""} size={64} />
             <div>
               <strong>{p.display_name}</strong>
               <div className="small muted">

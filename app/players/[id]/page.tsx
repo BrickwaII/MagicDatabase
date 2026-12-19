@@ -76,6 +76,7 @@ export default async function PlayerPage({
           <AvatarPicker
             playerId={id}
             avatar={player.avatar}
+            crop={player.avatar_crop}
             fallback={
               [...tiles]
                 .sort((a, b) => b.games - a.games)

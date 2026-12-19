@@ -256,10 +256,9 @@ a.deck-link { color: inherit; }
 .player-card:hover { text-decoration: none; border-color: var(--accent); }
 .player-card .deck-art { width: 92px; flex: none; border-radius: 8px; }
 .avatar-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
-.avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; display: block; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+.avatar { flex: none; border-radius: 50%; background-color: var(--surface-2); background-repeat: no-repeat; display: block; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
 .avatar.empty { background: var(--surface-2); }
 .avatar-panel { position: absolute; top: 110px; left: 0; z-index: 30; width: min(640px, 90vw); }
-.player-card .deck-art { width: 64px; height: 64px; aspect-ratio: 1; border-radius: 50%; }
 .bulk-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); }
 .bulk-row { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .bulk-row.on { border-color: var(--accent); }
@@ -276,3 +275,6 @@ a.deck-link { color: inherit; }
 .badge.kind-bracket, .badge.kind-power { background: #efe3ff; color: #5b2a9e; }
 .badge.kind-commander { background: #ffe9d6; color: #8a4300; }
 .badge.kind-list { background: #ddf2e4; color: #1d6b3a; }
+.framer { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.framer-stage { cursor: grab; touch-action: none; user-select: none; border-radius: 50%; }
+.framer-stage:active { cursor: grabbing; }

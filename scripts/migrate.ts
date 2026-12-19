@@ -282,10 +282,11 @@ async function main() {
 
   // Commanders: keep the new sheet's links for decks it already has.
   const curatedDecks = new Set(current.cmds.filter((c) => c.scryfall_oracle_id).map((c) => c.deck_id));
+  const seenSlot = new Set<string>();
   const cmds = [
     ...res.deckCommanders.filter((c) => !curatedDecks.has(c.deck_id)),
     ...current.cmds.filter((c) => curatedDecks.has(c.deck_id) || !res.decks.some((d) => d.deck_id === c.deck_id)),
-  ];
+  ].filter((c) => !seenSlot.has(`${c.deck_id}#${c.slot}`) && seenSlot.add(`${c.deck_id}#${c.slot}`)); // never two rows for one slot
   for (const d of decks) if (curatedDecks.has(d.deck_id)) d.commander_status = current.decks.find((x) => x.deck_id === d.deck_id)?.commander_status ?? d.commander_status;
 
   const mergeLookups = (a: typeof res.rules, b: typeof res.rules) => [...b, ...a.filter((x) => !b.some((y) => y.id === x.id))];

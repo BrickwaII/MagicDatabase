@@ -113,9 +113,11 @@ export async function getDeck(id: string): Promise<Deck | null> {
 }
 
 export async function listDeckCommanders(deckId?: string): Promise<DeckCommander[]> {
+  // One row per deck and slot: if a sheet ever holds a duplicate, the first one wins.
+  const seen = new Set<string>();
   return (await rows("DeckCommanders"))
     .map((r) => parse.deckCommander(r.data))
-    .filter((c) => !deckId || c.deck_id === deckId)
+    .filter((c) => (!deckId || c.deck_id === deckId) && !seen.has(`${c.deck_id}#${c.slot}`) && seen.add(`${c.deck_id}#${c.slot}`))
     .sort((a, b) => a.slot - b.slot);
 }
 
@@ -550,7 +552,7 @@ export async function upsertPlayer(
     if (before.player_id === actor.player_id && (input.role !== "admin" || !input.active)) {
       throw new AppError("You can't remove your own admin access");
     }
-    const next: Player = { ...before, display_name: name, email, role: input.role, active: input.active, avatar: "" };
+    const next: Player = { ...before, display_name: name, email, role: input.role, active: input.active, avatar: "", avatar_crop: "" };
     await store.updateRow("Players", row.index, serialize.player(next));
     invalidate("Players");
     await audit(actor, "player", next.player_id, "update", before, next);
@@ -559,7 +561,7 @@ export async function upsertPlayer(
   let id = slugify(name);
   const taken = new Set([...players.map((p) => p.player_id), GUEST_PLAYER_ID.toLowerCase()]);
   for (let i = 2; taken.has(id); i++) id = `${slugify(name)}-${i}`;
-  const p: Player = { player_id: id, display_name: name, email, role: input.role, active: input.active, avatar: "" };
+  const p: Player = { player_id: id, display_name: name, email, role: input.role, active: input.active, avatar: "", avatar_crop: "" };
   await store.appendRows("Players", [serialize.player(p)]);
   invalidate("Players");
   await audit(actor, "player", id, "create", undefined, p);
@@ -744,17 +746,18 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
 }
 
 /** A player picks their own profile picture (admins can set anyone's). Scryfall images only. */
-export async function setPlayerAvatar(playerId: string, image: string, actor: Player): Promise<Player> {
+export async function setPlayerAvatar(playerId: string, image: string, actor: Player, crop = ""): Promise<Player> {
+  if (crop && !/^\d{1,3}(\.\d+)?,\d{1,3}(\.\d+)?,[1-4](\.\d+)?$/.test(crop)) throw new AppError("Bad picture position");
   if (actor.player_id !== playerId && !isAdmin(actor)) throw new AppError("You can only change your own picture");
   if (image && !image.startsWith("https://cards.scryfall.io/")) throw new AppError("Pictures must come from Scryfall");
   const store = getStore();
   const row = (await store.getRows("Players")).find((r) => r.data.player_id === playerId);
   if (!row) throw new AppError("Unknown player");
   const before = parse.player(row.data);
-  const next = { ...before, avatar: image };
+  const next = { ...before, avatar: image, avatar_crop: image ? crop : "" };
   await store.updateRow("Players", row.index, serialize.player(next));
   invalidate("Players");
-  await audit(actor, "player", playerId, "avatar", { avatar: before.avatar }, { avatar: image });
+  await audit(actor, "player", playerId, "avatar", { avatar: before.avatar, crop: before.avatar_crop }, { avatar: image, crop });
   return next;
 }
 
@@ -774,7 +777,7 @@ export async function addPlayerQuick(displayName: string, actor: Player): Promis
   let id = slugify(name);
   const taken = new Set([...players.map((p) => p.player_id), GUEST_PLAYER_ID.toLowerCase()]);
   for (let i = 2; taken.has(id); i++) id = `${slugify(name)}-${i}`;
-  const p: Player = { player_id: id, display_name: name, email: "", role: "player", active: true, avatar: "" };
+  const p: Player = { player_id: id, display_name: name, email: "", role: "player", active: true, avatar: "", avatar_crop: "" };
   await store.appendRows("Players", [serialize.player(p)]);
   invalidate("Players");
   await audit(actor, "player", id, "create", undefined, p);

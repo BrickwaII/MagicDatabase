@@ -30,10 +30,10 @@ import { serialize, type Player } from "@/lib/schema";
 import { setStore } from "@/lib/store";
 import { LocalStore } from "@/lib/store/local";
 
-const henry: Player = { player_id: "henry", display_name: "Henry", email: "h@x.com", role: "admin", active: true, avatar: "" };
-const sam: Player = { player_id: "sam", display_name: "Sam", email: "s@x.com", role: "player", active: true, avatar: "" };
-const alex: Player = { player_id: "alex", display_name: "Alex", email: "a@x.com", role: "player", active: true, avatar: "" };
-const kim: Player = { player_id: "kim", display_name: "Kim", email: "k@x.com", role: "player", active: true, avatar: "" };
+const henry: Player = { player_id: "henry", display_name: "Henry", email: "h@x.com", role: "admin", active: true, avatar: "", avatar_crop: "" };
+const sam: Player = { player_id: "sam", display_name: "Sam", email: "s@x.com", role: "player", active: true, avatar: "", avatar_crop: "" };
+const alex: Player = { player_id: "alex", display_name: "Alex", email: "a@x.com", role: "player", active: true, avatar: "", avatar_crop: "" };
+const kim: Player = { player_id: "kim", display_name: "Kim", email: "k@x.com", role: "player", active: true, avatar: "", avatar_crop: "" };
 
 let store: LocalStore;
 
@@ -134,7 +134,7 @@ describe("decks and players", () => {
 
   it("lets any player add a newcomer, then add a deck for them", async () => {
     const adam = await addPlayerQuick("  Adam  ", sam);
-    expect(adam).toMatchObject({ player_id: "adam", display_name: "Adam", email: "", role: "player", active: true, avatar: "" });
+    expect(adam).toMatchObject({ player_id: "adam", display_name: "Adam", email: "", role: "player", active: true, avatar: "", avatar_crop: "" });
     await expect(addPlayerQuick("adam", alex)).rejects.toThrow(/already a player/);
     await expect(addPlayerQuick("Random", alex)).rejects.toThrow(/Guest/);
     // Adam has no login, so Sam may add his deck; Alex has one, so Sam may not add Alex's.

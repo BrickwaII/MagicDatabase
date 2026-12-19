@@ -285,7 +285,7 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
   for (const [lower, display] of playerNames) {
     let id = slugify(display);
     for (let i = 2; players.some((p) => p.player_id === id); i++) id = `${slugify(display)}-${i}`;
-    players.push({ player_id: id, display_name: display, email: "", role: "player", active: true, avatar: "" });
+    players.push({ player_id: id, display_name: display, email: "", role: "player", active: true, avatar: "", avatar_crop: "" });
     idByName.set(lower, id);
   }
   const playerId = (name: string) => {
@@ -295,7 +295,7 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
     if (!idByName.has(t.toLowerCase())) {
       addName(t);
       const id = slugify(t);
-      players.push({ player_id: id, display_name: t, email: "", role: "player", active: true, avatar: "" });
+      players.push({ player_id: id, display_name: t, email: "", role: "player", active: true, avatar: "", avatar_crop: "" });
       idByName.set(t.toLowerCase(), id);
       warnings.push(`Player "${t}" appears in Games but not in the Decks header; added.`);
     }

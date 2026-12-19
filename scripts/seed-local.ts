@@ -7,10 +7,10 @@ import { serialize, type Game, type GameSeat } from "../lib/schema";
 async function main() {
   const store = new LocalStore();
   const players = [
-    { player_id: "henry", display_name: "Henry", email: "henry@example.com", role: "admin" as const, active: true, avatar: "" },
-    { player_id: "sam", display_name: "Sam", email: "sam@example.com", role: "player" as const, active: true, avatar: "" },
-    { player_id: "alex", display_name: "Alex", email: "alex@example.com", role: "player" as const, active: true, avatar: "" },
-    { player_id: "jordan", display_name: "Jordan", email: "", role: "player" as const, active: true, avatar: "" },
+    { player_id: "henry", display_name: "Henry", email: "henry@example.com", role: "admin" as const, active: true, avatar: "", avatar_crop: "" },
+    { player_id: "sam", display_name: "Sam", email: "sam@example.com", role: "player" as const, active: true, avatar: "", avatar_crop: "" },
+    { player_id: "alex", display_name: "Alex", email: "alex@example.com", role: "player" as const, active: true, avatar: "", avatar_crop: "" },
+    { player_id: "jordan", display_name: "Jordan", email: "", role: "player" as const, active: true, avatar: "", avatar_crop: "" },
   ];
   const decks = [
     ["d_henry_tifa", "henry", "Tifa", "WRG"],

@@ -23,7 +23,7 @@ async function main() {
       console.log(`Made ${p.display_name} (${email}) an admin.`);
     } else {
       await store.appendRows("Players", [
-        serialize.player({ player_id: slugify(name), display_name: name, email, role: "admin", active: true, avatar: "" }),
+        serialize.player({ player_id: slugify(name), display_name: name, email, role: "admin", active: true, avatar: "", avatar_crop: "" }),
       ]);
       console.log(`Added ${name} (${email}) as admin.`);
     }
