@@ -191,12 +191,12 @@ Decks:,🟥Iron Man,🟥Iron Man
 ,,Henry,🟦Iron Man,
 `);
   const res = migrate({ games, decks });
-  it("keeps them as separate decks with unique names per owner", () => {
+  it("keeps them as separate decks told apart by colour", () => {
     const henry = res.decks.filter((d) => d.owner_player_id === "henry");
     expect(henry.map((d) => [d.deck_id, d.name, d.colors])).toEqual([
-      ["d_henry_iron-man", "Iron Man (R)", "R"],
-      ["d_henry_iron-man-ur", "Iron Man (UR)", "UR"],
-      ["d_henry_iron-man-u", "Iron Man (U)", "U"],
+      ["d_henry_iron-man", "Iron Man", "R"],
+      ["d_henry_iron-man-ur", "Iron Man", "UR"],
+      ["d_henry_iron-man-u", "Iron Man", "U"],
     ]);
     expect(res.decks.find((d) => d.owner_player_id === "sam")!.name).toBe("Iron Man");
     expect(res.seats.map((s) => s.deck_id)).toEqual(["d_henry_iron-man-ur", "d_sam_iron-man", "d_henry_iron-man-u"]);

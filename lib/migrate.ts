@@ -299,8 +299,8 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
     const nameKey = `${owner}|${name.toLowerCase()}`;
     const existing = deckByOwnerName.get(nameKey);
     // Same owner and name: the same deck, unless the colors differ (Henry has a
-    // red, a blue and a blue-red "Iron Man"). Those stay separate decks, named
-    // "Iron Man (R)", "Iron Man (U)", … because a deck name is unique per owner.
+    // red, a blue and a blue-red "Iron Man"). Those stay separate decks with the
+    // same name; the colours tell them apart.
     const variant = existing && colors && existing.colors !== colors;
     const same = variant ? deckByOwnerName.get(`${nameKey}|${colors}`) : existing;
     if (same) {
@@ -311,11 +311,10 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
     let id = base;
     for (let i = 2; decks.some((d) => d.deck_id === id); i++) id = `${base}-${i}`;
     if (!colors) warnings.push(`Deck "${raw}" (${owner}) has no color emoji; colors left as C.`);
-    if (variant && !existing.name.endsWith(`(${existing.colors})`)) existing.name = `${existing.name} (${existing.colors})`;
     const deck: Deck = {
       deck_id: id,
       owner_player_id: owner,
-      name: variant ? `${name} (${colors})` : name,
+      name,
       colors: colors || "C",
       bracket: "",
       notes: "",
@@ -489,12 +488,8 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
   // Otherwise "Kratos/Atreus" style names are read as two partner commanders.
   const deckCommanders: DeckCommander[] = [];
   for (const d of decks) {
-    const name = d.name.replace(/\s*\([WUBRGC]+\)$/, ""); // "Iron Man (UR)" -> "Iron Man"
-    const seed =
-      opts.commanderSeeds?.[`${d.owner_player_id}|${d.name}`] ??
-      opts.commanderSeeds?.[`${d.owner_player_id}|${name}`] ??
-      opts.commanderSeeds?.[name];
-    const names = (seed ?? name)
+    const seed = opts.commanderSeeds?.[`${d.owner_player_id}|${d.name}`] ?? opts.commanderSeeds?.[d.name];
+    const names = (seed ?? d.name)
       .split("/")
       .map((s) => s.trim())
       .filter(Boolean)

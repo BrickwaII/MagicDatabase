@@ -30,7 +30,7 @@ The design is in Henry's Claude Doc **"Commander Tracker: Build Plan"**: https:/
 | Old sheet migration | **Dry run done 2026-12-19** from CSVs in `C:\Users\henry\magic-export\`: with the default settings (typed brackets only, untagged games pass the bracket filter), all 21 players match the old Player Statistics tab, and 61 of Henry's 62 deck rows do. The one difference is Iron Man (R) at 10 vs 11, which is the dropped 2-player game. 174 of 261 decks auto-linked to Scryfall; 87 are left unresolved for the admin queue. Not written to any sheet yet. |
 
 **Done in the first local session (2026-12-19):** §6 steps 1 and 2. Findings beyond §5:
-- Henry has three different "Iron Man" decks (🟥, 🟦, 🟦🟥). Same owner + same name + different colours now import as separate decks named "Iron Man (R)" etc. (deck names are unique per owner).
+- Henry has three different "Iron Man" decks (🟥, 🟦, 🟦🟥). Same owner + same name + different colours import as separate decks with the same name; the colours tell them apart.
 - The old **deck** table lists the *Selected Player*'s decks (Henry), keyed by the whole colour+name cell, and its formulas ignore the pod-size and bracket filters (only rules/players apply). The player table applies all four.
 - The sheet's filters now also ignore **Kingdoms**; the labels are "Number of Players Included" and "Brackets Included".
 - Scryfall returns 429 at 120 ms spacing; the script now waits 550 ms and backs off on 429 (a full run takes about 3 minutes).
@@ -121,7 +121,9 @@ tests/                  stats, data layer (on a temp LocalStore), migrate, scryf
 - Draws and unfinished games are saved, but no stat counts them. Only `approved` + `won` games count.
 - Guests: player_id `RANDOM`, no deck, untracked in tables, hidden by default in stats filters.
 - Stats filters: pod size, brackets (a game counts if it has any selected bracket), ignored rules, hidden players.
-- Decks are keyed by owner, so duplicate names across owners are fine. A deck name must be unique per owner.
+- Decks are keyed by owner, so duplicate names across owners are fine. One owner can reuse a name only in different colours (name + colours is unique per owner).
+- Colour order everywhere (Decks page sort, pip drawing) follows the old sheet's Extras tab: `lib/colors.ts`.
+- Decks page: the player picker and "Show retired" apply immediately; every column header sorts (numbers biggest-first on the first click, others A→Z / colour order), and a second click reverses.
 - Players are matched to logins by email. There's no separate invite list: an active player with an email can sign in.
 - Every write appends to AuditLog.
 

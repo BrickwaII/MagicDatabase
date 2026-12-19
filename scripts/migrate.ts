@@ -200,7 +200,7 @@ async function main() {
   // Decks: the old table lists the selected player's decks, keyed by the
   // whole "🟦🟥Iron Man" cell, counting the games that player piloted them.
   const selected = nameToId.get(oldFilter.selectedPlayer.toLowerCase()) ?? "";
-  const deckKey = (colors: string, name: string) => `${colors}|${name.replace(/\s*\([WUBRGC]+\)$/, "").toLowerCase()}`;
+  const deckKey = (colors: string, name: string) => `${colors}|${name.toLowerCase()}`;
   const deckById = new Map(res.decks.map((d) => [d.deck_id, d]));
   const byName = new Map<string, { games: number; wins: number; lastPlayed: string }>();
   // Its formulas ignore the pod-size and bracket filters (checked against the real sheet: a

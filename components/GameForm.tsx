@@ -164,7 +164,7 @@ export function GameForm({ players, decks, winConditions, rules, meId, gameId, r
                     <optgroup label="Borrowed">
                       {others.map((d) => (
                         <option key={d.deck_id} value={d.deck_id}>
-                          {d.name} ({playerName(d.owner_player_id)})
+                          {d.name} ({d.colors}, {playerName(d.owner_player_id)})
                         </option>
                       ))}
                     </optgroup>

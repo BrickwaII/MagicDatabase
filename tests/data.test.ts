@@ -108,8 +108,10 @@ describe("games", () => {
 });
 
 describe("decks and players", () => {
-  it("allows the same deck name for different owners but not the same owner", async () => {
-    await expect(createDeck({ owner_player_id: "sam", name: "tidus" }, sam)).rejects.toThrow(/already has/);
+  it("allows the same deck name for different owners, or the same owner in other colours", async () => {
+    await expect(createDeck({ owner_player_id: "sam", name: "tidus", colors: "UW" }, sam)).rejects.toThrow(/already has/);
+    const red = await createDeck({ owner_player_id: "sam", name: "Tidus", colors: "R" }, sam);
+    expect(red).toMatchObject({ name: "Tidus", colors: "R" });
     await expect(createDeck({ owner_player_id: "alex", name: "Other" }, sam)).rejects.toThrow(/own decks/);
     const d = await createDeck(
       { owner_player_id: "sam", name: "Thras", colors: "", commanders: [{ role: "commander", scryfall_oracle_id: "abc", card_name: "Thrasios" }] },

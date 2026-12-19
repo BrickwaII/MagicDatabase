@@ -1,5 +1,7 @@
+import { colorSequence } from "@/lib/colors";
+
 export function Pips({ colors }: { colors: string }) {
-  const list = (colors || "C").split("").filter((c) => "WUBRGC".includes(c));
+  const list = colorSequence(colors).split("");
   return (
     <span className="pips" aria-label={`Colors: ${colors || "C"}`}>
       {list.map((c, i) => (

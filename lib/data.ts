@@ -398,11 +398,15 @@ function normalizeCommanders(deckId: string, cmds: z.infer<typeof commanderInput
   return out;
 }
 
-async function assertUniqueDeckName(owner: string, name: string, exceptId?: string) {
+/** A player can have decks with the same name (a red and a blue "Iron Man"), but not in the same colours. */
+async function assertUniqueDeckName(owner: string, name: string, colors: string, exceptId?: string) {
   const clash = (await listDecks({ owner, includeInactive: true })).find(
-    (d) => d.deck_id !== exceptId && d.name.trim().toLowerCase() === name.trim().toLowerCase(),
+    (d) =>
+      d.deck_id !== exceptId &&
+      d.name.trim().toLowerCase() === name.trim().toLowerCase() &&
+      normalizeColors(d.colors) === normalizeColors(colors),
   );
-  if (clash) throw new AppError(`That player already has a deck called ${clash.name}`);
+  if (clash) throw new AppError(`That player already has a ${clash.colors} deck called ${clash.name}`);
 }
 
 async function replaceCommanders(deckId: string, cmds: DeckCommander[]) {
@@ -418,7 +422,7 @@ export async function createDeck(input: DeckInput, actor: Player): Promise<Deck>
   const d = parsed.data;
   if (!canEditDeck(actor, d)) throw new AppError("You can only add your own decks");
   if (!(await getPlayer(d.owner_player_id))) throw new AppError("Unknown owner");
-  await assertUniqueDeckName(d.owner_player_id, d.name);
+  await assertUniqueDeckName(d.owner_player_id, d.name, d.colors);
   const deck_id = newId("d");
   const cmds = normalizeCommanders(deck_id, d.commanders);
   const deck: Deck = {
@@ -448,7 +452,7 @@ export async function updateDeck(id: string, input: DeckInput & { active?: boole
   if (!row) throw new AppError("Deck not found");
   const before = parse.deck(row.data);
   if (!canEditDeck(actor, before) || !canEditDeck(actor, d)) throw new AppError("You can only edit your own decks");
-  await assertUniqueDeckName(d.owner_player_id, d.name, id);
+  await assertUniqueDeckName(d.owner_player_id, d.name, d.colors, id);
   const cmds = normalizeCommanders(id, d.commanders);
   const next: Deck = {
     ...before,

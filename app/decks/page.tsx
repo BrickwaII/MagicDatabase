@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Pips } from "@/components/Pips";
+import { DeckFilters, DecksTable, type DeckRow } from "@/components/DecksTable";
 import { requirePlayer } from "@/lib/auth";
 import { listDeckCommanders, listDecks, listGames, listPlayers } from "@/lib/data";
 import { canEditDeck } from "@/lib/permissions";
@@ -27,6 +27,19 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     totals.set(s.deck_id, { games: t.games + s.games, wins: t.wins + s.wins });
   }
   const name = (id: string) => players.find((p) => p.player_id === id)?.display_name ?? id;
+  const rows: DeckRow[] = decks.map((d) => ({
+    deck_id: d.deck_id,
+    name: d.name,
+    colors: d.colors,
+    owner: name(d.owner_player_id),
+    commander: (cmdsByDeck.get(d.deck_id) ?? []).join(" + "),
+    unresolved: d.commander_status === "unresolved",
+    bracket: d.bracket,
+    games: totals.get(d.deck_id)?.games ?? 0,
+    wins: totals.get(d.deck_id)?.wins ?? 0,
+    active: d.active,
+    canEdit: canEditDeck(me, d),
+  }));
 
   return (
     <div className="stack">
@@ -36,63 +49,12 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
           + Add deck
         </Link>
       </div>
-      <form className="row" method="get">
-        <select name="owner" defaultValue={owner}>
-          <option value="all">Everyone</option>
-          {players.map((p) => (
-            <option key={p.player_id} value={p.player_id}>
-              {p.display_name}
-            </option>
-          ))}
-        </select>
-        <label className="row small">
-          <input type="checkbox" name="retired" value="1" defaultChecked={!!sp.retired} /> Show retired
-        </label>
-        <button type="submit">Show</button>
-      </form>
-      <div className="table-wrap card" style={{ padding: 0 }}>
-        <table>
-          <thead>
-            <tr>
-              <th>Deck</th>
-              {owner === "all" && <th>Owner</th>}
-              <th>Commander</th>
-              <th className="num">Bracket</th>
-              <th className="num">Games</th>
-              <th className="num">Win %</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {decks.map((d) => {
-              const t = totals.get(d.deck_id);
-              return (
-                <tr key={d.deck_id} style={{ opacity: d.active ? 1 : 0.55 }}>
-                  <td>
-                    <Pips colors={d.colors} /> <strong>{d.name}</strong>
-                  </td>
-                  {owner === "all" && <td>{name(d.owner_player_id)}</td>}
-                  <td>
-                    {(cmdsByDeck.get(d.deck_id) ?? []).join(" + ") || <span className="muted">—</span>}
-                    {d.commander_status === "unresolved" && <span className="badge pending"> unlinked</span>}
-                  </td>
-                  <td className="num">{d.bracket || "—"}</td>
-                  <td className="num">{t?.games ?? 0}</td>
-                  <td className="num">{t?.games ? `${Math.round((t.wins / t.games) * 100)}%` : "—"}</td>
-                  <td>{canEditDeck(me, d) && <Link href={`/decks/${d.deck_id}`}>Edit</Link>}</td>
-                </tr>
-              );
-            })}
-            {decks.length === 0 && (
-              <tr>
-                <td colSpan={7} className="muted">
-                  No decks yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DeckFilters
+        owner={owner}
+        retired={!!sp.retired}
+        players={players.map((p) => ({ id: p.player_id, name: p.display_name }))}
+      />
+      <DecksTable rows={rows} showOwner={owner === "all"} />
     </div>
   );
 }
