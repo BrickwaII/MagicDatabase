@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "@/lib/csv";
-import { migrate, parseDate, splitDeckCell } from "@/lib/migrate";
+import { migrate, parseDate, readOldDeckTable, readOldFilters, splitDeckCell } from "@/lib/migrate";
 
 describe("deck cells", () => {
   it("splits emoji color identity from the nickname", () => {
@@ -64,5 +64,141 @@ Alex,,
     const s3 = res.seats.filter((s) => s.game_id === res.games[2].game_id);
     expect(s3.map((s) => s.player_id)).toEqual(["sam", "alex", "henry"]);
     expect(s3[0].is_winner).toBe(true);
+  });
+});
+
+describe("migrate: the real Magic Records layout", () => {
+  // Decks tab: column A holds row labels; a "/" in a name is a partner pair.
+  const decks = parseCsv(`Player:,Henry,Sam,Alex
+Decks:,🟦🟥⬜Kratos/Atreus,⬜🟦Tidus,🟦🟩Kilo
+,🟥🟩⬜Tifa,,
+`);
+  // Real headers, helper columns on the right, turn order = row order, a guest
+  // winner written as RANDOM_SeatN, and placeholder future rows with no players.
+  const header =
+    "Date,#,Players (In Turn Order),Decks,Winner,Bracket(s),Win Condition(s),Additional Rules(s),Notes,Player #,Winner #,DateFilled,Game#Filled,PlayersFilled,WinnerFilled,BracketFilled,RulesFilled,PlayerCountFilled,SeatNumber";
+  const games = parseCsv(`${header}
+1/3/2026,1,Henry,🟥🟩⬜Tifa,Henry,3,Combat Damage,Last Player Treasure,,1,1,x,x,x,x,x,x,x,x
+,,Sam,⬜🟦Tidus,,,,,,2,0,x,x,x,x,x,x,x,x
+,,Alex,🟦🟩Kilo,,,,,,3,0,x,x,x,x,x,x,x,x
+1/3/2026,2,Alex,🟦🟩Kilo,RANDOM_Seat2,,Combo,,,1,0,x,x,x,x,x,x,x,x
+,,RANDOM,,,,,,,2,1,x,x,x,x,x,x,x,x
+,,Henry,🟦🟥⬜Kratos/Atreus,,,,,,3,0,x,x,x,x,x,x,x,x
+1/4/2026,1,Sam,⬜🟦Tidus,Sam,4,Combat Damage,,,1,1,x,x,x,x,x,x,x,x
+,,Henry,🟥🟩⬜Tifa,,,,,,2,0,x,x,x,x,x,x,x,x
+,,Alex,🟦🟩Kilo,,,,,,3,0,x,x,x,x,x,x,x,x
+1/5/2026,1,Sam,⬜🟦Tidus,Alex,,Combo,,,1,0,x,x,x,x,x,x,x,x
+,,Alex,🟦🟩Kilo,,,,,,2,1,x,x,x,x,x,x,x,x
+1/6/2026,1,,,,,,,,,,,,,,,,,
+1/6/2026,2,,,,,,,,,,,,,,,,,
+`);
+  const data = parseCsv(`,,,
+,Players,Win Conditions,Additional Rules
+,Henry,Combat Damage,Planeschase
+,Sam,Combo,Last Player Treasure
+`);
+  const res = migrate({ games, decks, data });
+  const seatsOf = (i: number) => res.seats.filter((s) => s.game_id === res.games[i].game_id);
+
+  it("ignores the Player:/Decks: label column", () => {
+    expect(res.players.map((p) => p.player_id)).toEqual(["henry", "sam", "alex"]);
+    expect(res.decks.filter((d) => d.owner_player_id === "henry").map((d) => d.name).sort()).toEqual(["Kratos/Atreus", "Tifa"]);
+  });
+
+  it("reads the real header row and skips placeholder rows silently", () => {
+    expect(res.games).toHaveLength(4);
+    expect(res.games.map((g) => [g.date, g.day_game_no])).toEqual([
+      ["2026-01-03", 1],
+      ["2026-01-03", 2],
+      ["2026-01-04", 1],
+      ["2026-01-05", 1],
+    ]);
+    expect(seatsOf(0).map((s) => s.player_id)).toEqual(["henry", "sam", "alex"]);
+    expect(res.games[0]).toMatchObject({ brackets: ["3"], win_conditions: ["combat-damage"], additional_rules: ["last-player-treasure"] });
+    expect(res.games[1].additional_rules).toEqual([]);
+    expect(res.warnings.some((w) => /no player/.test(w))).toBe(false);
+  });
+
+  it("gives a RANDOM_SeatN win to the guest in that seat", () => {
+    expect(seatsOf(1).map((s) => [s.player_id, s.is_winner])).toEqual([
+      ["alex", false],
+      ["RANDOM", true],
+      ["henry", false],
+    ]);
+  });
+
+  it("splits A/B deck names into commander + partner rows", () => {
+    const kratos = res.decks.find((d) => d.name === "Kratos/Atreus")!;
+    expect(res.deckCommanders.filter((c) => c.deck_id === kratos.deck_id).map((c) => [c.slot, c.role, c.typed_name])).toEqual([
+      [1, "commander", "Kratos"],
+      [2, "partner", "Atreus"],
+    ]);
+  });
+
+  it("warns about games with fewer than 3 players", () => {
+    expect(res.warnings.filter((w) => /only 2 players/.test(w))).toHaveLength(1);
+  });
+
+  it("keeps only typed brackets by default, and carries them forward with carryBrackets", () => {
+    expect(res.games.map((g) => g.brackets)).toEqual([["3"], [], ["4"], []]);
+    const carried = migrate({ games, decks, data }, { carryBrackets: true });
+    expect(carried.games.map((g) => g.brackets)).toEqual([["3"], ["3"], ["4"], ["4"]]);
+    // Rules are never carried forward.
+    expect(carried.games.map((g) => g.additional_rules)).toEqual([["last-player-treasure"], [], [], []]);
+  });
+});
+
+describe("old Player Statistics tab", () => {
+  const grid = parseCsv(`,,,,,,,,,,
+,Filters,,,,,Selected Player,Henry,,,
+,Number of Players,"3, 4, 5",,,,,,,,
+,Brackets Included,"2, 3, 4",,,,,,,,
+,Ignore Additional Rules,"Planeschase, Emperor",,,,,,,,
+,Ignore Players,RANDOM,,,,,,,,
+,,,,,,,,,,
+,,,,,,,,,,
+,Player,Games,Wins,Win Rate,,Deck,Games,Wins,Win Rate,Last Played
+,Henry,219,102,46.58%,,🟥🟩⬜Tifa,40,20,50.00%,12/1/2026
+,Curtis,219,49,22.37%,,⬜🟦Tidus,12,3,25.00%,11/30/2026
+`);
+  it("reads the filter cells", () => {
+    expect(readOldFilters(grid)).toEqual({
+      podSizes: [3, 4, 5],
+      brackets: ["2", "3", "4"],
+      ignoredRules: ["Planechase", "Emperor"],
+      ignoredPlayers: ["RANDOM"],
+      selectedPlayer: "Henry",
+    });
+  });
+  it("reads the deck table", () => {
+    expect(readOldDeckTable(grid)).toEqual([
+      { deck: "🟥🟩⬜Tifa", games: 40, wins: 20, lastPlayed: "2026-12-01" },
+      { deck: "⬜🟦Tidus", games: 12, wins: 3, lastPlayed: "2026-11-30" },
+    ]);
+  });
+});
+
+describe("same deck name, different colors", () => {
+  const decks = parseCsv(`Player:,Henry,Sam
+Decks:,🟥Iron Man,🟥Iron Man
+,🟦🟥Iron Man,
+,🟦Iron Man,
+`);
+  const games = parseCsv(`Date,#,Players (In Turn Order),Decks,Winner
+1/3/2026,1,Henry,🟦🟥Iron Man,Henry
+,,Sam,🟥Iron Man,
+,,Henry,🟦Iron Man,
+`);
+  const res = migrate({ games, decks });
+  it("keeps them as separate decks with unique names per owner", () => {
+    const henry = res.decks.filter((d) => d.owner_player_id === "henry");
+    expect(henry.map((d) => [d.deck_id, d.name, d.colors])).toEqual([
+      ["d_henry_iron-man", "Iron Man (R)", "R"],
+      ["d_henry_iron-man-ur", "Iron Man (UR)", "UR"],
+      ["d_henry_iron-man-u", "Iron Man (U)", "U"],
+    ]);
+    expect(res.decks.find((d) => d.owner_player_id === "sam")!.name).toBe("Iron Man");
+    expect(res.seats.map((s) => s.deck_id)).toEqual(["d_henry_iron-man-ur", "d_sam_iron-man", "d_henry_iron-man-u"]);
+    expect(res.deckCommanders.filter((c) => c.deck_id.startsWith("d_henry")).map((c) => c.typed_name)).toEqual(["Iron Man", "Iron Man", "Iron Man"]);
   });
 });

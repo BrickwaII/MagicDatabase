@@ -37,6 +37,15 @@ describe("pairing", () => {
     expect(canPair(ff1, thrasios)).toBe(false);
     expect(canPair(doctor, companion)).toBe(true);
   });
+  it("pairs the current \"Partner—Friends forever\" wording, but not with a different variant", () => {
+    const ff3 = card("Will, the Wise", "Partner—Friends forever (You can have two commanders if both have this ability.)");
+    const ff4 = card("Eleven, the Mage", "Partner—Friends forever (You can have two commanders if both have this ability.)");
+    const surv = card("Ellie, Brick Master", "Partner—Survivors (You can have two commanders if both have this ability.)");
+    expect(pairKinds(ff3)).toEqual([{ kind: "partner-variant", variant: "friends forever" }]);
+    expect(canPair(ff3, ff4)).toBe(true);
+    expect(canPair(ff3, surv)).toBe(false);
+    expect(canPair(ff3, thrasios)).toBe(false);
+  });
   it("refuses cards without a pairing ability", () => {
     expect(canPair(plain, thrasios)).toBe(false);
     expect(partnerQuery(plain, "")).toBeNull();

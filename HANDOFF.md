@@ -27,14 +27,21 @@ The design is in Henry's Claude Doc **"Commander Tracker: Build Plan"**: https:/
 | Tests | 21/21 pass (`npm test`) on Windows, including with the uncommitted changes |
 | Production build | passed in the cloud (`npm run build`); not yet run on the laptop |
 | Deployed | **No.** Vercel and Google Cloud aren't set up yet (§7) |
-| Old sheet migration | **Not run on real data yet.** The importer was fixed for the real layout (§5), but the dry run against the real sheet is the next step (§6) |
+| Old sheet migration | **Dry run done 2026-12-19** from CSVs in `C:\Users\henry\magic-export\`: with `--carry-brackets`, all 21 players and all 62 of Henry's deck rows match the old Player Statistics tab. 174 of 261 decks auto-linked to Scryfall; 87 are left unresolved for the admin queue. Not written to any sheet yet. |
 
-**First thing to do locally:** review the diff (`git diff`), run `npm test`, then commit and push the migration fixes:
+**Done in the first local session (2026-12-19):** §6 steps 1 and 2. Findings beyond §5:
+- Henry has three different "Iron Man" decks (🟥, 🟦, 🟦🟥). Same owner + same name + different colours now import as separate decks named "Iron Man (R)" etc. (deck names are unique per owner).
+- The old **deck** table lists the *Selected Player*'s decks (Henry), keyed by the whole colour+name cell, and its formulas ignore the pod-size and bracket filters (only rules/players apply). The player table applies all four.
+- The sheet's filters now also ignore **Kingdoms**; the labels are "Number of Players Included" and "Brackets Included".
+- Scryfall returns 429 at 120 ms spacing; the script now waits 550 ms and backs off on 429 (a full run takes about 3 minutes).
+
+~~**First thing to do locally:** review the diff (`git diff`), run `npm test`, then commit and push the migration fixes:
 ```
 git add -A
 git commit -m "Fix importer for the real Magic Records layout"
 git push
 ```
+~~ (done)
 
 ---
 
@@ -195,7 +202,7 @@ So the old stats use the carried-forward brackets and rules.
    - download the whole file as .xlsx and convert each sheet to CSV (the cloud session used Python `openpyxl` with `data_only=True`, dates written as `M/D/YYYY`).
 
    Then run `npm run migrate -- --csv-dir C:\Users\henry\magic-export --carry-brackets` and again without `--carry-brackets`. Read `migration-report.md`. **Target:** with carry-brackets and the sheet's filters, Henry 219/102, Curtis 219/49, Steve 96/19, Aaron 57/12, and every other row of the old Player Statistics table matches. The laptop can reach Scryfall, so leave commander linking on (about 260 lookups, roughly 35 seconds).
-3. **Decide the bracket question with Henry (§8),** then set the default accordingly.
+3. **Decide the bracket question with Henry (§8),** then set the default accordingly. Without `--carry-brackets`, only about 20 old games survive the sheet's bracket filter, so every player's totals drop sharply.
 4. **Production setup (§7)**, then `npm run setup-sheet -- --admin <Henry's Google email> "Henry"`.
 5. **Real migration:** share the old sheet with the service account as Viewer, set `OLD_SPREADSHEET_ID`, then run `npm run migrate` (dry run) followed by `npm run migrate -- --write`. Give friends emails on `/admin`.
 6. **Deploy to Vercel** and test on a phone: log a game as a player, approve it as admin, check the stats.

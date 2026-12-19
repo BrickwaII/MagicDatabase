@@ -4,6 +4,7 @@
 //   npm run migrate -- --write           also write the new spreadsheet (SPREADSHEET_ID / local store)
 //   npm run migrate -- --csv-dir ./old   read CSV exports (Games.csv, Decks.csv, ...) instead of the API
 //   npm run migrate -- --no-scryfall     skip commander lookups
+//   npm run migrate -- --carry-brackets  copy the last typed bracket into later games (as the old sheet's stats do)
 //
 // The old sheet is only read. Rerunnable until cutover: migrated rows have
 // stable ids (m_..., d_...), and players' emails/roles and commanders already
@@ -12,10 +13,10 @@ import "./env";
 import fs from "node:fs";
 import path from "node:path";
 import { parseCsv } from "../lib/csv";
-import { migrate, type Grid, type MigrationResult } from "../lib/migrate";
-import { parse, serialize, type GameWithSeats } from "../lib/schema";
+import { fixTypos, migrate, readOldDeckTable, readOldFilters, splitDeckCell, type Grid, type MigrationResult } from "../lib/migrate";
+import { GUEST_PLAYER_ID, parse, serialize, type GameWithSeats } from "../lib/schema";
 import { commanderQuery, identityOf, search } from "../lib/scryfall";
-import { playerStats, seatStats } from "../lib/stats";
+import { deckStats, playerStats, seatStats, type StatsFilter } from "../lib/stats";
 import { getStore } from "../lib/store";
 import { SheetsStore } from "../lib/store/sheets";
 
@@ -59,28 +60,57 @@ async function readOld(): Promise<Record<keyof typeof OLD_TABS, Grid>> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Link each deck to a Scryfall card when exactly one legal commander matches its name and colors. */
+/** Scryfall asks for gaps between search calls; back off and retry when it says 429. */
+async function searchPolitely(q: string) {
+  for (let attempt = 0; ; attempt++) {
+    await sleep(attempt === 0 ? 550 : 2000 * attempt);
+    try {
+      return await search(q, 50);
+    } catch (e) {
+      if (attempt < 4 && /429/.test((e as Error).message)) continue;
+      throw e;
+    }
+  }
+}
+
+const isSubset = (identity: string, colors: string) =>
+  identity === "C" || [...identity].every((c) => colors.includes(c));
+
+/**
+ * Link each commander row to a Scryfall card when exactly one legal commander
+ * matches its name and fits the deck's colors (the same colors for a single
+ * commander, a subset for one of a pair). A deck is resolved only when every
+ * non-companion row is linked and, together, they cover the deck's colors.
+ */
 async function resolveCommanders(res: MigrationResult) {
-  let linked = 0;
+  const identities = new Map<string, string>(); // oracle id -> identity
   for (const c of res.deckCommanders) {
     if (c.scryfall_oracle_id || !c.typed_name) continue;
     const deck = res.decks.find((d) => d.deck_id === c.deck_id)!;
-    await sleep(120);
+    const pair = res.deckCommanders.filter((x) => x.deck_id === c.deck_id && x.role !== "companion").length > 1;
+    const fits = (identity: string) =>
+      deck.colors === "C" || (pair ? isSubset(identity, deck.colors) : identity === deck.colors);
     try {
-      const hits = (await search(commanderQuery(c.typed_name), 50)).filter(
-        (card) => deck.colors === "C" || identityOf([card]) === deck.colors,
-      );
+      const hits = (await searchPolitely(commanderQuery(c.typed_name))).filter((card) => fits(identityOf([card])));
       const exact = hits.filter((h) => h.name.toLowerCase() === c.typed_name.toLowerCase());
       const pick = exact.length === 1 ? exact[0] : hits.length === 1 ? hits[0] : undefined;
       if (pick) {
         c.scryfall_oracle_id = pick.oracle_id;
         c.card_name = pick.name;
-        deck.commander_status = "resolved";
-        linked++;
+        identities.set(pick.oracle_id, identityOf([pick]));
       }
     } catch (e) {
       console.warn(`Scryfall lookup failed for ${c.typed_name}: ${(e as Error).message}`);
     }
+  }
+  let linked = 0;
+  for (const d of res.decks) {
+    const rows = res.deckCommanders.filter((c) => c.deck_id === d.deck_id && c.role !== "companion");
+    if (rows.length === 0 || !rows.every((c) => c.scryfall_oracle_id)) continue;
+    const union = identityOf(rows.map((c) => ({ color_identity: [...(identities.get(c.scryfall_oracle_id) ?? "")].filter((x) => x !== "C") })));
+    if (d.colors !== "C" && union !== d.colors) continue;
+    d.commander_status = "resolved";
+    linked++;
   }
   return linked;
 }
@@ -115,7 +145,8 @@ async function main() {
   if (old.games.length === 0) throw new Error("The old Games tab is empty or missing");
   const seedsFile = path.join(__dirname, "commander-seeds.json");
   const commanderSeeds = fs.existsSync(seedsFile) ? JSON.parse(fs.readFileSync(seedsFile, "utf8")) : {};
-  const res = migrate(old, { commanderSeeds });
+  const carryBrackets = flag("--carry-brackets");
+  const res = migrate(old, { commanderSeeds, carryBrackets });
   console.log(
     `Read ${res.games.length} games, ${res.seats.length} seats, ${res.players.length} players, ${res.decks.length} decks.`,
   );
@@ -126,12 +157,32 @@ async function main() {
 
   // ---- comparison report
   const withSeats: GameWithSeats[] = res.games.map((g) => ({ ...g, seats: res.seats.filter((s) => s.game_id === g.game_id) }));
-  const ours = playerStats(withSeats, { ignoredPlayers: [] });
   const nameToId = new Map(res.players.map((p) => [p.display_name.toLowerCase(), p.player_id]));
+  // Use the same filters the old Player Statistics tab was set to.
+  const oldFilter = readOldFilters(old.playerStats);
+  const unknown: string[] = [];
+  const filter: StatsFilter = {
+    podSizes: oldFilter.podSizes,
+    brackets: oldFilter.brackets,
+    ignoredRules: oldFilter.ignoredRules.map((n) => {
+      const hit = res.rules.find((r) => r.name.toLowerCase() === fixTypos(n).toLowerCase());
+      if (!hit) unknown.push(`rule "${n}"`);
+      return hit?.id ?? n;
+    }),
+    ignoredPlayers: oldFilter.ignoredPlayers.map((n) => {
+      if (n.toUpperCase() === GUEST_PLAYER_ID) return GUEST_PLAYER_ID;
+      const id = nameToId.get(n.toLowerCase());
+      if (!id) unknown.push(`player "${n}"`);
+      return id ?? n;
+    }),
+  };
+  const ours = playerStats(withSeats, filter);
   const theirs = oldPlayerTotals(old.playerStats, nameToId);
   const display = (id: string) => res.players.find((p) => p.player_id === id)?.display_name ?? id;
   let report = `# Migration report\n\nGenerated ${new Date().toISOString()}\n\n`;
+  report += `Brackets on old games: ${carryBrackets ? "carried forward from the last typed bracket (--carry-brackets)" : "only where typed"}.\n\n`;
   report += `- Games: ${res.games.length}\n- Seats: ${res.seats.length}\n- Players: ${res.players.length}\n- Decks: ${res.decks.length} (${res.decks.filter((d) => d.commander_status === "unresolved").length} unresolved)\n- Win conditions: ${res.winConditions.map((w) => w.name).join(", ")}\n- Rules: ${res.rules.map((r) => r.name).join(", ")}\n\n`;
+  report += `## Filters (read from the old Player Statistics tab)\n\n- Number of players: ${oldFilter.podSizes.join(", ") || "all"}\n- Brackets include: ${oldFilter.brackets.join(", ") || "all"}\n- Ignore additional rules: ${oldFilter.ignoredRules.join(", ") || "none"}\n- Ignore players: ${oldFilter.ignoredPlayers.join(", ") || "none"}\n${unknown.length ? `- **Not found in the new data:** ${unknown.join(", ")}\n` : ""}\n`;
   report += `## Players: new vs old Player Statistics\n\n| Player | Games (new) | Games (old) | Wins (new) | Wins (old) | Win % (new) | Match |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n`;
   let mismatches = 0;
   for (const s of ours) {
@@ -140,8 +191,48 @@ async function main() {
     if (match === "✗") mismatches++;
     report += `| ${display(s.player_id)} | ${s.games} | ${o?.games ?? ""} | ${s.wins} | ${o?.wins ?? ""} | ${(s.winRate * 100).toFixed(1)}% | ${match} |\n`;
   }
-  report += `\n## Seats (new)\n\n`;
-  for (const t of seatStats(withSeats, { ignoredPlayers: [] })) {
+  for (const [id, o] of theirs) {
+    if (ours.some((s) => s.player_id === id)) continue;
+    mismatches++;
+    report += `| ${display(id)} | 0 | ${o.games} | 0 | ${o.wins} | | ✗ (no counted games in new) |\n`;
+  }
+
+  // Decks: the old table lists the selected player's decks, keyed by the
+  // whole "🟦🟥Iron Man" cell, counting the games that player piloted them.
+  const selected = nameToId.get(oldFilter.selectedPlayer.toLowerCase()) ?? "";
+  const deckKey = (colors: string, name: string) => `${colors}|${name.replace(/\s*\([WUBRGC]+\)$/, "").toLowerCase()}`;
+  const deckById = new Map(res.decks.map((d) => [d.deck_id, d]));
+  const byName = new Map<string, { games: number; wins: number; lastPlayed: string }>();
+  // Its formulas ignore the pod-size and bracket filters (checked against the real sheet: a
+  // 2-player game and a bracket-5 game count there), so only rules and players filter it.
+  const deckFilter: StatsFilter = { ...filter, podSizes: [], brackets: [] };
+  for (const s of deckStats(withSeats, deckFilter)) {
+    const d = deckById.get(s.deck_id);
+    if (!d || s.player_id !== selected) continue;
+    const k = deckKey(d.colors, d.name);
+    const t = byName.get(k) ?? { games: 0, wins: 0, lastPlayed: "" };
+    t.games += s.games;
+    t.wins += s.wins;
+    if (s.lastPlayed > t.lastPlayed) t.lastPlayed = s.lastPlayed;
+    byName.set(k, t);
+  }
+  const oldDecks = readOldDeckTable(old.playerStats);
+  let deckMismatches = 0;
+  let deckRows = "";
+  for (const o of oldDecks) {
+    const cellParts = splitDeckCell(o.deck);
+    const n = byName.get(deckKey(cellParts.colors || "C", cellParts.name)) ?? { games: 0, wins: 0, lastPlayed: "" };
+    const ok = n.games === o.games && n.wins === o.wins && (!o.lastPlayed || n.lastPlayed === o.lastPlayed);
+    if (!ok) {
+      deckMismatches++;
+      deckRows += `| ${o.deck.replace(/\|/g, "\\|")} | ${n?.games ?? 0} | ${o.games} | ${n?.wins ?? 0} | ${o.wins} | ${n?.lastPlayed ?? ""} | ${o.lastPlayed} |\n`;
+    }
+  }
+  report += `\n## Decks: new vs old Player Statistics (${oldFilter.selectedPlayer || "no player selected"})\n\n${oldDecks.length} decks in the old table, ${oldDecks.length - deckMismatches} match.\n\n`;
+  if (deckRows) report += `| Deck | Games (new) | Games (old) | Wins (new) | Wins (old) | Last (new) | Last (old) |\n| --- | ---: | ---: | ---: | ---: | --- | --- |\n${deckRows}`;
+
+  report += `\n## Seats (new, same filters)\n\n`;
+  for (const t of seatStats(withSeats, filter)) {
     report += `**${t.podSize}-player pods** (${t.games} games)\n\n| Seat | Played | Wins | Win % |\n| --- | ---: | ---: | ---: |\n`;
     for (const s of t.seats) report += `| ${s.seat} | ${s.played} | ${s.wins} | ${(s.winRate * 100).toFixed(1)}% |\n`;
     report += "\n";
@@ -150,7 +241,9 @@ async function main() {
   report += `## Old Player Statistics\n\n${gridToMd(old.playerStats)}\n`;
   report += `## Warnings (${res.warnings.length})\n\n${res.warnings.map((w) => `- ${w}`).join("\n") || "None"}\n`;
   fs.writeFileSync("migration-report.md", report);
-  console.log(`Wrote migration-report.md (${mismatches} player mismatches, ${res.warnings.length} warnings).`);
+  console.log(
+    `Wrote migration-report.md (${mismatches} player mismatches, ${deckMismatches} of ${oldDecks.length} deck mismatches, ${res.warnings.length} warnings).`,
+  );
 
   if (!flag("--write")) {
     console.log("Dry run only. Re-run with --write to write the new spreadsheet.");

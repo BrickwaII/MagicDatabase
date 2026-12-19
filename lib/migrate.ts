@@ -167,6 +167,76 @@ function column(grid: Grid | undefined, test: RegExp): string[] {
 }
 
 // ---------------------------------------------------------------------------
+// The old Player Statistics tab: its filter cells and its deck table
+
+export interface OldStatsFilter {
+  podSizes: number[];
+  brackets: string[];
+  /** Rule names as typed in the old sheet (typos fixed). */
+  ignoredRules: string[];
+  /** Player names as typed in the old sheet. */
+  ignoredPlayers: string[];
+  /** "Selected Player": whose decks the deck table lists. */
+  selectedPlayer: string;
+}
+
+/**
+ * Reads the filter controls ("Number of Players: 3, 4, 5", "Brackets Include",
+ * "Ignore Additional Rules", "Ignore Players"): each value is the first
+ * non-empty cell to the right of its label.
+ */
+export function readOldFilters(grid: Grid): OldStatsFilter {
+  const valueOf = (label: RegExp) => {
+    for (const row of grid) {
+      const i = row.findIndex((c) => label.test(c.trim()));
+      if (i !== -1) return row.slice(i + 1).find((c) => c.trim())?.trim() ?? "";
+    }
+    return "";
+  };
+  const list = (v: string) =>
+    v
+      .split(/[,;\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  return {
+    podSizes: list(valueOf(/^number of players( included)?:?$/i)).map(Number).filter((n) => Number.isInteger(n) && n > 0),
+    brackets: list(valueOf(/^brackets? included?:?$/i)).filter((b) => /^[1-5]$/.test(b)),
+    ignoredRules: list(valueOf(/^ignore (additional )?rules?:?$/i)).map(fixTypos),
+    ignoredPlayers: list(valueOf(/^ignore players?:?$/i)),
+    selectedPlayer: valueOf(/^selected player:?$/i),
+  };
+}
+
+export interface OldDeckRow {
+  deck: string;
+  games: number;
+  wins: number;
+  lastPlayed: string;
+}
+
+/** The "Deck | Games | Wins | Win Rate | Last Played" table, wherever it sits. */
+export function readOldDeckTable(grid: Grid): OldDeckRow[] {
+  for (let r = 0; r < grid.length; r++) {
+    const c = grid[r].findIndex((x, i) => /^deck$/i.test(x.trim()) && /^games$/i.test((grid[r][i + 1] ?? "").trim()));
+    if (c === -1) continue;
+    const head = grid[r].map((x) => x.trim().toLowerCase());
+    const winsCol = head.indexOf("wins", c);
+    const lastCol = head.indexOf("last played", c);
+    const out: OldDeckRow[] = [];
+    for (const row of grid.slice(r + 1)) {
+      const deck = (row[c] ?? "").trim();
+      if (!deck) break;
+      const games = Number((row[c + 1] ?? "").trim());
+      const wins = Number((row[winsCol] ?? "").trim());
+      if (!Number.isFinite(games) || !Number.isFinite(wins)) continue;
+      out.push({ deck, games, wins, lastPlayed: lastCol === -1 ? "" : parseDate(row[lastCol] ?? "") ?? "" });
+    }
+    return out;
+  }
+  return [];
+}
+
+// ---------------------------------------------------------------------------
 
 export interface MigrateOptions {
   commanderSeeds?: Record<string, string>;
@@ -228,17 +298,24 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
     const { colors, name } = splitDeckCell(raw);
     const nameKey = `${owner}|${name.toLowerCase()}`;
     const existing = deckByOwnerName.get(nameKey);
-    if (existing) {
-      deckByKey.set(key, existing);
-      return existing;
+    // Same owner and name: the same deck, unless the colors differ (Henry has a
+    // red, a blue and a blue-red "Iron Man"). Those stay separate decks, named
+    // "Iron Man (R)", "Iron Man (U)", … because a deck name is unique per owner.
+    const variant = existing && colors && existing.colors !== colors;
+    const same = variant ? deckByOwnerName.get(`${nameKey}|${colors}`) : existing;
+    if (same) {
+      deckByKey.set(key, same);
+      return same;
     }
-    let id = `d_${owner}_${slugify(name)}`;
-    for (let i = 2; decks.some((d) => d.deck_id === id); i++) id = `d_${owner}_${slugify(name)}-${i}`;
+    const base = variant ? `d_${owner}_${slugify(name)}-${colors.toLowerCase()}` : `d_${owner}_${slugify(name)}`;
+    let id = base;
+    for (let i = 2; decks.some((d) => d.deck_id === id); i++) id = `${base}-${i}`;
     if (!colors) warnings.push(`Deck "${raw}" (${owner}) has no color emoji; colors left as C.`);
+    if (variant && !existing.name.endsWith(`(${existing.colors})`)) existing.name = `${existing.name} (${existing.colors})`;
     const deck: Deck = {
       deck_id: id,
       owner_player_id: owner,
-      name,
+      name: variant ? `${name} (${colors})` : name,
       colors: colors || "C",
       bracket: "",
       notes: "",
@@ -247,7 +324,8 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
     };
     decks.push(deck);
     deckByKey.set(key, deck);
-    deckByOwnerName.set(nameKey, deck);
+    if (variant) deckByOwnerName.set(`${nameKey}|${colors}`, deck);
+    else deckByOwnerName.set(nameKey, deck);
     return deck;
   };
   deckHeader.forEach((name, ci) => {
@@ -406,8 +484,12 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
   // Otherwise "Kratos/Atreus" style names are read as two partner commanders.
   const deckCommanders: DeckCommander[] = [];
   for (const d of decks) {
-    const seed = opts.commanderSeeds?.[`${d.owner_player_id}|${d.name}`] ?? opts.commanderSeeds?.[d.name];
-    const names = (seed ?? d.name)
+    const name = d.name.replace(/\s*\([WUBRGC]+\)$/, ""); // "Iron Man (UR)" -> "Iron Man"
+    const seed =
+      opts.commanderSeeds?.[`${d.owner_player_id}|${d.name}`] ??
+      opts.commanderSeeds?.[`${d.owner_player_id}|${name}`] ??
+      opts.commanderSeeds?.[name];
+    const names = (seed ?? name)
       .split("/")
       .map((s) => s.trim())
       .filter(Boolean)
