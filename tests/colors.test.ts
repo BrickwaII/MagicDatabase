@@ -15,3 +15,17 @@ describe("colour order (old sheet's Extras tab)", () => {
     expect(colorSequence("")).toBe("C");
   });
 });
+
+describe("ago", () => {
+  it("says how long ago in words", async () => {
+    const { ago } = await import("@/lib/deckView");
+    const today = new Date(2026, 11, 19);
+    expect([ago("", today), ago("2026-12-19", today), ago("2026-12-18", today), ago("2026-11-21", today), ago("2026-06-19", today)]).toEqual([
+      "never",
+      "today",
+      "yesterday",
+      "28 days ago",
+      "6 months ago",
+    ]);
+  });
+});

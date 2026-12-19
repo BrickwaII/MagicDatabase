@@ -1,15 +1,14 @@
-import Link from "next/link";
 import { approveGameAction, rejectGameAction } from "@/app/actions";
 import { GameCard } from "@/components/GameCard";
-import { Pips } from "@/components/Pips";
+import { BulkLink } from "@/components/BulkLink";
 import { requireAdmin } from "@/lib/auth";
-import { listDecks, listGames } from "@/lib/data";
+import { listDeckCommanders, listDecks, listGames } from "@/lib/data";
 import { loadNames } from "@/lib/names";
 
 export default async function Queue({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requireAdmin();
   const { error } = await searchParams;
-  const [pending, decks, names] = await Promise.all([listGames({ status: "pending" }), listDecks(), loadNames()]);
+  const [pending, decks, names, cmds] = await Promise.all([listGames({ status: "pending" }), listDecks(), loadNames(), listDeckCommanders()]);
   const unresolved = decks.filter((d) => d.commander_status === "unresolved");
   // Oldest first, so the queue is worked in order.
   pending.reverse();
@@ -46,30 +45,17 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
       {unresolved.length === 0 ? (
         <p className="muted">All decks are linked to Scryfall cards.</p>
       ) : (
-        <div className="table-wrap card" style={{ padding: 0 }}>
-          <table>
-            <thead>
-              <tr>
-                <th>Deck</th>
-                <th>Owner</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {unresolved.map((d) => (
-                <tr key={d.deck_id}>
-                  <td>
-                    <Pips colors={d.colors} /> {d.name}
-                  </td>
-                  <td>{names.players.get(d.owner_player_id)?.display_name}</td>
-                  <td>
-                    <Link href={`/decks/${d.deck_id}?back=queue`}>Link commander →</Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <BulkLink
+          decks={unresolved.map((d) => ({
+            deck_id: d.deck_id,
+            name: d.name,
+            colors: d.colors,
+            owner: names.players.get(d.owner_player_id)?.display_name ?? d.owner_player_id,
+            slots: cmds
+              .filter((c) => c.deck_id === d.deck_id && c.role !== "companion" && !c.scryfall_oracle_id)
+              .map((c) => ({ slot: c.slot, typed: c.typed_name || d.name })),
+          }))}
+        />
       )}
     </div>
   );

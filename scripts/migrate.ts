@@ -97,6 +97,8 @@ async function resolveCommanders(res: MigrationResult) {
       if (pick) {
         c.scryfall_oracle_id = pick.oracle_id;
         c.card_name = pick.name;
+        c.scryfall_id = pick.id;
+        c.image = pick.imageNormal ?? "";
         identities.set(pick.oracle_id, identityOf([pick]));
       }
     } catch (e) {

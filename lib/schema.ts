@@ -3,7 +3,7 @@
 // sheet; reads map columns by header name so a reordered sheet still works.
 
 export const TABS = {
-  Players: ["player_id", "display_name", "email", "role", "active"],
+  Players: ["player_id", "display_name", "email", "role", "active", "avatar"],
   Decks: [
     "deck_id",
     "owner_player_id",
@@ -14,7 +14,7 @@ export const TABS = {
     "commander_status",
     "active",
   ],
-  DeckCommanders: ["deck_id", "slot", "role", "scryfall_oracle_id", "card_name", "typed_name"],
+  DeckCommanders: ["deck_id", "slot", "role", "scryfall_oracle_id", "card_name", "typed_name", "scryfall_id", "image"],
   Games: [
     "game_id",
     "day_game_no",
@@ -59,6 +59,8 @@ export interface Player {
   email: string;
   role: Role;
   active: boolean;
+  /** Profile picture: a Scryfall card image the player picked ("" = none yet). */
+  avatar: string;
 }
 
 export interface Deck {
@@ -80,6 +82,10 @@ export interface DeckCommander {
   scryfall_oracle_id: string;
   card_name: string;
   typed_name: string;
+  /** The printing picked for its art (Scryfall card id); empty = the default printing. */
+  scryfall_id: string;
+  /** That printing's card image (Scryfall CDN, "normal" size). */
+  image: string;
 }
 
 export interface GameSeat {
@@ -155,6 +161,7 @@ export const parse = {
     email: (r.email ?? "").trim().toLowerCase(),
     role: oneOf(r.role, ["player", "admin"] as const, "player"),
     active: r.active === undefined || r.active === "" ? true : bool(r.active),
+    avatar: r.avatar ?? "",
   }),
   deck: (r: RawRow): Deck => ({
     deck_id: r.deck_id ?? "",
@@ -173,6 +180,8 @@ export const parse = {
     scryfall_oracle_id: r.scryfall_oracle_id ?? "",
     card_name: r.card_name ?? "",
     typed_name: r.typed_name ?? "",
+    scryfall_id: r.scryfall_id ?? "",
+    image: r.image ?? "",
   }),
   game: (r: RawRow): Game => ({
     game_id: r.game_id ?? "",

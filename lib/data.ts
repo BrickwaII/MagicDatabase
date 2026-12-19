@@ -366,17 +366,34 @@ const commanderInput = z.object({
   scryfall_oracle_id: z.string().default(""),
   card_name: z.string().default(""),
   typed_name: z.string().default(""),
+  scryfall_id: z.string().max(64).default(""),
+  // Only Scryfall's image CDN, so a deck can't point the app at any other site.
+  image: z
+    .string()
+    .default("")
+    .refine((u) => u === "" || u.startsWith("https://cards.scryfall.io/"), "Card images must come from Scryfall"),
 });
 
 export const deckInputSchema = z.object({
   owner_player_id: z.string().min(1),
-  name: z.string().trim().min(1, "Give the deck a name").max(80),
+  name: z.string().trim().min(1, "Give the deck a nickname or a commander").max(80),
   colors: z.string().default(""),
   bracket: z.union([z.enum(BRACKETS), z.literal("")]).default(""),
   notes: z.string().max(2000).default(""),
   commanders: z.array(commanderInput).max(3).default([]),
 });
 export type DeckInput = z.input<typeof deckInputSchema>;
+
+/** A deck with no nickname is called by its commander(s): "Tifa Lockhart", or "Pir + Toothy". */
+export function defaultDeckName(cmds: { role: string; card_name?: string; typed_name?: string }[] = []) {
+  return cmds
+    .filter((c) => c.role !== "companion")
+    .map((c) => (c.card_name || c.typed_name || "").trim())
+    .filter(Boolean)
+    .join(" + ");
+}
+const withDefaultName = <T extends DeckInput>(input: T): T =>
+  input.name?.trim() ? input : { ...input, name: defaultDeckName(input.commanders) };
 
 export function commanderStatusFor(cmds: Pick<DeckCommander, "role" | "scryfall_oracle_id">[]): CommanderStatus {
   const main = cmds.filter((c) => c.role !== "companion");
@@ -395,6 +412,8 @@ function normalizeCommanders(deckId: string, cmds: z.infer<typeof commanderInput
     scryfall_oracle_id: c.scryfall_oracle_id,
     card_name: c.scryfall_oracle_id ? c.card_name : "",
     typed_name: c.typed_name || c.card_name,
+    scryfall_id: c.scryfall_oracle_id ? c.scryfall_id : "",
+    image: c.scryfall_oracle_id ? c.image : "",
   }));
   if (companion) {
     out.push({
@@ -404,6 +423,8 @@ function normalizeCommanders(deckId: string, cmds: z.infer<typeof commanderInput
       scryfall_oracle_id: companion.scryfall_oracle_id,
       card_name: companion.scryfall_oracle_id ? companion.card_name : "",
       typed_name: companion.typed_name || companion.card_name,
+      scryfall_id: companion.scryfall_oracle_id ? companion.scryfall_id : "",
+      image: companion.scryfall_oracle_id ? companion.image : "",
     });
   }
   return out;
@@ -428,7 +449,7 @@ async function replaceCommanders(deckId: string, cmds: DeckCommander[]) {
 }
 
 export async function createDeck(input: DeckInput, actor: Player): Promise<Deck> {
-  const parsed = deckInputSchema.safeParse(input);
+  const parsed = deckInputSchema.safeParse(withDefaultName(input));
   if (!parsed.success) throw new AppError(parsed.error.issues.map((i) => i.message).join("; "));
   const d = parsed.data;
   const owner = await getPlayer(d.owner_player_id);
@@ -456,7 +477,7 @@ export async function createDeck(input: DeckInput, actor: Player): Promise<Deck>
 }
 
 export async function updateDeck(id: string, input: DeckInput & { active?: boolean }, actor: Player): Promise<Deck> {
-  const parsed = deckInputSchema.safeParse(input);
+  const parsed = deckInputSchema.safeParse(withDefaultName(input));
   if (!parsed.success) throw new AppError(parsed.error.issues.map((i) => i.message).join("; "));
   const d = parsed.data;
   const store = getStore();
@@ -509,7 +530,7 @@ export async function upsertPlayer(
     if (before.player_id === actor.player_id && (input.role !== "admin" || !input.active)) {
       throw new AppError("You can't remove your own admin access");
     }
-    const next: Player = { ...before, display_name: name, email, role: input.role, active: input.active };
+    const next: Player = { ...before, display_name: name, email, role: input.role, active: input.active, avatar: "" };
     await store.updateRow("Players", row.index, serialize.player(next));
     invalidate("Players");
     await audit(actor, "player", next.player_id, "update", before, next);
@@ -518,7 +539,7 @@ export async function upsertPlayer(
   let id = slugify(name);
   const taken = new Set([...players.map((p) => p.player_id), GUEST_PLAYER_ID.toLowerCase()]);
   for (let i = 2; taken.has(id); i++) id = `${slugify(name)}-${i}`;
-  const p: Player = { player_id: id, display_name: name, email, role: input.role, active: input.active };
+  const p: Player = { player_id: id, display_name: name, email, role: input.role, active: input.active, avatar: "" };
   await store.appendRows("Players", [serialize.player(p)]);
   invalidate("Players");
   await audit(actor, "player", id, "create", undefined, p);
@@ -529,6 +550,53 @@ export async function upsertPlayer(
  * Any signed-in player can add a new player while logging a game (a newcomer
  * to the group). They get no email, so they can't sign in until an admin adds one.
  */
+export interface CommanderLink {
+  slot: number;
+  scryfall_oracle_id: string;
+  card_name: string;
+  scryfall_id: string;
+  image: string;
+  /** The card's colour identity, e.g. "WB". */
+  identity: string;
+}
+
+/**
+ * Link some of a deck's typed commanders to Scryfall cards (the queue's bulk
+ * linking). Other slots are kept. Once every commander is linked, the deck's
+ * colours become their combined colour identity.
+ */
+export async function linkDeckCommanders(deckId: string, links: CommanderLink[], actor: Player): Promise<Deck> {
+  const deck = await getDeck(deckId);
+  if (!deck) throw new AppError("Deck not found");
+  const cmds = await listDeckCommanders(deckId);
+  const bySlot = new Map(links.map((l) => [l.slot, l]));
+  const next = cmds.map((c) => {
+    const l = bySlot.get(c.slot);
+    return l
+      ? { role: c.role, typed_name: c.typed_name, scryfall_oracle_id: l.scryfall_oracle_id, card_name: l.card_name, scryfall_id: l.scryfall_id, image: l.image }
+      : { role: c.role, typed_name: c.typed_name, scryfall_oracle_id: c.scryfall_oracle_id, card_name: c.card_name, scryfall_id: c.scryfall_id, image: c.image };
+  });
+  const main = cmds.filter((c) => c.role !== "companion");
+  const allNew = main.length > 0 && main.every((c) => bySlot.has(c.slot));
+  const colors = allNew ? normalizeColors(main.map((c) => bySlot.get(c.slot)!.identity).join("")) || "C" : deck.colors;
+  return updateDeck(deckId, { owner_player_id: deck.owner_player_id, name: deck.name, colors, bracket: deck.bracket as DeckInput["bracket"], notes: deck.notes, commanders: next }, actor);
+}
+
+/** A player picks their own profile picture (admins can set anyone's). Scryfall images only. */
+export async function setPlayerAvatar(playerId: string, image: string, actor: Player): Promise<Player> {
+  if (actor.player_id !== playerId && !isAdmin(actor)) throw new AppError("You can only change your own picture");
+  if (image && !image.startsWith("https://cards.scryfall.io/")) throw new AppError("Pictures must come from Scryfall");
+  const store = getStore();
+  const row = (await store.getRows("Players")).find((r) => r.data.player_id === playerId);
+  if (!row) throw new AppError("Unknown player");
+  const before = parse.player(row.data);
+  const next = { ...before, avatar: image };
+  await store.updateRow("Players", row.index, serialize.player(next));
+  invalidate("Players");
+  await audit(actor, "player", playerId, "avatar", { avatar: before.avatar }, { avatar: image });
+  return next;
+}
+
 export async function addPlayerQuick(displayName: string, actor: Player): Promise<Player> {
   const name = displayName.trim().replace(/\s+/g, " ");
   if (!name) throw new AppError("Type the new player's name");
@@ -545,7 +613,7 @@ export async function addPlayerQuick(displayName: string, actor: Player): Promis
   let id = slugify(name);
   const taken = new Set([...players.map((p) => p.player_id), GUEST_PLAYER_ID.toLowerCase()]);
   for (let i = 2; taken.has(id); i++) id = `${slugify(name)}-${i}`;
-  const p: Player = { player_id: id, display_name: name, email: "", role: "player", active: true };
+  const p: Player = { player_id: id, display_name: name, email: "", role: "player", active: true, avatar: "" };
   await store.appendRows("Players", [serialize.player(p)]);
   invalidate("Players");
   await audit(actor, "player", id, "create", undefined, p);

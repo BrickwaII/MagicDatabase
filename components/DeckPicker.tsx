@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { colorRank } from "@/lib/colors";
+import { cardImage } from "@/lib/cardImage";
 import type { Deck } from "@/lib/schema";
 import { Pips } from "./Pips";
 
@@ -14,6 +15,8 @@ interface Props {
   playerName: (id: string) => string;
   /** deck_id → "Commander + Partner", so typing a card name finds the deck too. */
   commanders: Record<string, string>;
+  /** deck_id → its commander's card image, shown as a thumbnail. */
+  images?: Record<string, string>;
   disabled?: boolean;
   label: string;
   /** Shown as the last option when set: "+ New deck for Adam". */
@@ -32,7 +35,14 @@ const byName = (a: Deck, b: Deck) => a.name.localeCompare(b.name, undefined, { s
  * Type-to-search deck chooser. The seat player's own decks are listed first;
  * borrowed decks follow, sorted by owner and shown as "Owner — Deck".
  */
-export function DeckPicker({ value, onChange, decks, ownerId, playerName, commanders, disabled, label, onNewDeck }: Props) {
+export function DeckPicker({ value, onChange, decks, ownerId, playerName, commanders, images = {}, disabled, label, onNewDeck }: Props) {
+  const thumb = (id: string) =>
+    images[id] ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img className="picker-thumb" src={cardImage(images[id], "art_crop")} alt="" loading="lazy" />
+    ) : (
+      <span className="picker-thumb empty" />
+    );
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -114,6 +124,7 @@ export function DeckPicker({ value, onChange, decks, ownerId, playerName, comman
             setTimeout(() => input.current?.focus(), 0);
           }}
         >
+          {thumb(selected.deck_id)}
           <Pips colors={selected.colors} /> <strong>{selected.name}</strong>
           {selected.owner_player_id !== ownerId && <span className="muted"> · {playerName(selected.owner_player_id)}&apos;s</span>}
         </button>
@@ -155,12 +166,10 @@ export function DeckPicker({ value, onChange, decks, ownerId, playerName, comman
                     choose(i);
                   }}
                 >
+                  {thumb(o.deck.deck_id)}
                   {!o.own && <span className="owner">{playerName(o.deck.owner_player_id)} —</span>}
                   <span className="name">{o.deck.name}</span>
                   <Pips colors={o.deck.colors} />
-                  {commanders[o.deck.deck_id] && commanders[o.deck.deck_id].toLowerCase() !== o.deck.name.toLowerCase() && (
-                    <span className="cmd muted small">{commanders[o.deck.deck_id]}</span>
-                  )}
                 </li>
               </FragmentWithHeader>
             );

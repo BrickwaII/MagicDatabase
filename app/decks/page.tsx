@@ -3,6 +3,7 @@ import { DeckFilters, DecksTable, type DeckRow } from "@/components/DecksTable";
 import { requirePlayer } from "@/lib/auth";
 import { listDeckCommanders, listDecks, listGames, listPlayers } from "@/lib/data";
 import { canEditDeck } from "@/lib/permissions";
+import { ago, deckRecords } from "@/lib/deckView";
 import { deckStats } from "@/lib/stats";
 
 export default async function Decks({ searchParams }: { searchParams: Promise<{ owner?: string; retired?: string }> }) {
@@ -26,6 +27,7 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     const t = totals.get(s.deck_id) ?? { games: 0, wins: 0 };
     totals.set(s.deck_id, { games: t.games + s.games, wins: t.wins + s.wins });
   }
+  const records = deckRecords(games);
   const name = (id: string) => players.find((p) => p.player_id === id)?.display_name ?? id;
   const rows: DeckRow[] = decks.map((d) => ({
     deck_id: d.deck_id,
@@ -37,6 +39,8 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     bracket: d.bracket,
     games: totals.get(d.deck_id)?.games ?? 0,
     wins: totals.get(d.deck_id)?.wins ?? 0,
+    last: records.get(d.deck_id)?.last ?? "",
+    lastAgo: ago(records.get(d.deck_id)?.last ?? ""),
     active: d.active,
     canEdit: canEditDeck(me, d),
   }));

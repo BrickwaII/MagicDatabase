@@ -16,11 +16,14 @@ export interface DeckRow {
   bracket: string;
   games: number;
   wins: number;
+  /** ISO date last played ("" = never), and how long ago in words. */
+  last: string;
+  lastAgo: string;
   active: boolean;
   canEdit: boolean;
 }
 
-type SortKey = "name" | "colors" | "owner" | "commander" | "bracket" | "games" | "winRate";
+type SortKey = "name" | "colors" | "owner" | "commander" | "bracket" | "games" | "winRate" | "last";
 
 const winRate = (r: DeckRow) => (r.games ? r.wins / r.games : -1);
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
@@ -33,6 +36,8 @@ const compare: Record<SortKey, (a: DeckRow, b: DeckRow) => number> = {
   bracket: (a, b) => (Number(a.bracket) || 99) - (Number(b.bracket) || 99),
   games: (a, b) => a.games - b.games,
   winRate: (a, b) => winRate(a) - winRate(b),
+  // "" (never played) sorts before every date, so the first click puts never-played, then longest-ago, on top.
+  last: (a, b) => a.last.localeCompare(b.last),
 };
 // The first click on a number column shows the biggest first; on the others, A→Z / colour order.
 const descFirst: SortKey[] = ["games", "winRate"];
@@ -101,6 +106,7 @@ export function DecksTable({ rows, showOwner }: { rows: DeckRow[]; showOwner: bo
             {header("bracket", "Bracket", true)}
             {header("games", "Games", true)}
             {header("winRate", "Win %", true)}
+            {header("last", "Last played")}
             <th />
           </tr>
         </thead>
@@ -108,7 +114,9 @@ export function DecksTable({ rows, showOwner }: { rows: DeckRow[]; showOwner: bo
           {sorted.map((d) => (
             <tr key={d.deck_id} style={{ opacity: d.active ? 1 : 0.55 }}>
               <td>
-                <strong>{d.name}</strong>
+                <Link href={`/decks/${d.deck_id}`} className="deck-link">
+                  <strong>{d.name}</strong>
+                </Link>
               </td>
               <td>
                 <Pips colors={d.colors} />
@@ -121,12 +129,15 @@ export function DecksTable({ rows, showOwner }: { rows: DeckRow[]; showOwner: bo
               <td className="num">{d.bracket || "—"}</td>
               <td className="num">{d.games}</td>
               <td className="num">{d.games ? `${Math.round((d.wins / d.games) * 100)}%` : "—"}</td>
-              <td>{d.canEdit && <Link href={`/decks/${d.deck_id}`}>Edit</Link>}</td>
+              <td className="small" title={d.last}>
+                {d.last ? d.lastAgo : <span className="muted">never</span>}
+              </td>
+              <td>{d.canEdit && <Link href={`/decks/${d.deck_id}/edit`}>Edit</Link>}</td>
             </tr>
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={8} className="muted">
+              <td colSpan={9} className="muted">
                 No decks yet.
               </td>
             </tr>

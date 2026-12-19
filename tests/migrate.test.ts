@@ -239,3 +239,16 @@ describe("guest deck grouping", () => {
     expect(kamiz.sameDays.map((o) => o.name)).toEqual(["Caesar"]); // Feather sat with Kamiz, so not the same person
   });
 });
+
+describe("deck name typos", () => {
+  it("reads a near-miss spelling in the same colours as the player's deck", () => {
+    const decks = parseCsv(`Player:,Henry,Sam\nDecks:,⬛🟩🟦Nine-Fingers Keane,🟦Tidus\n,🟥Tifa,\n`);
+    const games = parseCsv(`Date,#,Players (In Turn Order),Decks,Winner\n1/3/2026,1,Henry,⬛🟩🟦Nine-Fingers Keae,Henry\n,,Sam,🟦Tidus,\n,,RANDOM,,\n1/4/2026,1,Henry,🟥Tifo,Henry\n,,Sam,🟦Tidus,\n,,RANDOM,,\n`);
+    const res = migrate({ games, decks, deckDetails: parseCsv(`Player,Deck,Bracket,Notes\nHenry,⬛🟩🟦Nine-Fingers Keae,3,\n`) });
+    expect(res.decks.filter((d) => d.owner_player_id === "henry").map((d) => d.name).sort()).toEqual(["Nine-Fingers Keane", "Tifa", "Tifo"]);
+    expect(res.decks.find((d) => d.name === "Nine-Fingers Keane")!.bracket).toBe("3");
+    expect(res.seats[0].deck_id).toBe(res.decks.find((d) => d.name === "Nine-Fingers Keane")!.deck_id);
+    // Short names need an exact match: "Tifo" stays its own deck.
+    expect(res.warnings.some((w) => /Keae.*typo/.test(w))).toBe(true);
+  });
+});

@@ -28,6 +28,7 @@ interface Props {
   decks: Deck[];
   /** deck_id → commander names, for the deck search. */
   commanders?: Record<string, string>;
+  images?: Record<string, string>;
   winConditions: Lookup[];
   rules: Lookup[];
   meId: string;
@@ -57,7 +58,7 @@ function bracketsOf(seats: SeatState[], decks: Deck[]) {
   return [...set].sort();
 }
 
-export function GameForm({ players: initialPlayers, decks: initialDecks, commanders = {}, winConditions, rules, meId, gameId, rev, initial, saveNote }: Props) {
+export function GameForm({ players: initialPlayers, decks: initialDecks, commanders = {}, images = {}, winConditions, rules, meId, gameId, rev, initial, saveNote }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -118,7 +119,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
     start(async () => {
       const res = await addPlayerAction(name);
       if (!res.ok) return setError(res.error);
-      setPlayers((ps) => [...ps, { player_id: res.id, display_name: name.trim(), email: "", role: "player", active: true }]);
+      setPlayers((ps) => [...ps, { player_id: res.id, display_name: name.trim(), email: "", role: "player", active: true, avatar: "" }]);
       setSeat(seat, { player_id: res.id, deck_id: "" });
       setNewPlayer(null);
     });
@@ -237,6 +238,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
                     ownerId={s.player_id}
                     playerName={playerName}
                     commanders={commanders}
+                    images={images}
                     disabled={guest || !s.player_id || newPlayer?.seat === i}
                     onNewDeck={
                       s.player_id && !guest && canAddDeckFor(s.player_id)

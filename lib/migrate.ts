@@ -248,6 +248,21 @@ export interface MigrateOptions {
   carryBrackets?: boolean;
 }
 
+/** Edit distance, for catching typos like "Keae" vs "Keane". */
+export function editDistance(a: string, b: string) {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = t;
+    }
+  }
+  return d[b.length];
+}
+
 /** "Player:" / "Decks:" cells in the Decks tab are row labels, not names. */
 const isLabel = (s: string) => /:\s*$/.test(s.trim());
 
@@ -270,7 +285,7 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
   for (const [lower, display] of playerNames) {
     let id = slugify(display);
     for (let i = 2; players.some((p) => p.player_id === id); i++) id = `${slugify(display)}-${i}`;
-    players.push({ player_id: id, display_name: display, email: "", role: "player", active: true });
+    players.push({ player_id: id, display_name: display, email: "", role: "player", active: true, avatar: "" });
     idByName.set(lower, id);
   }
   const playerId = (name: string) => {
@@ -280,7 +295,7 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
     if (!idByName.has(t.toLowerCase())) {
       addName(t);
       const id = slugify(t);
-      players.push({ player_id: id, display_name: t, email: "", role: "player", active: true });
+      players.push({ player_id: id, display_name: t, email: "", role: "player", active: true, avatar: "" });
       idByName.set(t.toLowerCase(), id);
       warnings.push(`Player "${t}" appears in Games but not in the Decks header; added.`);
     }
@@ -291,12 +306,34 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
   const decks: Deck[] = [];
   const deckByKey = new Map<string, Deck>(); // owner|raw cell (lowercased)
   const deckByOwnerName = new Map<string, Deck>(); // owner|name (lowercased)
-  const addDeck = (owner: string, cell: string) => {
+  /** One of the owner's decks that this cell is a near-miss spelling of (same colours), if exactly one. */
+  const typoOf = (owner: string, cell: string) => {
+    const { colors, name } = splitDeckCell(cell.trim());
+    if (name.length < 5) return undefined;
+    const near = decks.filter(
+      (d) =>
+        d.owner_player_id === owner &&
+        (!colors || d.colors === colors) &&
+        editDistance(d.name.toLowerCase(), name.toLowerCase()) <= (name.length >= 10 ? 2 : 1),
+    );
+    if (near.length !== 1) return undefined;
+    const key = `${owner}|${cell.trim().toLowerCase()}`;
+    if (!deckByKey.has(key)) warnings.push(`Deck "${cell.trim()}" (${owner}) read as their "${near[0].name}" (looks like a typo).`);
+    deckByKey.set(key, near[0]);
+    return near[0];
+  };
+  // fuzzy: for names from DeckDetails or Games, which aren't the owner's list. A
+  // misspelling of one of their decks in the same colours ("Keae" for "Keane") is that deck.
+  const addDeck = (owner: string, cell: string, fuzzy = false) => {
     const raw = cell.trim();
     const key = `${owner}|${raw.toLowerCase()}`;
     if (!raw || deckByKey.has(key)) return deckByKey.get(key);
     const { colors, name } = splitDeckCell(raw);
     const nameKey = `${owner}|${name.toLowerCase()}`;
+    if (fuzzy && !deckByOwnerName.has(nameKey)) {
+      const near = typoOf(owner, raw);
+      if (near) return near;
+    }
     const existing = deckByOwnerName.get(nameKey);
     // Same owner and name: the same deck, unless the colors differ (Henry has a
     // red, a blue and a blue-red "Iron Man"). Those stay separate decks with the
@@ -342,7 +379,7 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
     const ni = hh.findIndex((x) => x.includes("note"));
     for (const r of old.deckDetails.slice(1)) {
       if (pi < 0 || di < 0 || !r[pi]?.trim() || !r[di]?.trim()) continue;
-      const d = addDeck(playerId(r[pi]), r[di]);
+      const d = addDeck(playerId(r[pi]), r[di], true);
       if (!d) continue;
       if (bi >= 0 && r[bi]?.trim()) d.bracket = splitMulti(r[bi]).filter((b) => /^[1-5]$/.test(b)).sort().pop() ?? "";
       if (ni >= 0 && r[ni]?.trim()) d.notes = r[ni].trim();
@@ -437,7 +474,10 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
       const deckCell = cell(r, "deck");
       let deck_id = "";
       if (pid !== GUEST_PLAYER_ID && deckCell) {
-        const own = deckByKey.get(`${pid}|${deckCell.toLowerCase()}`) ?? deckByOwnerName.get(`${pid}|${splitDeckCell(deckCell).name.toLowerCase()}`);
+        const own =
+          deckByKey.get(`${pid}|${deckCell.toLowerCase()}`) ??
+          deckByOwnerName.get(`${pid}|${splitDeckCell(deckCell).name.toLowerCase()}`) ??
+          typoOf(pid, deckCell);
         if (own) deck_id = own.deck_id;
         else {
           const others = decks.filter((d) => splitDeckCell(deckCell).name.toLowerCase() === d.name.toLowerCase());
@@ -504,6 +544,8 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
         scryfall_oracle_id: "",
         card_name: "",
         typed_name,
+        scryfall_id: "",
+        image: "",
       }),
     );
   }

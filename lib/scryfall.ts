@@ -9,7 +9,12 @@ export interface ScryCard {
   oracle_text: string;
   color_identity: string[];
   keywords: string[];
+  /** Small image, for search results. */
   image?: string;
+  /** "normal" size image (488×680), stored with a deck. */
+  imageNormal?: string;
+  set_name?: string;
+  released_at?: string;
 }
 
 interface RawCard {
@@ -21,7 +26,9 @@ interface RawCard {
   color_identity?: string[];
   keywords?: string[];
   image_uris?: { small?: string; normal?: string };
-  card_faces?: { oracle_id?: string; oracle_text?: string; type_line?: string; image_uris?: { small?: string } }[];
+  card_faces?: { oracle_id?: string; oracle_text?: string; type_line?: string; image_uris?: { small?: string; normal?: string } }[];
+  set_name?: string;
+  released_at?: string;
 }
 
 export function toCard(c: RawCard): ScryCard {
@@ -35,6 +42,9 @@ export function toCard(c: RawCard): ScryCard {
     color_identity: c.color_identity ?? [],
     keywords: c.keywords ?? [],
     image: c.image_uris?.small ?? faces[0]?.image_uris?.small,
+    imageNormal: c.image_uris?.normal ?? faces[0]?.image_uris?.normal,
+    set_name: c.set_name,
+    released_at: c.released_at,
   };
 }
 
@@ -54,6 +64,21 @@ export async function search(q: string, limit = 20): Promise<ScryCard[]> {
   if (!res.ok) throw new Error(`Scryfall error ${res.status}`);
   const body = (await res.json()) as { data: RawCard[] };
   return body.data.slice(0, limit).map(toCard);
+}
+
+/** Every paper printing of a card, newest first (for picking its art). */
+export async function prints(oracleId: string): Promise<ScryCard[]> {
+  const out: ScryCard[] = [];
+  let url: string | undefined = `${API}/cards/search?order=released&dir=desc&unique=art&q=${encodeURIComponent(`oracleid:${oracleId} game:paper`)}`;
+  for (let page = 0; url && page < 4; page++) {
+    const res = await get(url);
+    if (res.status === 404) break;
+    if (!res.ok) throw new Error(`Scryfall error ${res.status}`);
+    const body = (await res.json()) as { data: RawCard[]; has_more?: boolean; next_page?: string };
+    out.push(...body.data.map(toCard));
+    url = body.has_more ? body.next_page : undefined;
+  }
+  return out;
 }
 
 /** Exact or fuzzy single-card lookup by name. */

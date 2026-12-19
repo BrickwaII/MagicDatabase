@@ -26,6 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Link href="/games/new">Log game</Link>
                 <Link href="/games">Games</Link>
                 <Link href="/decks">Decks</Link>
+                <Link href="/players">Players</Link>
                 <Link href="/stats">Stats</Link>
                 {admin && (
                   <Link href="/queue">
@@ -38,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             )}
             {me && (
               <div className="who">
-                <span>{me.display_name}</span>
+                <Link href={`/players/${me.player_id}`}>{me.display_name}</Link>
                 <SignOutButton />
               </div>
             )}

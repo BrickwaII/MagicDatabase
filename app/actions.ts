@@ -8,6 +8,9 @@ import {
   addPlayerQuick,
   approveGame,
   assignGuestSeats,
+  setPlayerAvatar,
+  linkDeckCommanders,
+  type CommanderLink,
   createDeck,
   createGame,
   deleteGame,
@@ -86,6 +89,35 @@ export async function addPlayerAction(name: string): Promise<ActionResult> {
   const res = await attempt(async () => (await addPlayerQuick(name, actor)).player_id);
   if (res.ok) revalidatePath("/", "layout");
   return res;
+}
+
+/** Queue: link many decks' commanders at once. Returns which decks failed and why. */
+export async function bulkLinkAction(items: { deck_id: string; links: CommanderLink[] }[]) {
+  const actor = await requireAdmin();
+  const failed: { deck_id: string; error: string }[] = [];
+  for (const it of items) {
+    try {
+      await linkDeckCommanders(it.deck_id, it.links, actor);
+    } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      failed.push({ deck_id: it.deck_id, error: e.message });
+    }
+  }
+  revalidatePath("/", "layout");
+  return { linked: items.length - failed.length, failed };
+}
+
+/** Profile page: save the picked profile picture. */
+export async function setAvatarAction(playerId: string, image: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await requirePlayer();
+  try {
+    await setPlayerAvatar(playerId, image, actor);
+  } catch (e) {
+    if (e instanceof AppError) return { ok: false, error: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Guest decks page: move a guest deck's seats onto a player. */

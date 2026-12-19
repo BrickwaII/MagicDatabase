@@ -8,8 +8,13 @@ import {
   assignGuestSeats,
   createDeck,
   createGame,
+  getDeck,
   getGame,
+  getPlayer,
   invalidate,
+  linkDeckCommanders,
+  listDeckCommanders,
+  setPlayerAvatar,
   listGames,
   rejectGame,
   StaleError,
@@ -21,10 +26,10 @@ import { serialize, type Player } from "@/lib/schema";
 import { setStore } from "@/lib/store";
 import { LocalStore } from "@/lib/store/local";
 
-const henry: Player = { player_id: "henry", display_name: "Henry", email: "h@x.com", role: "admin", active: true };
-const sam: Player = { player_id: "sam", display_name: "Sam", email: "s@x.com", role: "player", active: true };
-const alex: Player = { player_id: "alex", display_name: "Alex", email: "a@x.com", role: "player", active: true };
-const kim: Player = { player_id: "kim", display_name: "Kim", email: "k@x.com", role: "player", active: true };
+const henry: Player = { player_id: "henry", display_name: "Henry", email: "h@x.com", role: "admin", active: true, avatar: "" };
+const sam: Player = { player_id: "sam", display_name: "Sam", email: "s@x.com", role: "player", active: true, avatar: "" };
+const alex: Player = { player_id: "alex", display_name: "Alex", email: "a@x.com", role: "player", active: true, avatar: "" };
+const kim: Player = { player_id: "kim", display_name: "Kim", email: "k@x.com", role: "player", active: true, avatar: "" };
 
 let store: LocalStore;
 
@@ -125,7 +130,7 @@ describe("decks and players", () => {
 
   it("lets any player add a newcomer, then add a deck for them", async () => {
     const adam = await addPlayerQuick("  Adam  ", sam);
-    expect(adam).toMatchObject({ player_id: "adam", display_name: "Adam", email: "", role: "player", active: true });
+    expect(adam).toMatchObject({ player_id: "adam", display_name: "Adam", email: "", role: "player", active: true, avatar: "" });
     await expect(addPlayerQuick("adam", alex)).rejects.toThrow(/already a player/);
     await expect(addPlayerQuick("Random", alex)).rejects.toThrow(/Guest/);
     // Adam has no login, so Sam may add his deck; Alex has one, so Sam may not add Alex's.
@@ -152,6 +157,49 @@ describe("decks and players", () => {
     const again = await assignGuestSeats({ guestDeck: "Mr House", gameIds: [g3.game_id, g4.game_id], playerId: "pat" }, henry);
     expect(again).toMatchObject({ moved: 1, deckId: res.deckId });
     expect(again.skipped).toHaveLength(1);
+  });
+
+  it("names a deck after its commanders when no nickname is given", async () => {
+    const d = await createDeck(
+      { owner_player_id: "sam", name: " ", colors: "UR", commanders: [{ role: "commander", typed_name: "Pir" }, { role: "partner", typed_name: "Toothy" }, { role: "companion", typed_name: "Jegantha" }] },
+      sam,
+    );
+    expect(d.name).toBe("Pir + Toothy");
+    await expect(createDeck({ owner_player_id: "sam", name: "", colors: "U" }, sam)).rejects.toThrow(/nickname or a commander/);
+  });
+
+  it("bulk-links typed commanders and takes the colours from them", async () => {
+    const d = await createDeck({ owner_player_id: "sam", name: "Mean Team", colors: "R", commanders: [{ role: "commander", typed_name: "Ikra" }, { role: "partner", typed_name: "Krark" }] }, sam);
+    const img = "https://cards.scryfall.io/normal/front/a/b/ab.jpg";
+    await linkDeckCommanders(
+      d.deck_id,
+      [
+        { slot: 1, scryfall_oracle_id: "o1", card_name: "Ikra Shidiqi, the Usurper", scryfall_id: "p1", image: img, identity: "BG" },
+        { slot: 2, scryfall_oracle_id: "o2", card_name: "Krark, the Thumbless", scryfall_id: "p2", image: img, identity: "R" },
+      ],
+      henry,
+    );
+    invalidate();
+    const after = (await getDeck(d.deck_id))!;
+    expect(after).toMatchObject({ name: "Mean Team", commander_status: "resolved" });
+    expect(after.colors.split("").sort().join("")).toBe("BGR");
+    expect((await listDeckCommanders(d.deck_id)).map((c) => [c.card_name, c.typed_name, c.image])).toEqual([
+      ["Ikra Shidiqi, the Usurper", "Ikra", img],
+      ["Krark, the Thumbless", "Krark", img],
+    ]);
+    await expect(
+      linkDeckCommanders(d.deck_id, [{ slot: 1, scryfall_oracle_id: "o1", card_name: "x", scryfall_id: "", image: "https://evil.example/x.jpg", identity: "" }], henry),
+    ).rejects.toThrow(/Scryfall/);
+  });
+
+  it("lets players pick only their own profile picture", async () => {
+    const img = "https://cards.scryfall.io/normal/front/a/b/ab.jpg";
+    await setPlayerAvatar("sam", img, sam);
+    invalidate();
+    expect((await getPlayer("sam"))!.avatar).toBe(img);
+    await expect(setPlayerAvatar("alex", img, sam)).rejects.toThrow(/your own/);
+    await expect(setPlayerAvatar("sam", "https://evil.example/x.jpg", sam)).rejects.toThrow(/Scryfall/);
+    await setPlayerAvatar("alex", img, henry);
   });
 
   it("only admins manage players, and can't demote themselves", async () => {

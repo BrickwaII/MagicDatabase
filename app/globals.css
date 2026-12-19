@@ -180,11 +180,13 @@ h3.day { font-size: 1rem; margin: 0 0 8px; }
 .picker .picker-value { text-align: left; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .picker-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 320px; overflow-y: auto; list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); min-width: 260px; }
 .picker-group { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 8px 8px 2px; }
-.picker-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; flex-wrap: wrap; }
+.picker-item { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
 .picker-item.active { background: var(--surface-2); }
 .picker-item .owner { color: var(--muted); }
 .picker-item .name { font-weight: 600; }
-.picker-item .cmd { flex-basis: 100%; padding-left: 2px; }
+.picker-thumb { width: 44px; height: 32px; object-fit: cover; border-radius: 4px; flex: none; display: block; }
+.picker-thumb.empty { background: var(--surface-2); }
+.picker .picker-value .picker-thumb { width: 34px; height: 24px; }
 .picker-item.new { color: var(--accent); border-top: 1px solid var(--border); margin-top: 4px; border-radius: 0 0 6px 6px; }
 .picker-empty { padding: 8px; }
 
@@ -220,3 +222,50 @@ table.compact th { white-space: normal; line-height: 1.2; vertical-align: bottom
 .guest-group summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .guest-games { display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .guest-game { display: flex; gap: 8px; align-items: baseline; font-size: 0.9rem; }
+
+/* Commander card images */
+.linked-card { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.card-img { width: 244px; max-width: 100%; aspect-ratio: 488 / 680; border-radius: 12px; display: block; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+.card-img.placeholder { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: 0.85rem; box-shadow: none; }
+.art-picker { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.art-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); margin-top: 8px; max-height: 520px; overflow-y: auto; }
+.art-choice { display: flex; flex-direction: column; gap: 4px; padding: 4px; text-align: left; align-items: stretch; }
+.art-choice img { width: 100%; border-radius: 6px; display: block; }
+.art-choice.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+
+/* Deck art, deck tiles, deck page, profiles */
+.deck-art { display: flex; overflow: hidden; background: var(--surface-2); }
+.deck-art img { display: block; min-width: 0; flex: 1; object-fit: cover; }
+.deck-art.art_crop { aspect-ratio: 4 / 3; border-radius: 10px 10px 0 0; }
+.deck-art.art_crop img { height: 100%; }
+.deck-art.normal { gap: 10px; background: none; flex-wrap: wrap; }
+.deck-art.normal img { width: 300px; max-width: 100%; flex: none; aspect-ratio: 488 / 680; border-radius: 14px; box-shadow: 0 3px 12px rgba(0,0,0,0.25); }
+.deck-art.normal.pair img { width: 240px; }
+.deck-art.empty { display: grid; place-items: center; }
+.deck-art.empty.normal { width: 300px; aspect-ratio: 488 / 680; border-radius: 14px; background: var(--surface-2); }
+.deck-hero { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.stat-row { display: flex; gap: 28px; flex-wrap: wrap; }
+.stat-row .big { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+.deck-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.deck-tile { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); color: inherit; text-decoration: none; transition: transform 0.08s, box-shadow 0.08s; }
+.deck-tile:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,0.15); text-decoration: none; }
+.deck-tile-body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 2px; }
+a.deck-link { color: inherit; }
+.player-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.player-card { display: flex; gap: 10px; align-items: center; padding: 10px; color: inherit; text-decoration: none; }
+.player-card:hover { text-decoration: none; border-color: var(--accent); }
+.player-card .deck-art { width: 92px; flex: none; border-radius: 8px; }
+.avatar-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
+.avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; display: block; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+.avatar.empty { background: var(--surface-2); }
+.avatar-panel { position: absolute; top: 110px; left: 0; z-index: 30; width: min(640px, 90vw); }
+.player-card .deck-art { width: 64px; height: 64px; aspect-ratio: 1; border-radius: 50%; }
+.bulk-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); }
+.bulk-row { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.bulk-row.on { border-color: var(--accent); }
+.bulk-head { display: flex; gap: 8px; align-items: center; }
+.bulk-slot { display: flex; flex-direction: column; gap: 6px; }
+.bulk-cands { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.bulk-cand { flex: none; width: 104px; display: flex; flex-direction: column; gap: 3px; padding: 3px; align-items: center; text-align: center; line-height: 1.15; }
+.bulk-cand img { width: 100%; border-radius: 5px; display: block; }
+.bulk-cand.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }

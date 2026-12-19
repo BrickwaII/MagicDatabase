@@ -13,9 +13,11 @@ import {
   named,
   pairKinds,
   partnerQuery,
+  prints,
   search,
   type ScryCard,
 } from "@/lib/scryfall";
+import { cardImage } from "@/lib/cardImage";
 import { colorSequence } from "@/lib/colors";
 import { Pips } from "./Pips";
 
@@ -24,16 +26,76 @@ interface Slot {
   oracle_id: string;
   name: string;
   typed: string;
+  /** Chosen printing and its image. */
+  scryfall_id: string;
+  image: string;
   card?: ScryCard;
 }
-const emptySlot: Slot = { oracle_id: "", name: "", typed: "" };
+const emptySlot: Slot = { oracle_id: "", name: "", typed: "", scryfall_id: "", image: "" };
 
 function slotFrom(c?: DeckCommander): Slot {
-  return c ? { oracle_id: c.scryfall_oracle_id, name: c.card_name, typed: c.typed_name } : emptySlot;
+  return c ? { oracle_id: c.scryfall_oracle_id, name: c.card_name, typed: c.typed_name, scryfall_id: c.scryfall_id, image: c.image } : emptySlot;
+}
+
+const fromCard = (c: ScryCard, typed: string): Slot => ({
+  oracle_id: c.oracle_id,
+  name: c.name,
+  typed,
+  scryfall_id: c.id,
+  image: c.imageNormal ?? "",
+  card: c,
+});
+
+// Printings per card, fetched once per page visit (the art picker and the
+// "is there more than one art?" check share it).
+const printCache = new Map<string, Promise<ScryCard[]>>();
+export function printsOf(oracleId: string) {
+  let p = printCache.get(oracleId);
+  if (!p) {
+    p = prints(oracleId);
+    p.catch(() => printCache.delete(oracleId));
+    printCache.set(oracleId, p);
+  }
+  return p;
+}
+
+/** Every printing's art for one card; picking one sets the deck's picture. */
+export function ArtPicker({ oracleId, current, onPick, onClose }: { oracleId: string; current: string; onPick: (c: ScryCard) => void; onClose: () => void }) {
+  const [list, setList] = useState<ScryCard[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    printsOf(oracleId)
+      .then(setList)
+      .catch(() => setError("Scryfall didn't respond. Try again in a moment."));
+  }, [oracleId]);
+  return (
+    <div className="art-picker">
+      <div className="spread">
+        <strong className="small">Pick the art{list ? ` · ${list.length} version${list.length === 1 ? "" : "s"}` : ""}</strong>
+        <button type="button" className="link small" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {error && <div className="small error">{error}</div>}
+      {!list && !error && <div className="small muted">Loading printings…</div>}
+      {list && (
+        <div className="art-grid">
+          {list.map((c) => (
+            <button key={c.id} type="button" className={`art-choice${c.id === current ? " on" : ""}`} onClick={() => onPick(c)} title={`${c.set_name ?? ""} ${c.released_at?.slice(0, 4) ?? ""}`}>
+              {c.image && <img src={c.image} alt="" loading="lazy" />}
+              <span className="small">
+                {c.set_name} <span className="muted">{c.released_at?.slice(0, 4)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 const hasSlot = (s: Slot) => !!(s.oracle_id || s.typed.trim());
 
-function CardSearch({
+export function CardSearch({
   label,
   buildQuery,
   filter,
@@ -135,17 +197,53 @@ function SlotEditor({
 }) {
   // Unlinked slots open on a Scryfall search for the name typed earlier, so linking is one click.
   const [typing, setTyping] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [artCount, setArtCount] = useState(0);
+  useEffect(() => {
+    if (!slot.oracle_id) return;
+    let live = true;
+    printsOf(slot.oracle_id)
+      .then((l) => live && setArtCount(l.length))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [slot.oracle_id]);
   if (slot.oracle_id) {
+    const img = slot.image || slot.card?.imageNormal;
     return (
-      <div className="spread card" style={{ padding: 10 }}>
-        <span>
-          <span className="small muted">{title}: </span>
-          <strong>{slot.name}</strong> {slot.card && <Pips colors={identityOf([slot.card])} />}
-          {slot.typed && slot.typed !== slot.name && <span className="small muted"> (entered as “{slot.typed}”)</span>}
-        </span>
-        <button type="button" className="link" onClick={() => setSlot(emptySlot)}>
-          Change
-        </button>
+      <div className="card linked-slot" style={{ padding: 10 }}>
+        <div className="linked-card">
+          {img ? <img src={cardImage(img, "normal")} alt={slot.name} className="card-img" /> : <div className="card-img placeholder">No image</div>}
+          <div className="stack" style={{ flex: 1, minWidth: 0 }}>
+            <span>
+              <span className="small muted">{title}: </span>
+              <strong>{slot.name}</strong> {slot.card && <Pips colors={identityOf([slot.card])} />}
+              {slot.typed && slot.typed !== slot.name && <span className="small muted"> (entered as “{slot.typed}”)</span>}
+            </span>
+            <div className="row">
+              {artCount > 1 && (
+                <button type="button" onClick={() => setPicking((p) => !p)}>
+                  {picking ? "Hide art choices" : `Change art (${artCount} versions)`}
+                </button>
+              )}
+              <button type="button" className="link" onClick={() => setSlot(emptySlot)}>
+                Different card
+              </button>
+            </div>
+          </div>
+        </div>
+        {picking && (
+          <ArtPicker
+            oracleId={slot.oracle_id}
+            current={slot.scryfall_id}
+            onClose={() => setPicking(false)}
+            onPick={(c) => {
+              setSlot({ ...slot, scryfall_id: c.id, image: c.imageNormal ?? slot.image });
+              setPicking(false);
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -157,7 +255,7 @@ function SlotEditor({
           initialText={slot.typed}
           buildQuery={buildQuery}
           filter={filter}
-          onPick={(c) => setSlot({ oracle_id: c.oracle_id, name: c.name, typed: slot.typed, card: c })}
+          onPick={(c) => setSlot(fromCard(c, slot.typed))}
         />
       ) : (
         <label>
@@ -181,6 +279,8 @@ interface Props {
   deckId?: string;
   /** Where to go after saving (the queue, when linking from there). */
   backTo?: string;
+  /** New deck: whose it is to start with. */
+  defaultOwner?: string;
   initial?: {
     owner_player_id: string;
     name: string;
@@ -192,11 +292,11 @@ interface Props {
   };
 }
 
-export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", initial }: Props) {
+export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", initial, defaultOwner }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
-  const [owner, setOwner] = useState(initial?.owner_player_id ?? meId);
+  const [owner, setOwner] = useState(initial?.owner_player_id ?? defaultOwner ?? meId);
   const [name, setName] = useState(initial?.name ?? "");
   const [bracket, setBracket] = useState(initial?.bracket ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
@@ -207,6 +307,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   const [second, setSecond] = useState<Slot>(slotFrom(cmds.find((c) => c.role === "partner")));
   const [companion, setCompanion] = useState<Slot>(slotFrom(cmds.find((c) => c.role === "companion")));
   const [showSecond, setShowSecond] = useState(hasSlot(second));
+  const [showCompanion, setShowCompanion] = useState(hasSlot(companion));
 
   // Existing decks only store the oracle id; fetch full cards for pairing rules and colors.
   useEffect(() => {
@@ -236,7 +337,6 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
 
   function pickFirst(s: Slot) {
     setFirst(s);
-    if (s.card && !name) setName(s.card.name.split(/[,/]/)[0].trim());
     if (s.oracle_id !== first.oracle_id) setSecond(emptySlot);
     // "Partner with X": bring X along as the second commander.
     const pw = s.card && pairKinds(s.card).find((k) => k.kind === "partner-with");
@@ -245,7 +345,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
       named(pw.name, false)
         .then((card) => {
           if (card && canPair(firstCard, card)) {
-            setSecond({ oracle_id: card.oracle_id, name: card.name, typed: "", card });
+            setSecond(fromCard(card, ""));
             setShowSecond(true);
           }
         })
@@ -263,11 +363,13 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
       scryfall_oracle_id: s.oracle_id,
       card_name: s.name,
       typed_name: s.typed || s.name,
+      scryfall_id: s.scryfall_id,
+      image: s.image,
     });
     const commanders = [
       toCmd(first, "commander"),
       ...(showSecond && hasSlot(second) ? [toCmd(second, "partner")] : []),
-      ...(hasSlot(companion) ? [toCmd(companion, "companion")] : []),
+      ...(showCompanion && hasSlot(companion) ? [toCmd(companion, "companion")] : []),
     ];
     start(async () => {
       const res = await saveDeck({
@@ -299,8 +401,13 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
             </label>
           )}
           <label style={{ flex: 1 }}>
-            <span className="lbl">Deck nickname</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} required style={{ width: "100%" }} placeholder="e.g. Tifa" />
+            <span className="lbl">Deck nickname (optional)</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              style={{ width: "100%" }}
+              placeholder={mainSlots.map((s) => s.name || s.typed).filter(Boolean).join(" + ") || "Blank = the commander's name"}
+            />
           </label>
           <label>
             <span className="lbl">Bracket</span>
@@ -343,7 +450,18 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
             </button>
           )
         )}
-        <SlotEditor title="Companion (optional)" slot={companion} setSlot={setCompanion} buildQuery={companionQuery} />
+        {showCompanion ? (
+          <>
+            <SlotEditor title="Companion" slot={companion} setSlot={setCompanion} buildQuery={companionQuery} />
+            <button type="button" className="link small" style={{ alignSelf: "start" }} onClick={() => (setShowCompanion(false), setCompanion(emptySlot))}>
+              Remove companion
+            </button>
+          </>
+        ) : (
+          <button type="button" className="link small" style={{ alignSelf: "start" }} onClick={() => setShowCompanion(true)}>
+            + Companion
+          </button>
+        )}
         <p className="small muted">
           Decks that swap commanders stay one deck — note which commanders were played in each game&apos;s notes.
         </p>

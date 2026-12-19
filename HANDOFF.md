@@ -263,3 +263,13 @@ So the old stats use the carried-forward brackets and rules.
 ## 10. Suggested first message for the local session
 
 > Read HANDOFF.md and README.md. Commit and push the uncommitted importer fixes, then do §6 steps 1–2: finish scripts/migrate.ts (carry-brackets flag, partner linking, filtered comparison, tests) and dry-run it against CSV exports of the real sheet in C:\Users\henry\magic-export until the report matches the old Player Statistics tab.
+
+## Card pictures, profiles, bulk linking (2026-12-19)
+- DeckCommanders has new `scryfall_id` and `image` columns (the chosen printing); Players has `avatar`.
+  `ensureTabs` adds the columns. After importing into the real sheet, run `npx tsx scripts/backfill-images.ts`
+  once to fetch pictures for linked commanders (the importer saves them when it links).
+- `/decks/[id]` is now the deck page (art, record, games); the editor moved to `/decks/[id]/edit`.
+- `/players` and `/players/[id]` (profile: picture, deck art grid, sort by last played).
+- Queue: unlinked decks are looked up on Scryfall automatically; tick and link in bulk.
+- Deck nickname is optional (defaults to "Commander + Partner"); companion slot is opt-in.
+- Importer reads near-miss deck names (same colours, 1–2 letters off) as the player's deck, with a warning.

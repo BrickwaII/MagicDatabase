@@ -7,10 +7,10 @@ import { serialize, type Game, type GameSeat } from "../lib/schema";
 async function main() {
   const store = new LocalStore();
   const players = [
-    { player_id: "henry", display_name: "Henry", email: "henry@example.com", role: "admin" as const, active: true },
-    { player_id: "sam", display_name: "Sam", email: "sam@example.com", role: "player" as const, active: true },
-    { player_id: "alex", display_name: "Alex", email: "alex@example.com", role: "player" as const, active: true },
-    { player_id: "jordan", display_name: "Jordan", email: "", role: "player" as const, active: true },
+    { player_id: "henry", display_name: "Henry", email: "henry@example.com", role: "admin" as const, active: true, avatar: "" },
+    { player_id: "sam", display_name: "Sam", email: "sam@example.com", role: "player" as const, active: true, avatar: "" },
+    { player_id: "alex", display_name: "Alex", email: "alex@example.com", role: "player" as const, active: true, avatar: "" },
+    { player_id: "jordan", display_name: "Jordan", email: "", role: "player" as const, active: true, avatar: "" },
   ];
   const decks = [
     ["d_henry_tifa", "henry", "Tifa", "WRG"],
@@ -81,7 +81,7 @@ async function main() {
   await store.replaceAll("Decks", decks.map(serialize.deck));
   await store.replaceAll(
     "DeckCommanders",
-    decks.map((d) => serialize.deckCommander({ deck_id: d.deck_id, slot: 1, role: "commander", scryfall_oracle_id: "", card_name: "", typed_name: d.name })),
+    decks.map((d) => serialize.deckCommander({ deck_id: d.deck_id, slot: 1, role: "commander", scryfall_oracle_id: "", card_name: "", typed_name: d.name, scryfall_id: "", image: "" })),
   );
   await store.replaceAll("WinConditions", wcs);
   await store.replaceAll("Rules", rules);

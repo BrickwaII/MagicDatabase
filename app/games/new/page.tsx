@@ -1,4 +1,5 @@
 import { GameForm } from "@/components/GameForm";
+import { deckImages } from "@/lib/deckView";
 import { commanderNames } from "@/lib/names";
 import { requirePlayer } from "@/lib/auth";
 import { listDeckCommanders, listDecks, listPlayers, listRules, listWinConditions } from "@/lib/data";
@@ -20,6 +21,7 @@ export default async function NewGame() {
         players={players}
         decks={decks}
         commanders={commanderNames(cmds)}
+          images={Object.fromEntries([...deckImages(cmds)].map(([k, v]) => [k, v[0]]))}
         winConditions={winConditions}
         rules={rules}
         meId={me.player_id}
