@@ -545,6 +545,7 @@ export async function upsertPlayer(
   if (email && players.some((p) => p.email === email && p.player_id !== input.player_id)) {
     throw new AppError("Another player already uses that email");
   }
+  assertDistinctName(players, name, input.player_id);
   if (input.player_id) {
     const row = all.find((r) => r.data.player_id === input.player_id);
     if (!row) throw new AppError("Player not found");
@@ -552,7 +553,7 @@ export async function upsertPlayer(
     if (before.player_id === actor.player_id && (input.role !== "admin" || !input.active)) {
       throw new AppError("You can't remove your own admin access");
     }
-    const next: Player = { ...before, display_name: name, email, role: input.role, active: input.active, avatar: "", avatar_crop: "" };
+    const next: Player = { ...before, display_name: name, email, role: input.role, active: input.active };
     await store.updateRow("Players", row.index, serialize.player(next));
     invalidate("Players");
     await audit(actor, "player", next.player_id, "update", before, next);
@@ -761,6 +762,18 @@ export async function setPlayerAvatar(playerId: string, image: string, actor: Pl
   return next;
 }
 
+/**
+ * Names are how players are told apart on screen (behind the scenes each has a
+ * unique id), so no two players, retired ones included, may share one.
+ */
+function assertDistinctName(players: Player[], name: string, exceptId?: string) {
+  const same = players.find((p) => p.player_id !== exceptId && p.display_name.trim().toLowerCase() === name.trim().toLowerCase());
+  if (same)
+    throw new AppError(
+      `There's already a${same.active ? "" : " retired"} player called ${same.display_name}. If this is someone else, add a last initial, like “${name} B.”`,
+    );
+}
+
 export async function addPlayerQuick(displayName: string, actor: Player): Promise<Player> {
   const name = displayName.trim().replace(/\s+/g, " ");
   if (!name) throw new AppError("Type the new player's name");
@@ -771,7 +784,9 @@ export async function addPlayerQuick(displayName: string, actor: Player): Promis
   const same = players.find((p) => p.display_name.toLowerCase() === name.toLowerCase());
   if (same) {
     throw new AppError(
-      same.active ? `${same.display_name} is already a player: pick them from the list` : `${same.display_name} is a retired player: ask an admin to bring them back`,
+      same.active
+        ? `${same.display_name} is already a player: pick them from the list. If this is someone else, add a last initial, like “${name} B.”`
+        : `${same.display_name} is a retired player: ask an admin to bring them back. If this is someone else, add a last initial, like “${name} B.”`,
     );
   }
   let id = slugify(name);

@@ -235,8 +235,20 @@ describe("decks and players", () => {
 
   it("only admins manage players, and can't demote themselves", async () => {
     await expect(upsertPlayer({ display_name: "New", email: "", role: "player", active: true }, sam)).rejects.toThrow();
-    const p = await upsertPlayer({ display_name: "Sam", email: "sam2@x.com", role: "player", active: true }, henry);
-    expect(p.player_id).toBe("sam-2");
+    // Two people called Sam: the second needs a distinguishing name; ids stay unique either way.
+    await expect(upsertPlayer({ display_name: "sam", email: "sam2@x.com", role: "player", active: true }, henry)).rejects.toThrow(/last initial/);
+    const p = await upsertPlayer({ display_name: "Sam B.", email: "sam2@x.com", role: "player", active: true }, henry);
+    expect(p.player_id).toBe("sam-b");
+    await expect(upsertPlayer({ player_id: "alex", display_name: "Sam", email: "a@x.com", role: "player", active: true }, henry)).rejects.toThrow(/already a player called Sam/);
+    await expect(addPlayerQuick("Sam", sam)).rejects.toThrow(/last initial/);
     await expect(upsertPlayer({ ...henry, role: "player" }, henry)).rejects.toThrow(/own admin/);
+  });
+
+  it("keeps a player's picture when an admin edits them", async () => {
+    const img = "https://cards.scryfall.io/normal/front/a/b/ab.jpg";
+    await setPlayerAvatar("sam", img, sam, "30,40,1.50");
+    await upsertPlayer({ player_id: "sam", display_name: "Sammy", email: "s@x.com", role: "player", active: true }, henry);
+    invalidate();
+    expect(await getPlayer("sam")).toMatchObject({ display_name: "Sammy", avatar: img, avatar_crop: "30,40,1.50" });
   });
 });
