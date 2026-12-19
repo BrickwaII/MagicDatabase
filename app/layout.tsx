@@ -33,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     Queue{pending > 0 && <span className="badge count">{pending}</span>}
                   </Link>
                 )}
-                {admin && <Link href="/guests">Guests</Link>}
+                <Link href="/guests">Guests</Link>
                 {admin && <Link href="/admin">Admin</Link>}
               </nav>
             )}

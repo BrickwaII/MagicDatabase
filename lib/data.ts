@@ -23,7 +23,7 @@ import {
   type TabName,
 } from "./schema";
 import { archidektId, cardTotal, describeDiff, diffLists, fetchArchidekt, listToText, parseListText, type CardCounts } from "./decklist";
-import { guestDeckKey } from "./guests";
+import { guestDeckKey, splitGuestName } from "./guests";
 import { splitDeckCell } from "./migrate";
 import { getStore } from "./store";
 import { slugify } from "./util";
@@ -462,13 +462,13 @@ async function replaceCommanders(deckId: string, cmds: DeckCommander[]) {
   await store.appendRows("DeckCommanders", cmds.map(serialize.deckCommander));
 }
 
-export async function createDeck(input: DeckInput, actor: Player): Promise<Deck> {
+export async function createDeck(input: DeckInput, actor: Player, opts: { trusted?: boolean } = {}): Promise<Deck> {
   const parsed = deckInputSchema.safeParse(withDefaultName(input));
   if (!parsed.success) throw new AppError(parsed.error.issues.map((i) => i.message).join("; "));
   const d = parsed.data;
   const owner = await getPlayer(d.owner_player_id);
   if (!owner) throw new AppError("Unknown owner");
-  if (!canAddDeckFor(actor, owner)) throw new AppError("You can only add your own decks");
+  if (!opts.trusted && !canAddDeckFor(actor, owner)) throw new AppError("You can only add your own decks");
   await assertUniqueDeckName(d.owner_player_id, d.name, d.colors);
   const deck_id = newId("d");
   const cmds = normalizeCommanders(deck_id, d.commanders);
@@ -800,63 +800,89 @@ export async function addPlayerQuick(displayName: string, actor: Player): Promis
 }
 
 /**
- * Admin: hand the guest seats that played one guest deck, in the chosen games,
- * to a real player (existing, or new by name). The player gets a deck of that
- * name (reused if they already have it), and those games move onto their record.
+ * Hand some guest seats to a real player (existing, or new by name). Each seat's
+ * written deck ("Kefka - David" → "Kefka") becomes one of the player's decks,
+ * reused if they already have one of that name, and those games move onto
+ * their record. Admins can do this for any game; players for games they sat in.
  * A game the player already sat in is skipped.
  */
-export async function assignGuestSeats(
-  input: { guestDeck: string; gameIds: string[]; playerId?: string; newPlayerName?: string },
+export async function assignGuestSeatList(
+  input: { seats: { game_id: string; seat: number }[]; playerId?: string; newPlayerName?: string },
   actor: Player,
-): Promise<{ playerId: string; deckId: string; moved: number; skipped: string[] }> {
-  if (!isAdmin(actor)) throw new AppError("Only admins can assign guest decks");
-  const key = guestDeckKey(input.guestDeck);
-  if (!key) throw new AppError("Which guest deck?");
-  if (input.gameIds.length === 0) throw new AppError("Tick at least one game");
-
+): Promise<{ playerId: string; deckIds: string[]; moved: number; skipped: string[] }> {
+  if (input.seats.length === 0) throw new AppError("Tick at least one game");
   let player = input.playerId ? await getPlayer(input.playerId) : null;
   if (input.playerId && !player) throw new AppError("Unknown player");
   if (!player) {
     if (!input.newPlayerName?.trim()) throw new AppError("Pick a player or type a new player's name");
     player = await addPlayerQuick(input.newPlayerName, actor);
   }
-
-  // Their deck of that name: reuse it, or add one (unlinked; link the commander later).
-  const { name, colors } = splitDeckCell(input.guestDeck);
-  const theirs = (await listDecks({ owner: player.player_id, includeInactive: true })).filter(
-    (d) => d.name.trim().toLowerCase() === name.trim().toLowerCase(),
-  );
-  const deck =
-    theirs.find((d) => !colors || normalizeColors(d.colors) === normalizeColors(colors)) ??
-    (await createDeck(
-      { owner_player_id: player.player_id, name, colors: colors || "C", commanders: [{ role: "commander", typed_name: name }] },
-      actor,
-    ));
+  const owner = player;
+  const deckFor = new Map<string, Deck>();
+  const deckOf = async (written: string) => {
+    const { colors } = splitDeckCell(written);
+    const name = splitGuestName(written).deck;
+    const key = `${name.toLowerCase()}|${normalizeColors(colors)}`;
+    if (deckFor.has(key)) return deckFor.get(key)!;
+    const theirs = (await listDecks({ owner: owner.player_id, includeInactive: true })).filter((d) => d.name.trim().toLowerCase() === name.toLowerCase());
+    const deck =
+      theirs.find((d) => !colors || normalizeColors(d.colors) === normalizeColors(colors)) ??
+      // Unlinked; the commander gets linked later. Allowed here even for someone else's
+      // player, since it only records what the guest seat already says.
+      (await createDeck({ owner_player_id: owner.player_id, name, colors: colors || "C", commanders: [{ role: "commander", typed_name: name }] }, actor, { trusted: true }));
+    deckFor.set(key, deck);
+    return deck;
+  };
 
   let moved = 0;
   const skipped: string[] = [];
   const store = getStore();
-  for (const id of input.gameIds) {
+  const byGame = new Map<string, number[]>();
+  for (const s of input.seats) byGame.set(s.game_id, [...(byGame.get(s.game_id) ?? []), s.seat]);
+  for (const [id, seatNos] of byGame) {
     const game = await getGame(id);
     if (!game) continue;
-    if (game.seats.some((s) => s.player_id === player!.player_id)) {
-      skipped.push(`${game.date} game ${game.day_game_no}: ${player.display_name} already sat in it`);
+    const label = `${game.date} game ${game.day_game_no}`;
+    if (!canEditGame(actor, game)) {
+      skipped.push(`${label}: only players in that game (or an admin) can change it`);
       continue;
     }
-    const seat = game.seats.find((s) => s.player_id === GUEST_PLAYER_ID && guestDeckKey(s.guest_deck) === key);
+    if (game.seats.some((s) => s.player_id === owner.player_id)) {
+      skipped.push(`${label}: ${owner.display_name} already sat in it`);
+      continue;
+    }
+    // One player can't fill two seats of one game: take the first ticked guest seat.
+    const seat = game.seats.find((s) => s.player_id === GUEST_PLAYER_ID && seatNos.includes(s.seat));
     if (!seat) continue;
-    const seats = game.seats.map((s) =>
-      s === seat ? { ...s, player_id: player!.player_id, deck_id: deck.deck_id, guest_deck: "" } : s,
-    );
+    if (seatNos.length > 1) skipped.push(`${label}: two seats ticked for one player; only seat ${seat.seat} moved`);
+    const deck = await deckOf(seat.guest_deck);
+    const seats = game.seats.map((s) => (s === seat ? { ...s, player_id: owner.player_id, deck_id: deck.deck_id, guest_deck: "" } : s));
     const row = await findGameRow(id);
     const current = parse.game(row.data);
-    const next = { ...current, rev: current.rev + 1 };
-    await store.updateRow("Games", row.index, serialize.game(next));
+    await store.updateRow("Games", row.index, serialize.game({ ...current, rev: current.rev + 1 }));
     await replaceSeats(id, seats.map(({ game_id, seat: n, player_id, deck_id, is_winner, guest_deck }) => ({ game_id, seat: n, player_id, deck_id, is_winner, guest_deck })));
-    await audit(actor, "game", id, "assign-guest", { seat: seat.seat, guest_deck: seat.guest_deck }, { seat: seat.seat, player_id: player.player_id, deck_id: deck.deck_id });
+    await audit(actor, "game", id, "assign-guest", { seat: seat.seat, guest_deck: seat.guest_deck }, { seat: seat.seat, player_id: owner.player_id, deck_id: deck.deck_id });
     moved++;
   }
-  return { playerId: player.player_id, deckId: deck.deck_id, moved, skipped };
+  return { playerId: owner.player_id, deckIds: [...new Set([...deckFor.values()].map((d) => d.deck_id))], moved, skipped };
+}
+
+/** The guest seats that played one guest deck, in the chosen games, to a player. */
+export async function assignGuestSeats(
+  input: { guestDeck: string; gameIds: string[]; playerId?: string; newPlayerName?: string },
+  actor: Player,
+): Promise<{ playerId: string; deckId: string; moved: number; skipped: string[] }> {
+  const key = guestDeckKey(input.guestDeck);
+  if (!key) throw new AppError("Which guest deck?");
+  if (input.gameIds.length === 0) throw new AppError("Tick at least one game");
+  const seats: { game_id: string; seat: number }[] = [];
+  for (const id of input.gameIds) {
+    const g = await getGame(id);
+    const s = g?.seats.find((x) => x.player_id === GUEST_PLAYER_ID && guestDeckKey(x.guest_deck) === key);
+    if (s) seats.push({ game_id: id, seat: s.seat });
+  }
+  const res = await assignGuestSeatList({ seats, playerId: input.playerId, newPlayerName: input.newPlayerName }, actor);
+  return { playerId: res.playerId, deckId: res.deckIds[0] ?? "", moved: res.moved, skipped: res.skipped };
 }
 
 export async function upsertLookup(tab: "WinConditions" | "Rules", input: { id?: string; name: string }, actor: Player) {

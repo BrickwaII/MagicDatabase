@@ -70,3 +70,100 @@ export function groupGuestDecks(games: GameWithSeats[]): GuestDeckGroup[] {
   }
   return all.sort((a, b) => b.games.length - a.games.length || a.name.localeCompare(b.name));
 }
+
+/**
+ * "Kefka - David" → deck "Kefka", person "David". Only a spaced dash followed by
+ * one or two capitalised words counts, so "Spider-Man" stays a deck name.
+ */
+export function splitGuestName(text: string): { deck: string; person: string } {
+  const { name } = splitDeckCell(text);
+  const m = name.match(/^(.*\S)\s+[-–—]\s+([A-Z][\p{L}'.]*(?:\s[A-Z][\p{L}'.]*)?)\s*$/u);
+  return m ? { deck: m[1].trim(), person: m[2].trim() } : { deck: name.trim(), person: "" };
+}
+
+export interface GuestSeatRef {
+  game: GameWithSeats;
+  seat: number;
+  won: boolean;
+  /** The deck as written, and the deck name without the person. */
+  written: string;
+  deck: string;
+  colors: string;
+  /** Named explicitly ("Kefka - David"), or only the same deck with no name written. */
+  named: boolean;
+}
+
+export interface GuestPerson {
+  key: string;
+  name: string;
+  seats: GuestSeatRef[];
+  /** Deck names they played, most games first. */
+  decks: { deck: string; colors: string; games: number }[];
+  byWeekday: number[];
+  companions: { player_id: string; games: number }[];
+  first: string;
+  last: string;
+}
+
+/**
+ * Guests whose name was written with their deck, grouped by that name. Each also
+ * gets the guest seats with the same deck but no name written (same name and
+ * same deck is very likely the same person), marked named: false.
+ */
+export function groupGuestPeople(games: GameWithSeats[]): GuestPerson[] {
+  const all: Omit<GuestSeatRef, "named">[] = [];
+  const personOf = new Map<GuestSeatRef["game"], Map<number, string>>();
+  for (const game of games)
+    for (const s of game.seats) {
+      if (s.player_id !== GUEST_PLAYER_ID || !s.guest_deck.trim()) continue;
+      const { deck, person } = splitGuestName(s.guest_deck);
+      all.push({ game, seat: s.seat, won: s.is_winner, written: s.guest_deck, deck, colors: splitDeckCell(s.guest_deck).colors });
+      if (person) (personOf.get(game) ?? personOf.set(game, new Map()).get(game)!).set(s.seat, person);
+    }
+  const people = new Map<string, GuestPerson>();
+  const deckKey = (d: string) => d.trim().toLowerCase();
+  // People and their deck names, from the named seats.
+  const decksOf = new Map<string, Set<string>>();
+  for (const r of all) {
+    const person = personOf.get(r.game)?.get(r.seat);
+    if (!person) continue;
+    const key = person.toLowerCase();
+    (decksOf.get(key) ?? decksOf.set(key, new Set()).get(key)!).add(deckKey(r.deck));
+    if (!people.has(key))
+      people.set(key, { key, name: person, seats: [], decks: [], byWeekday: [0, 0, 0, 0, 0, 0, 0], companions: [], first: r.game.date, last: r.game.date });
+  }
+  // Which people played each deck name (an unnamed seat is only guessed when exactly one did).
+  const playersOfDeck = new Map<string, string[]>();
+  for (const [p, ds] of decksOf) for (const d of ds) playersOfDeck.set(d, [...(playersOfDeck.get(d) ?? []), p]);
+  for (const r of all) {
+    const person = personOf.get(r.game)?.get(r.seat);
+    let key = person?.toLowerCase();
+    let named = true;
+    if (!key) {
+      const who = playersOfDeck.get(deckKey(r.deck));
+      if (who?.length !== 1) continue;
+      key = who[0];
+      named = false;
+    }
+    const p = people.get(key)!;
+    p.seats.push({ ...r, named });
+    p.byWeekday[weekday(r.game.date)]++;
+    if (r.game.date < p.first) p.first = r.game.date;
+    if (r.game.date > p.last) p.last = r.game.date;
+  }
+  for (const p of people.values()) {
+    const decks = new Map<string, { deck: string; colors: string; games: number }>();
+    const count = new Map<string, number>();
+    for (const s of p.seats) {
+      const d = decks.get(deckKey(s.deck)) ?? { deck: s.deck, colors: s.colors, games: 0 };
+      d.games++;
+      if (!d.colors) d.colors = s.colors;
+      decks.set(deckKey(s.deck), d);
+      for (const o of s.game.seats) if (o.player_id !== GUEST_PLAYER_ID) count.set(o.player_id, (count.get(o.player_id) ?? 0) + 1);
+    }
+    p.decks = [...decks.values()].sort((a, b) => b.games - a.games);
+    p.companions = [...count.entries()].map(([player_id, games]) => ({ player_id, games })).sort((a, b) => b.games - a.games);
+    p.seats.sort((a, b) => Number(b.named) - Number(a.named) || b.game.date.localeCompare(a.game.date));
+  }
+  return [...people.values()].sort((a, b) => b.seats.length - a.seats.length || a.name.localeCompare(b.name));
+}

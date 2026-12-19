@@ -8,6 +8,7 @@ import {
   addPlayerQuick,
   approveGame,
   assignGuestSeats,
+  assignGuestSeatList,
   setPlayerAvatar,
   addDeckNote,
   deleteDeckChange,
@@ -146,6 +147,38 @@ export async function bulkLinkAction(items: { deck_id: string; links: CommanderL
   return { linked: items.length - failed.length, failed };
 }
 
+/** Guests page, "named" groups: move the ticked seats ("game_id:seat") onto a player. */
+export async function assignGuestPersonAction(formData: FormData) {
+  const actor = await requirePlayer();
+  const who = String(formData.get("person") ?? "");
+  const choice = String(formData.get("player_id") ?? "");
+  let message: string;
+  try {
+    const seats = formData
+      .getAll("seat")
+      .map(String)
+      .map((v) => {
+        const i = v.lastIndexOf(":");
+        return { game_id: v.slice(0, i), seat: Number(v.slice(i + 1)) };
+      })
+      .filter((x) => x.game_id && x.seat > 0);
+    const res = await assignGuestSeatList(
+      {
+        seats,
+        playerId: choice && choice !== "__new__" ? choice : undefined,
+        newPlayerName: choice === "__new__" ? String(formData.get("new_name") ?? "") : undefined,
+      },
+      actor,
+    );
+    message = `Moved ${res.moved} game${res.moved === 1 ? "" : "s"} for ${who}.${res.skipped.length ? ` Skipped: ${res.skipped.join("; ")}.` : ""}`;
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/guests?error=${encodeURIComponent(e.message)}`);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/guests?done=${encodeURIComponent(message)}`);
+}
+
 /** Profile page: save the picked profile picture. */
 export async function setAvatarAction(playerId: string, image: string, crop = ""): Promise<{ ok: true } | { ok: false; error: string }> {
   const actor = await requirePlayer();
@@ -161,7 +194,7 @@ export async function setAvatarAction(playerId: string, image: string, crop = ""
 
 /** Guest decks page: move a guest deck's seats onto a player. */
 export async function assignGuestAction(formData: FormData) {
-  const actor = await requireAdmin();
+  const actor = await requirePlayer();
   const guestDeck = String(formData.get("guest_deck") ?? "");
   const choice = String(formData.get("player_id") ?? "");
   let message: string;

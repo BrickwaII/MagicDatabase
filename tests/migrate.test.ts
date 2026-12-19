@@ -252,3 +252,34 @@ describe("deck name typos", () => {
     expect(res.warnings.some((w) => /Keae.*typo/.test(w))).toBe(true);
   });
 });
+
+describe("guests named with their deck", () => {
+  it("reads the person from 'Deck - Name' but not from hyphenated deck names", async () => {
+    const { splitGuestName } = await import("@/lib/guests");
+    expect(splitGuestName("🟥Kefka - David")).toEqual({ deck: "Kefka", person: "David" });
+    expect(splitGuestName("Susan // 12th Doctor - Richard")).toEqual({ deck: "Susan // 12th Doctor", person: "Richard" });
+    expect(splitGuestName("Amazing Spider-Man")).toEqual({ deck: "Amazing Spider-Man", person: "" });
+    expect(splitGuestName("Green Goblin (Pickle Rick, lol)")).toEqual({ deck: "Green Goblin (Pickle Rick, lol)", person: "" });
+  });
+
+  it("groups by person and adds same-deck unnamed seats only when one person played that deck", async () => {
+    const { groupGuestPeople } = await import("@/lib/guests");
+    const seat = (player_id: string, guest_deck = "") => ({ player_id, guest_deck, is_winner: false, deck_id: "", seat: 1, game_id: "" });
+    const game = (id: string, date: string, seats: ReturnType<typeof seat>[]) =>
+      ({ game_id: id, day_game_no: 1, date, status: "approved", seats: seats.map((s, i) => ({ ...s, game_id: id, seat: i + 1 })) }) as never;
+    const people = groupGuestPeople([
+      game("a", "2026-01-01", [seat("curtis"), seat("RANDOM", "Kefka - David")]),
+      game("b", "2026-01-08", [seat("curtis"), seat("RANDOM", "Kefka")]),
+      game("c", "2026-01-15", [seat("curtis"), seat("RANDOM", "Tidus - Jim"), seat("RANDOM", "Tidus - Chris")]),
+      game("d", "2026-01-22", [seat("curtis"), seat("RANDOM", "Tidus")]),
+    ]);
+    const david = people.find((p) => p.key === "david")!;
+    expect(david.seats.map((s) => [s.game.game_id, s.named])).toEqual([
+      ["a", true],
+      ["b", false],
+    ]);
+    // Tidus was played by Jim and Chris, so the unnamed Tidus seat isn't guessed for either.
+    expect(people.find((p) => p.key === "jim")!.seats).toHaveLength(1);
+    expect(people.find((p) => p.key === "chris")!.seats).toHaveLength(1);
+  });
+});

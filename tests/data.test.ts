@@ -6,6 +6,7 @@ import {
   addPlayerQuick,
   approveGame,
   assignGuestSeats,
+  assignGuestSeatList,
   createDeck,
   createGame,
   getDeck,
@@ -15,6 +16,7 @@ import {
   addDeckNote,
   linkDeckCommanders,
   listDeckChanges,
+  listDecks,
   syncDeckList,
   updateDeck,
   listDeckCommanders,
@@ -147,8 +149,11 @@ describe("decks and players", () => {
     const guestSeat = { player_id: "RANDOM", deck_id: "", is_winner: false, guest_deck: "🟥Mr House" };
     const g1 = await createGame({ ...base, seats: [...base.seats.slice(0, 2), guestSeat] }, henry);
     const g2 = await createGame({ ...base, seats: [...base.seats.slice(0, 2), { ...guestSeat, guest_deck: "mr house" }] }, henry);
-    await expect(assignGuestSeats({ guestDeck: "Mr House", gameIds: [g1.game_id], newPlayerName: "Pat" }, sam)).rejects.toThrow(/admins/);
-    const res = await assignGuestSeats({ guestDeck: "Mr House", gameIds: [g1.game_id, g2.game_id], newPlayerName: "Pat" }, henry);
+    // Kim wasn't in the game, so can't change it; Pat is created but nothing moves.
+    const nope = await assignGuestSeats({ guestDeck: "Mr House", gameIds: [g1.game_id], newPlayerName: "Pat" }, kim);
+    expect(nope.moved).toBe(0);
+    expect(nope.skipped[0]).toMatch(/only players in that game/);
+    const res = await assignGuestSeats({ guestDeck: "Mr House", gameIds: [g1.game_id, g2.game_id], playerId: "pat" }, henry);
     expect(res.moved).toBe(2);
     const after = (await getGame(g2.game_id))!;
     const seat = after.seats[2];
@@ -242,6 +247,20 @@ describe("decks and players", () => {
     await expect(upsertPlayer({ player_id: "alex", display_name: "Sam", email: "a@x.com", role: "player", active: true }, henry)).rejects.toThrow(/already a player called Sam/);
     await expect(addPlayerQuick("Sam", sam)).rejects.toThrow(/last initial/);
     await expect(upsertPlayer({ ...henry, role: "player" }, henry)).rejects.toThrow(/own admin/);
+  });
+
+  it("lets a player in the game assign a named guest's seats, one deck per deck name", async () => {
+    const base = await input();
+    const g1 = await createGame({ ...base, seats: [...base.seats.slice(0, 2), { player_id: "RANDOM", deck_id: "", guest_deck: "Kefka - David" }] }, henry);
+    const g2 = await createGame({ ...base, seats: [...base.seats.slice(0, 2), { player_id: "RANDOM", deck_id: "", guest_deck: "Yue - David" }] }, henry);
+    // Sam sat in both games, so Sam (not an admin) can do this.
+    const res = await assignGuestSeatList({ seats: [{ game_id: g1.game_id, seat: 3 }, { game_id: g2.game_id, seat: 3 }], newPlayerName: "David" }, sam);
+    expect(res.moved).toBe(2);
+    expect(res.deckIds).toHaveLength(2);
+    invalidate();
+    const decks = await listDecks({ owner: "david" });
+    expect(decks.map((d) => d.name).sort()).toEqual(["Kefka", "Yue"]);
+    expect((await getGame(g1.game_id))!.seats[2]).toMatchObject({ player_id: "david", guest_deck: "" });
   });
 
   it("keeps a player's picture when an admin edits them", async () => {
