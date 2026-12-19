@@ -196,3 +196,8 @@ h3.day { font-size: 1rem; margin: 0 0 8px; }
 .inline-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px 34px; padding: 8px; background: var(--surface-2); border-radius: 8px; }
 .inline-add .chip { padding: 3px 6px; }
 .inline-add .chip input { display: none; }
+
+/* Filter bars: labels on top, controls lined up along the bottom */
+.filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; padding: 12px 16px; }
+.filters label { display: flex; flex-direction: column; }
+.filters .clear { align-self: center; padding-top: 18px; }

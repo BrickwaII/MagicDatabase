@@ -63,7 +63,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
                   </td>
                   <td>{names.players.get(d.owner_player_id)?.display_name}</td>
                   <td>
-                    <Link href={`/decks/${d.deck_id}`}>Link commander →</Link>
+                    <Link href={`/decks/${d.deck_id}?back=queue`}>Link commander →</Link>
                   </td>
                 </tr>
               ))}

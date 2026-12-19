@@ -4,9 +4,16 @@ import { requirePlayer } from "@/lib/auth";
 import { getDeck, listDeckCommanders, listPlayers } from "@/lib/data";
 import { canEditDeck, isAdmin } from "@/lib/permissions";
 
-export default async function EditDeck({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditDeck({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ back?: string }>;
+}) {
   const me = await requirePlayer();
   const { id } = await params;
+  const { back } = await searchParams;
   const deck = await getDeck(id);
   if (!deck) notFound();
   if (!canEditDeck(me, deck)) redirect("/decks");
@@ -14,7 +21,7 @@ export default async function EditDeck({ params }: { params: Promise<{ id: strin
   return (
     <div className="stack">
       <h1>Edit {deck.name}</h1>
-      <DeckForm players={players} meId={me.player_id} admin={isAdmin(me)} deckId={id} initial={{ ...deck, commanders }} />
+      <DeckForm players={players} meId={me.player_id} admin={isAdmin(me)} deckId={id} backTo={back === "queue" ? "/queue" : "/decks"} initial={{ ...deck, commanders }} />
     </div>
   );
 }

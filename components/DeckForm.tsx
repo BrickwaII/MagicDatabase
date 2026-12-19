@@ -10,10 +10,13 @@ import {
   commanderQuery,
   companionQuery,
   identityOf,
+  named,
+  pairKinds,
   partnerQuery,
   search,
   type ScryCard,
 } from "@/lib/scryfall";
+import { colorSequence } from "@/lib/colors";
 import { Pips } from "./Pips";
 
 /** A commander slot is either a real Scryfall card or a typed, unresolved name. */
@@ -36,14 +39,17 @@ function CardSearch({
   filter,
   onPick,
   placeholder,
+  initialText = "",
 }: {
   label: string;
   buildQuery: (text: string) => string | null;
   filter?: (c: ScryCard) => boolean;
   onPick: (c: ScryCard) => void;
   placeholder?: string;
+  /** Starts the search with this text (the name typed earlier), so results show right away. */
+  initialText?: string;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [results, setResults] = useState<ScryCard[]>([]);
   const [status, setStatus] = useState("");
   const seq = useRef(0);
@@ -127,7 +133,8 @@ function SlotEditor({
   filter?: (c: ScryCard) => boolean;
   allowTyped?: boolean;
 }) {
-  const [typing, setTyping] = useState(!slot.oracle_id && !!slot.typed);
+  // Unlinked slots open on a Scryfall search for the name typed earlier, so linking is one click.
+  const [typing, setTyping] = useState(false);
   if (slot.oracle_id) {
     return (
       <div className="spread card" style={{ padding: 10 }}>
@@ -146,7 +153,8 @@ function SlotEditor({
     <div className="stack">
       {!typing ? (
         <CardSearch
-          label={title}
+          label={slot.typed ? `${title}: searching for “${slot.typed}”` : title}
+          initialText={slot.typed}
           buildQuery={buildQuery}
           filter={filter}
           onPick={(c) => setSlot({ oracle_id: c.oracle_id, name: c.name, typed: slot.typed, card: c })}
@@ -159,7 +167,7 @@ function SlotEditor({
       )}
       {allowTyped && (
         <button type="button" className="link small" onClick={() => setTyping(!typing)} style={{ alignSelf: "start" }}>
-          {typing ? "Search Scryfall instead" : "Can't find it? Type a name and pick colors"}
+          {typing ? "Search Scryfall instead" : slot.typed ? "Not on Scryfall? Keep the typed name and pick colors" : "Can't find it? Type a name and pick colors"}
         </button>
       )}
     </div>
@@ -171,6 +179,8 @@ interface Props {
   meId: string;
   admin: boolean;
   deckId?: string;
+  /** Where to go after saving (the queue, when linking from there). */
+  backTo?: string;
   initial?: {
     owner_player_id: string;
     name: string;
@@ -182,7 +192,7 @@ interface Props {
   };
 }
 
-export function DeckForm({ players, meId, admin, deckId, initial }: Props) {
+export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", initial }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -228,6 +238,19 @@ export function DeckForm({ players, meId, admin, deckId, initial }: Props) {
     setFirst(s);
     if (s.card && !name) setName(s.card.name.split(/[,/]/)[0].trim());
     if (s.oracle_id !== first.oracle_id) setSecond(emptySlot);
+    // "Partner with X": bring X along as the second commander.
+    const pw = s.card && pairKinds(s.card).find((k) => k.kind === "partner-with");
+    if (s.card && pw && pw.kind === "partner-with") {
+      const firstCard = s.card;
+      named(pw.name, false)
+        .then((card) => {
+          if (card && canPair(firstCard, card)) {
+            setSecond({ oracle_id: card.oracle_id, name: card.name, typed: "", card });
+            setShowSecond(true);
+          }
+        })
+        .catch(() => {});
+    }
   }
 
   function submit(e: React.FormEvent) {
@@ -253,7 +276,7 @@ export function DeckForm({ players, meId, admin, deckId, initial }: Props) {
         input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders },
       });
       if (res.ok) {
-        router.push("/decks");
+        router.push(backTo);
         router.refresh();
       } else setError(res.error);
     });
@@ -330,9 +353,11 @@ export function DeckForm({ players, meId, admin, deckId, initial }: Props) {
         <legend>Colors</legend>
         {derivedColors ? (
           <span>
-            <Pips colors={derivedColors} /> {derivedColors} <span className="small muted">from the commanders&apos; color identity</span>
+            <Pips colors={derivedColors} /> {colorSequence(derivedColors)}
           </span>
         ) : (
+          <div className="stack">
+          <div className="small muted">Pick them by hand until the commander is linked to its card.</div>
           <div className="chips">
             {[...COLOR_ORDER, "C"].map((c) => {
               const on = manualColors.includes(c);
@@ -351,6 +376,7 @@ export function DeckForm({ players, meId, admin, deckId, initial }: Props) {
                 </label>
               );
             })}
+          </div>
           </div>
         )}
       </fieldset>
