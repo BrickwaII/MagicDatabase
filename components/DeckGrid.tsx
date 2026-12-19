@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { colorRank } from "@/lib/colors";
 import { DeckTile, type DeckTileData } from "./DeckArt";
 
@@ -14,20 +14,46 @@ const compare: Record<Key, (a: DeckTileData, b: DeckTileData) => number> = {
   name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
 };
 const BUTTONS: { key: Key; label: string; descFirst: boolean }[] = [
-  { key: "games", label: "Games", descFirst: true },
+  { key: "games", label: "# of Games", descFirst: true },
   { key: "last", label: "Last played", descFirst: true },
   { key: "winRate", label: "Win %", descFirst: true },
   { key: "colors", label: "Colors", descFirst: false },
   { key: "name", label: "Name", descFirst: false },
 ];
 
+/** "with at least [5] games": decks under it are listed after the rest when sorting by win %. */
+export function MinGames({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <label className="row small" style={{ gap: 4 }}>
+      with at least
+      <input
+        type="number"
+        min={1}
+        max={99}
+        value={value}
+        onChange={(e) => onChange(Math.max(1, Math.min(99, Number(e.target.value) || 1)))}
+        style={{ width: 56 }}
+        aria-label="Minimum games for win %"
+      />
+      games
+    </label>
+  );
+}
+
 /** A player's decks as picture tiles, with sort buttons: click to sort, click again to reverse. */
-export function DeckGrid({ decks }: { decks: DeckTileData[] }) {
+export function DeckGrid({ decks, defaultMin = 5 }: { decks: DeckTileData[]; defaultMin?: number }) {
   const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: "games", desc: true });
+  const [minGames, setMinGames] = useState(defaultMin);
+  const byWin = sort.key === "winRate";
+  // Sorting by win %: decks with fewer than minGames games go after the rest (1 win in 1 game says little).
+  const enough = (d: DeckTileData) => !byWin || d.games >= minGames;
   const sorted = useMemo(() => {
     const dir = sort.desc ? -1 : 1;
-    return [...decks].sort((a, b) => dir * compare[sort.key](a, b) || compare.colors(a, b) || compare.name(a, b));
-  }, [decks, sort]);
+    return [...decks].sort(
+      (a, b) => Number(enough(b)) - Number(enough(a)) || dir * compare[sort.key](a, b) || compare.colors(a, b) || compare.name(a, b),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [decks, sort, minGames]);
   const active = sorted.filter((d) => d.active);
   const retired = sorted.filter((d) => !d.active);
   return (
@@ -37,8 +63,8 @@ export function DeckGrid({ decks }: { decks: DeckTileData[] }) {
         {BUTTONS.map((b) => {
           const on = sort.key === b.key;
           return (
+            <Fragment key={b.key}>
             <button
-              key={b.key}
               type="button"
               className={`sort chip${on ? " on" : ""}`}
               aria-pressed={on}
@@ -47,13 +73,20 @@ export function DeckGrid({ decks }: { decks: DeckTileData[] }) {
               {b.label}
               <span className="arrow">{on ? (sort.desc ? "▼" : "▲") : "↕"}</span>
             </button>
+            {b.key === "winRate" && on && <MinGames value={minGames} onChange={setMinGames} />}
+            </Fragment>
           );
         })}
       </div>
       {active.length ? (
         <div className="deck-grid">
-          {active.map((d) => (
-            <DeckTile key={d.deck_id} d={d} />
+          {active.map((d, i) => (
+            <Fragment key={d.deck_id}>
+              {byWin && !enough(d) && (i === 0 || enough(active[i - 1])) && (
+                <div className="grid-divider small muted">Fewer than {minGames} games</div>
+              )}
+              <DeckTile d={d} />
+            </Fragment>
           ))}
         </div>
       ) : (

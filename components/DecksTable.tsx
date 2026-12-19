@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Pips } from "@/components/Pips";
 import { colorRank } from "@/lib/colors";
+import { MinGames } from "./DeckGrid";
 
 export interface DeckRow {
   deck_id: string;
@@ -23,10 +24,19 @@ export interface DeckRow {
   canEdit: boolean;
 }
 
-type SortKey = "name" | "colors" | "owner" | "commander" | "bracket" | "games" | "winRate" | "last";
+type SortKey =
+  | "name"
+  | "colors"
+  | "owner"
+  | "commander"
+  | "bracket"
+  | "games"
+  | "winRate"
+  | "last";
 
 const winRate = (r: DeckRow) => (r.games ? r.wins / r.games : -1);
-const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+const text = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
 
 const compare: Record<SortKey, (a: DeckRow, b: DeckRow) => number> = {
   name: (a, b) => text(a.name, b.name),
@@ -43,7 +53,15 @@ const compare: Record<SortKey, (a: DeckRow, b: DeckRow) => number> = {
 const descFirst: SortKey[] = ["games", "winRate"];
 
 /** The player picker and "Show retired" box apply as soon as they change. */
-export function DeckFilters({ owner, retired, players }: { owner: string; retired: boolean; players: { id: string; name: string }[] }) {
+export function DeckFilters({
+  owner,
+  retired,
+  players,
+}: {
+  owner: string;
+  retired: boolean;
+  players: { id: string; name: string }[];
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const go = (next: { owner?: string; retired?: boolean }) => {
@@ -53,7 +71,11 @@ export function DeckFilters({ owner, retired, players }: { owner: string; retire
   };
   return (
     <div className="row">
-      <select value={owner} onChange={(e) => go({ owner: e.target.value })} aria-label="Whose decks">
+      <select
+        value={owner}
+        onChange={(e) => go({ owner: e.target.value })}
+        aria-label="Whose decks"
+      >
         <option value="all">Everyone</option>
         {players.map((p) => (
           <option key={p.id} value={p.id}>
@@ -62,88 +84,149 @@ export function DeckFilters({ owner, retired, players }: { owner: string; retire
         ))}
       </select>
       <label className="row small">
-        <input type="checkbox" checked={retired} onChange={(e) => go({ retired: e.target.checked })} /> Show retired
+        <input
+          type="checkbox"
+          checked={retired}
+          onChange={(e) => go({ retired: e.target.checked })}
+        />{" "}
+        Show retired
       </label>
       {pending && <span className="small muted">Loading…</span>}
     </div>
   );
 }
 
-export function DecksTable({ rows, showOwner }: { rows: DeckRow[]; showOwner: boolean }) {
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
+export function DecksTable({
+  rows,
+  showOwner,
+  defaultMin = 5,
+}: {
+  rows: DeckRow[];
+  showOwner: boolean;
+  /** Starting "at least N games" when sorting by win %. */
+  defaultMin?: number;
+}) {
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(
+    null,
+  );
+  const [minGames, setMinGames] = useState(defaultMin);
+  const byWin = sort?.key === "winRate";
+  // Sorting by win %: decks with fewer than minGames games go after the rest.
+  const enough = (d: DeckRow) => !byWin || d.games >= minGames;
   const sorted = useMemo(() => {
     if (!sort) return rows;
     const dir = sort.desc ? -1 : 1;
     // Ties fall back to colour order, then name, so the order is always stable.
     return [...rows].sort(
-      (a, b) => dir * compare[sort.key](a, b) || compare.colors(a, b) || compare.name(a, b),
+      (a, b) =>
+        Number(enough(b)) - Number(enough(a)) ||
+        dir * compare[sort.key](a, b) ||
+        compare.colors(a, b) ||
+        compare.name(a, b),
     );
-  }, [rows, sort]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, sort, minGames]);
 
   const header = (key: SortKey, label: string, num = false) => {
     const active = sort?.key === key;
     const click = () =>
-      setSort((s) => (s?.key === key ? { key, desc: !s.desc } : { key, desc: descFirst.includes(key) }));
+      setSort((s) =>
+        s?.key === key
+          ? { key, desc: !s.desc }
+          : { key, desc: descFirst.includes(key) },
+      );
     return (
-      <th className={num ? "num" : undefined} aria-sort={active ? (sort!.desc ? "descending" : "ascending") : "none"}>
-        <button type="button" className={`sort${active ? " on" : ""}`} onClick={click}>
+      <th
+        className={num ? "num" : undefined}
+        aria-sort={active ? (sort!.desc ? "descending" : "ascending") : "none"}
+      >
+        <button
+          type="button"
+          className={`sort${active ? " on" : ""}`}
+          onClick={click}
+        >
           {label}
-          <span className="arrow">{active ? (sort!.desc ? "▼" : "▲") : "↕"}</span>
+          <span className="arrow">
+            {active ? (sort!.desc ? "▼" : "▲") : "↕"}
+          </span>
         </button>
+        {key === "winRate" && active && (
+          <div className="th-extra">
+            <MinGames value={minGames} onChange={setMinGames} />
+          </div>
+        )}
       </th>
     );
   };
 
   return (
-    <div className="table-wrap card" style={{ padding: 0 }}>
-      <table>
-        <thead>
-          <tr>
-            {header("name", "Deck")}
-            {header("colors", "Colors")}
-            {showOwner && header("owner", "Owner")}
-            {header("commander", "Commander")}
-            {header("bracket", "Bracket", true)}
-            {header("games", "Games", true)}
-            {header("winRate", "Win %", true)}
-            {header("last", "Last played")}
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((d) => (
-            <tr key={d.deck_id} style={{ opacity: d.active ? 1 : 0.55 }}>
-              <td>
-                <Link href={`/decks/${d.deck_id}`} className="deck-link">
-                  <strong>{d.name}</strong>
-                </Link>
-              </td>
-              <td>
-                <Pips colors={d.colors} />
-              </td>
-              {showOwner && <td>{d.owner}</td>}
-              <td>
-                {d.commander || <span className="muted">—</span>}
-                {d.unresolved && <span className="badge pending"> unlinked</span>}
-              </td>
-              <td className="num">{d.bracket || "—"}</td>
-              <td className="num">{d.games}</td>
-              <td className="num">{d.games ? `${Math.round((d.wins / d.games) * 100)}%` : "—"}</td>
-              <td className="small" title={d.last}>
-                {d.last ? d.lastAgo : <span className="muted">never</span>}
-              </td>
-              <td>{d.canEdit && <Link href={`/decks/${d.deck_id}/edit`}>Edit</Link>}</td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
+    <>
+      <div className="table-wrap card" style={{ padding: 0 }}>
+        <table>
+          <thead>
             <tr>
-              <td colSpan={9} className="muted">
-                No decks yet.
-              </td>
+              {header("name", "Deck")}
+              {header("colors", "Colors")}
+              {showOwner && header("owner", "Owner")}
+              {header("commander", "Commander")}
+              {header("bracket", "Bracket", true)}
+              {header("games", "# of Games", true)}
+              {header("winRate", "Win %", true)}
+              {header("last", "Last played")}
+              <th />
             </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {sorted.map((d, i) => (
+              <tr
+                key={d.deck_id}
+                className={
+                  byWin && !enough(d) && (i === 0 || enough(sorted[i - 1]))
+                    ? "divider-above"
+                    : undefined
+                }
+                style={{ opacity: d.active ? 1 : 0.55 }}
+              >
+                <td>
+                  <Link href={`/decks/${d.deck_id}`} className="deck-link">
+                    <strong>{d.name}</strong>
+                  </Link>
+                </td>
+                <td>
+                  <Pips colors={d.colors} />
+                </td>
+                {showOwner && <td>{d.owner}</td>}
+                <td>
+                  {d.commander || <span className="muted">—</span>}
+                  {d.unresolved && (
+                    <span className="badge pending"> unlinked</span>
+                  )}
+                </td>
+                <td className="num">{d.bracket || "—"}</td>
+                <td className="num">{d.games}</td>
+                <td className="num">
+                  {d.games ? `${Math.round((d.wins / d.games) * 100)}%` : "—"}
+                </td>
+                <td className="small" title={d.last}>
+                  {d.last ? d.lastAgo : <span className="muted">never</span>}
+                </td>
+                <td>
+                  {d.canEdit && (
+                    <Link href={`/decks/${d.deck_id}/edit`}>Edit</Link>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={9} className="muted">
+                  No decks yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

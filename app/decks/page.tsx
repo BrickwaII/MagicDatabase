@@ -3,7 +3,7 @@ import { DeckFilters, DecksTable, type DeckRow } from "@/components/DecksTable";
 import { requirePlayer } from "@/lib/auth";
 import { listDeckCommanders, listDecks, listGames, listPlayers } from "@/lib/data";
 import { canEditDeck } from "@/lib/permissions";
-import { ago, deckRecords } from "@/lib/deckView";
+import { ago, deckRecords, defaultMinGames } from "@/lib/deckView";
 import { deckStats } from "@/lib/stats";
 
 export default async function Decks({ searchParams }: { searchParams: Promise<{ owner?: string; retired?: string }> }) {
@@ -58,7 +58,12 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
         retired={!!sp.retired}
         players={players.map((p) => ({ id: p.player_id, name: p.display_name }))}
       />
-      <DecksTable rows={rows} showOwner={owner === "all"} />
+      <DecksTable
+        key={owner}
+        rows={rows}
+        showOwner={owner === "all"}
+        defaultMin={owner === "all" ? 5 : defaultMinGames(games.filter((g) => g.seats.some((s) => s.player_id === owner)).length)}
+      />
     </div>
   );
 }

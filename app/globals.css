@@ -280,3 +280,8 @@ a.deck-link { color: inherit; }
 .framer-stage:active { cursor: grabbing; }
 button.sort.chip { border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; background: var(--surface); }
 button.sort.chip.on { border-color: var(--accent); color: var(--accent); }
+.grid-divider { grid-column: 1 / -1; border-top: 1px dashed var(--border); padding-top: 6px; }
+tr.divider-above td { border-top: 2px dashed var(--border); }
+.th-extra { font-weight: 400; text-transform: none; letter-spacing: 0; white-space: nowrap; margin-top: 2px; }
+.th-extra label { justify-content: flex-end; flex-wrap: nowrap; }
+.th-extra input { padding: 1px 4px; width: 44px !important; }

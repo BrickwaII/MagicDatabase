@@ -11,7 +11,7 @@ import {
   listDecks,
   listGames,
 } from "@/lib/data";
-import { ago, deckImages, deckRecords } from "@/lib/deckView";
+import { ago, deckImages, deckRecords, defaultMinGames } from "@/lib/deckView";
 import { commanderNames, loadNames } from "@/lib/names";
 import { canAddDeckFor, isAdmin } from "@/lib/permissions";
 
@@ -82,7 +82,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           )}
         </div>
       </div>
-      <DeckGrid decks={tiles} />
+      <DeckGrid decks={tiles} defaultMin={defaultMinGames(mine.length)} />
       <h2>Recent games</h2>
       {mine.length ? (
         <GamesByDate games={mine.slice(0, 12)} names={names} />

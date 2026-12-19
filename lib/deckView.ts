@@ -35,6 +35,12 @@ export function deckImages(cmds: DeckCommander[]): Map<string, string[]> {
   return out;
 }
 
+/**
+ * Starting "at least N games" for ranking a player's decks by win %: about 5%
+ * of their games, between 1 (every deck counts) and 5.
+ */
+export const defaultMinGames = (playerGames: number) => Math.max(1, Math.min(5, Math.round(playerGames * 0.05)));
+
 /** "today", "yesterday", "12 days ago", "3 months ago". */
 export function ago(iso: string, today = new Date()) {
   if (!iso) return "never";
