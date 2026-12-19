@@ -50,7 +50,7 @@ h1 { font-size: 1.6rem; margin: 0 0 0.75rem; }
 h2 { font-size: 1.2rem; margin: 1.5rem 0 0.5rem; }
 h3 { font-size: 1rem; margin: 1rem 0 0.4rem; }
 
-.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 0 16px; }
 main.wrap { padding-top: 20px; padding-bottom: 60px; }
 
 .topbar { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
@@ -201,3 +201,18 @@ h3.day { font-size: 1rem; margin: 0 0 8px; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; padding: 12px 16px; }
 .filters label { display: flex; flex-direction: column; }
 .filters .clear { align-self: center; padding-top: 18px; }
+
+/* Stats */
+.stats-filters { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; padding: 12px 16px; }
+.stats-filters .fgroup { display: flex; flex-direction: column; gap: 4px; }
+.stats-filters .fgroup:first-of-type { flex-basis: 100%; }
+.stats-filters .chip input { display: none; }
+.stats-filters .clear { align-self: center; }
+.seat-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+table.compact th, table.compact td { padding: 5px 8px; }
+table.compare th[scope="row"] { font-size: 0.85rem; text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 600; white-space: normal; min-width: 160px; }
+table.compare td { white-space: nowrap; }
+.seat-grid.per-player { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+table.compact { font-size: 0.9rem; }
+table.compact th { white-space: normal; line-height: 1.2; vertical-align: bottom; font-size: 0.72rem; }
+.seat-grid > .card { min-width: 0; overflow: hidden; }
