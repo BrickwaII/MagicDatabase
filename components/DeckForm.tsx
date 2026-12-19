@@ -12,8 +12,10 @@ import {
   identityOf,
   named,
   pairKinds,
+  artChoices,
   partnerQuery,
   prints,
+  type ArtChoice,
   search,
   type ScryCard,
 } from "@/lib/scryfall";
@@ -60,18 +62,18 @@ export function printsOf(oracleId: string) {
 }
 
 /** Every printing's art for one card; picking one sets the deck's picture. */
-export function ArtPicker({ oracleId, current, onPick, onClose }: { oracleId: string; current: string; onPick: (c: ScryCard) => void; onClose: () => void }) {
-  const [list, setList] = useState<ScryCard[] | null>(null);
+export function ArtPicker({ oracleId, current, onPick, onClose }: { oracleId: string; current: string; onPick: (c: ArtChoice) => void; onClose: () => void }) {
+  const [list, setList] = useState<ArtChoice[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     printsOf(oracleId)
-      .then(setList)
+      .then((l) => setList(artChoices(l)))
       .catch(() => setError("Scryfall didn't respond. Try again in a moment."));
   }, [oracleId]);
   return (
     <div className="art-picker">
       <div className="spread">
-        <strong className="small">Pick the art{list ? ` · ${list.length} version${list.length === 1 ? "" : "s"}` : ""}</strong>
+        <strong className="small">Pick the art{list ? ` · ${list.length} choice${list.length === 1 ? "" : "s"}` : ""}</strong>
         <button type="button" className="link small" onClick={onClose}>
           Close
         </button>
@@ -80,11 +82,17 @@ export function ArtPicker({ oracleId, current, onPick, onClose }: { oracleId: st
       {!list && !error && <div className="small muted">Loading printings…</div>}
       {list && (
         <div className="art-grid">
-          {list.map((c) => (
-            <button key={c.id} type="button" className={`art-choice${c.id === current ? " on" : ""}`} onClick={() => onPick(c)} title={`${c.set_name ?? ""} ${c.released_at?.slice(0, 4) ?? ""}`}>
-              {c.image && <img src={c.image} alt="" loading="lazy" />}
+          {list.map((a) => (
+            <button
+              key={`${a.card.id}${a.face}`}
+              type="button"
+              className={`art-choice${a.imageNormal && cardImage(a.imageNormal, "normal").split("?")[0] === cardImage(current, "normal").split("?")[0] ? " on" : ""}`}
+              onClick={() => onPick(a)}
+              title={`${a.face ? `${a.face} · ` : ""}${a.card.set_name ?? ""} ${a.card.released_at?.slice(0, 4) ?? ""}`}
+            >
+              {a.image && <img src={a.image} alt="" loading="lazy" />}
               <span className="small">
-                {c.set_name} <span className="muted">{c.released_at?.slice(0, 4)}</span>
+                {a.face && <strong>{a.face}</strong>} {a.card.set_name} <span className="muted">{a.card.released_at?.slice(0, 4)}</span>
               </span>
             </button>
           ))}
@@ -203,7 +211,7 @@ function SlotEditor({
     if (!slot.oracle_id) return;
     let live = true;
     printsOf(slot.oracle_id)
-      .then((l) => live && setArtCount(l.length))
+      .then((l) => live && setArtCount(artChoices(l).length))
       .catch(() => {});
     return () => {
       live = false;
@@ -224,7 +232,7 @@ function SlotEditor({
             <div className="row">
               {artCount > 1 && (
                 <button type="button" onClick={() => setPicking((p) => !p)}>
-                  {picking ? "Hide art choices" : `Change art (${artCount} versions)`}
+                  {picking ? "Hide art choices" : `Change art (${artCount} choices)`}
                 </button>
               )}
               <button type="button" className="link" onClick={() => setSlot(emptySlot)}>
@@ -236,10 +244,10 @@ function SlotEditor({
         {picking && (
           <ArtPicker
             oracleId={slot.oracle_id}
-            current={slot.scryfall_id}
+            current={slot.image}
             onClose={() => setPicking(false)}
-            onPick={(c) => {
-              setSlot({ ...slot, scryfall_id: c.id, image: c.imageNormal ?? slot.image });
+            onPick={(a) => {
+              setSlot({ ...slot, scryfall_id: a.card.id, image: a.imageNormal ?? slot.image });
               setPicking(false);
             }}
           />

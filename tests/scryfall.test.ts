@@ -56,3 +56,23 @@ describe("pairing", () => {
     expect(identityOf([{ color_identity: [] }])).toBe("C");
   });
 });
+
+describe("art choices", () => {
+  it("offers both faces of a double-faced card", async () => {
+    const { artChoices, toCard } = await import("@/lib/scryfall");
+    const dfc = toCard({
+      id: "p1",
+      name: "Extus, Oriq Overlord // Awaken the Blood Avatar",
+      card_faces: [
+        { name: "Extus, Oriq Overlord", image_uris: { small: "s/front", normal: "n/front" } },
+        { name: "Awaken the Blood Avatar", image_uris: { small: "s/back", normal: "n/back" } },
+      ],
+    });
+    const single = toCard({ id: "p2", name: "Sol Ring", image_uris: { small: "s", normal: "n" } });
+    expect(artChoices([dfc, single]).map((a) => [a.face, a.imageNormal])).toEqual([
+      ["Extus, Oriq Overlord", "n/front"],
+      ["Awaken the Blood Avatar", "n/back"],
+      ["", "n"],
+    ]);
+  });
+});

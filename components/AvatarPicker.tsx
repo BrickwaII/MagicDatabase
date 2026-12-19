@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { setAvatarAction } from "@/app/actions";
 import { Avatar, cropToString, DEFAULT_CROP, parseCrop, type Crop } from "./Avatar";
-import { commanderQuery, type ScryCard } from "@/lib/scryfall";
+import { artChoices, commanderQuery, type ScryCard } from "@/lib/scryfall";
 import { ArtPicker, CardSearch, printsOf } from "./DeckForm";
 
 /** The profile picture, and (for its owner or an admin) a way to pick any commander and art for it. */
@@ -108,12 +108,15 @@ export function AvatarPicker({ playerId, avatar, crop: savedCrop, fallback, canE
               onPick={(c) =>
                 // Only one art: nothing to choose, so save it straight away.
                 printsOf(c.oracle_id)
-                  .then((l) => (l.length > 1 ? setCard(c) : frame(l[0]?.imageNormal ?? c.imageNormal ?? "")))
+                  .then((l) => {
+                    const choices = artChoices(l);
+                    return choices.length > 1 ? setCard(c) : frame(choices[0]?.imageNormal ?? c.imageNormal ?? "");
+                  })
                   .catch(() => setCard(c))
               }
             />
           ) : (
-            <ArtPicker oracleId={card.oracle_id} current="" onClose={() => setCard(null)} onPick={(c) => c.imageNormal && frame(c.imageNormal)} />
+            <ArtPicker oracleId={card.oracle_id} current="" onClose={() => setCard(null)} onPick={(a) => a.imageNormal && frame(a.imageNormal)} />
           )}
           {error && <div className="small error">{error}</div>}
           <div className="row">

@@ -15,6 +15,8 @@ export interface ScryCard {
   imageNormal?: string;
   set_name?: string;
   released_at?: string;
+  /** Double-faced cards: each face's name and images (front first). */
+  faces?: { name: string; image?: string; imageNormal?: string }[];
 }
 
 interface RawCard {
@@ -26,7 +28,7 @@ interface RawCard {
   color_identity?: string[];
   keywords?: string[];
   image_uris?: { small?: string; normal?: string };
-  card_faces?: { oracle_id?: string; oracle_text?: string; type_line?: string; image_uris?: { small?: string; normal?: string } }[];
+  card_faces?: { name?: string; oracle_id?: string; oracle_text?: string; type_line?: string; image_uris?: { small?: string; normal?: string } }[];
   set_name?: string;
   released_at?: string;
 }
@@ -45,6 +47,7 @@ export function toCard(c: RawCard): ScryCard {
     imageNormal: c.image_uris?.normal ?? faces[0]?.image_uris?.normal,
     set_name: c.set_name,
     released_at: c.released_at,
+    faces: faces.filter((f) => f.image_uris).length > 1 ? faces.map((f) => ({ name: f.name ?? "", image: f.image_uris?.small, imageNormal: f.image_uris?.normal })) : undefined,
   };
 }
 
@@ -64,6 +67,21 @@ export async function search(q: string, limit = 20): Promise<ScryCard[]> {
   if (!res.ok) throw new Error(`Scryfall error ${res.status}`);
   const body = (await res.json()) as { data: RawCard[] };
   return body.data.slice(0, limit).map(toCard);
+}
+
+export interface ArtChoice {
+  card: ScryCard;
+  /** Which face, for double-faced cards ("" for single-faced). */
+  face: string;
+  image?: string;
+  imageNormal?: string;
+}
+
+/** Each printing's art, and both faces of a double-faced card as separate choices. */
+export function artChoices(printings: ScryCard[]): ArtChoice[] {
+  return printings.flatMap((c) =>
+    c.faces ? c.faces.map((f) => ({ card: c, face: f.name, image: f.image, imageNormal: f.imageNormal })) : [{ card: c, face: "", image: c.image, imageNormal: c.imageNormal }],
+  );
 }
 
 /** Every paper printing of a card, newest first (for picking its art). */
