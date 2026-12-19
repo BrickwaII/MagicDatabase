@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin, requirePlayer } from "@/lib/auth";
 import {
   AppError,
+  addPlayerQuick,
   approveGame,
   createDeck,
   createGame,
@@ -74,6 +75,14 @@ export async function saveDeck(payload: { id?: string; active?: boolean; input: 
       ? (await updateDeck(payload.id, { ...payload.input, active: payload.active }, actor)).deck_id
       : (await createDeck(payload.input, actor)).deck_id,
   );
+  if (res.ok) revalidatePath("/", "layout");
+  return res;
+}
+
+/** Add a newcomer from the game form; returns the new player's id. */
+export async function addPlayerAction(name: string): Promise<ActionResult> {
+  const actor = await requirePlayer();
+  const res = await attempt(async () => (await addPlayerQuick(name, actor)).player_id);
   if (res.ok) revalidatePath("/", "layout");
   return res;
 }

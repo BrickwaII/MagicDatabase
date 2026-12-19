@@ -14,5 +14,12 @@ export const canApprove = isAdmin;
 export const canEditDeck = (p: Player, d: Pick<Deck, "owner_player_id">) =>
   isAdmin(p) || d.owner_player_id === p.player_id;
 
+/**
+ * Adding a deck: your own, anyone's if you're an admin, or one for a player who
+ * has no login yet (a newcomer added while logging a game).
+ */
+export const canAddDeckFor = (p: Player, owner: Pick<Player, "player_id" | "email">) =>
+  canEditDeck(p, { owner_player_id: owner.player_id }) || !owner.email;
+
 export const canManagePlayers = isAdmin;
 export const canManageLookups = isAdmin;

@@ -1,15 +1,17 @@
 import { GameForm } from "@/components/GameForm";
+import { commanderNames } from "@/lib/names";
 import { requirePlayer } from "@/lib/auth";
-import { listDecks, listPlayers, listRules, listWinConditions } from "@/lib/data";
+import { listDeckCommanders, listDecks, listPlayers, listRules, listWinConditions } from "@/lib/data";
 import { isAdmin } from "@/lib/permissions";
 
 export default async function NewGame() {
   const me = await requirePlayer();
-  const [players, decks, winConditions, rules] = await Promise.all([
+  const [players, decks, winConditions, rules, cmds] = await Promise.all([
     listPlayers(),
     listDecks(),
     listWinConditions(),
     listRules(),
+    listDeckCommanders(),
   ]);
   return (
     <div className="stack">
@@ -17,6 +19,7 @@ export default async function NewGame() {
       <GameForm
         players={players}
         decks={decks}
+        commanders={commanderNames(cmds)}
         winConditions={winConditions}
         rules={rules}
         meId={me.player_id}

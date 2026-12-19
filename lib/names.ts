@@ -1,4 +1,5 @@
 import type { Names } from "@/components/GameCard";
+import type { DeckCommander } from "./schema";
 import { listDecks, listPlayers, listRules, listWinConditions } from "./data";
 
 export async function loadNames(): Promise<Names> {
@@ -14,4 +15,14 @@ export async function loadNames(): Promise<Names> {
     winConditions: new Map(wcs.map((w) => [w.id, w])),
     rules: new Map(rules.map((r) => [r.id, r])),
   };
+}
+
+/** deck_id → "Commander + Partner" (linked card names, else what was typed); companions left out. */
+export function commanderNames(cmds: DeckCommander[]): Record<string, string> {
+  const out: Record<string, string[]> = {};
+  for (const c of cmds) {
+    if (c.role === "companion") continue;
+    (out[c.deck_id] ??= []).push(c.card_name || c.typed_name);
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.filter(Boolean).join(" + ")]));
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { canApprove, canEditDeck, canEditGame, canManageLookups, canManagePlayers, isAdmin } from "./permissions";
+import { canAddDeckFor, canApprove, canEditDeck, canEditGame, canManageLookups, canManagePlayers, isAdmin } from "./permissions";
 import {
   BRACKETS,
   GUEST_PLAYER_ID,
@@ -39,8 +39,14 @@ export { slugify };
 // Reference-data cache. Players, decks and lookups change rarely and are read
 // on every page; games are always read fresh.
 
-const CACHE_MS = 60_000;
-const cache = new Map<TabName, { at: number; rows: Promise<{ index: number; data: RawRow }[]> }>();
+// Kept on globalThis: Next.js can load this module more than once in one server
+// (server actions and pages in separate bundles), and each copy would otherwise
+// hold its own cache, so a save cleared one copy while pages kept showing the old
+// rows. The TTL is short because separate serverless instances can't clear each other.
+const CACHE_MS = 15_000;
+type CacheMap = Map<TabName, { at: number; rows: Promise<{ index: number; data: RawRow }[]> }>;
+const g = globalThis as unknown as { __commanderTrackerCache?: CacheMap };
+const cache: CacheMap = (g.__commanderTrackerCache ??= new Map());
 const CACHED: TabName[] = ["Players", "Decks", "DeckCommanders", "WinConditions", "Rules"];
 
 async function rows(tab: TabName) {
@@ -217,6 +223,7 @@ export async function validateGame(input: GameInput) {
   if (g.result === "won" && !seats.some((s) => s.is_winner)) {
     throw new AppError("Pick the winner, or mark the game as a draw or unfinished");
   }
+  if (seats.filter((s) => s.is_winner).length > 1) throw new AppError("Only one player can win a game");
   const wcIds = new Set(wcs.map((w) => w.id));
   const ruleIds = new Set(rules.map((r) => r.id));
   const badWc = g.win_conditions.find((w) => !wcIds.has(w));
@@ -420,8 +427,9 @@ export async function createDeck(input: DeckInput, actor: Player): Promise<Deck>
   const parsed = deckInputSchema.safeParse(input);
   if (!parsed.success) throw new AppError(parsed.error.issues.map((i) => i.message).join("; "));
   const d = parsed.data;
-  if (!canEditDeck(actor, d)) throw new AppError("You can only add your own decks");
-  if (!(await getPlayer(d.owner_player_id))) throw new AppError("Unknown owner");
+  const owner = await getPlayer(d.owner_player_id);
+  if (!owner) throw new AppError("Unknown owner");
+  if (!canAddDeckFor(actor, owner)) throw new AppError("You can only add your own decks");
   await assertUniqueDeckName(d.owner_player_id, d.name, d.colors);
   const deck_id = newId("d");
   const cmds = normalizeCommanders(deck_id, d.commanders);
@@ -507,6 +515,33 @@ export async function upsertPlayer(
   const taken = new Set([...players.map((p) => p.player_id), GUEST_PLAYER_ID.toLowerCase()]);
   for (let i = 2; taken.has(id); i++) id = `${slugify(name)}-${i}`;
   const p: Player = { player_id: id, display_name: name, email, role: input.role, active: input.active };
+  await store.appendRows("Players", [serialize.player(p)]);
+  invalidate("Players");
+  await audit(actor, "player", id, "create", undefined, p);
+  return p;
+}
+
+/**
+ * Any signed-in player can add a new player while logging a game (a newcomer
+ * to the group). They get no email, so they can't sign in until an admin adds one.
+ */
+export async function addPlayerQuick(displayName: string, actor: Player): Promise<Player> {
+  const name = displayName.trim().replace(/\s+/g, " ");
+  if (!name) throw new AppError("Type the new player's name");
+  if (name.length > 40) throw new AppError("That name is too long");
+  if (/^(random|guest)$/i.test(name)) throw new AppError("Use the Guest option for untracked players");
+  const store = getStore();
+  const players = (await store.getRows("Players")).map((r) => parse.player(r.data));
+  const same = players.find((p) => p.display_name.toLowerCase() === name.toLowerCase());
+  if (same) {
+    throw new AppError(
+      same.active ? `${same.display_name} is already a player: pick them from the list` : `${same.display_name} is a retired player: ask an admin to bring them back`,
+    );
+  }
+  let id = slugify(name);
+  const taken = new Set([...players.map((p) => p.player_id), GUEST_PLAYER_ID.toLowerCase()]);
+  for (let i = 2; taken.has(id); i++) id = `${slugify(name)}-${i}`;
+  const p: Player = { player_id: id, display_name: name, email: "", role: "player", active: true };
   await store.appendRows("Players", [serialize.player(p)]);
   invalidate("Players");
   await audit(actor, "player", id, "create", undefined, p);

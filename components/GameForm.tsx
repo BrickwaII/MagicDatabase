@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
-import { saveGame } from "@/app/actions";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { addPlayerAction, saveDeck, saveGame } from "@/app/actions";
 import { BRACKETS, GUEST_PLAYER_ID, MAX_SEATS, MIN_SEATS, type Deck, type GameResult, type Lookup, type Player } from "@/lib/schema";
+import { DeckPicker } from "./DeckPicker";
 
 interface SeatState {
   player_id: string;
@@ -24,6 +25,8 @@ export interface GameFormInitial {
 interface Props {
   players: Player[];
   decks: Deck[];
+  /** deck_id → commander names, for the deck search. */
+  commanders?: Record<string, string>;
   winConditions: Lookup[];
   rules: Lookup[];
   meId: string;
@@ -34,6 +37,8 @@ interface Props {
   saveNote?: string;
 }
 
+const NEW_PLAYER = "__new__";
+const COLOR_CHOICES = ["W", "U", "B", "R", "G", "C"] as const;
 const emptySeat = (): SeatState => ({ player_id: "", deck_id: "", is_winner: false });
 
 function localToday() {
@@ -45,30 +50,53 @@ function toggle(list: string[], v: string) {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
 }
 
-export function GameForm({ players, decks, winConditions, rules, meId, gameId, rev, initial, saveNote }: Props) {
+/** Brackets the chosen decks are registered at, used as the game's starting guess. */
+function bracketsOf(seats: SeatState[], decks: Deck[]) {
+  const set = new Set(seats.map((s) => decks.find((d) => d.deck_id === s.deck_id)?.bracket).filter(Boolean) as string[]);
+  return [...set].sort();
+}
+
+export function GameForm({ players: initialPlayers, decks: initialDecks, commanders = {}, winConditions, rules, meId, gameId, rev, initial, saveNote }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const [players, setPlayers] = useState(initialPlayers);
+  const [decks, setDecks] = useState(initialDecks);
   const [date, setDate] = useState(initial?.date ?? "");
-  const [result, setResult] = useState<GameResult>(initial?.result ?? "won");
   const [brackets, setBrackets] = useState<string[]>(initial?.brackets ?? []);
+  // Brackets follow the decks until someone changes them by hand (or the game already had some).
+  const [bracketsTouched, setBracketsTouched] = useState(!!initial?.brackets.length);
   const [wcs, setWcs] = useState<string[]>(initial?.win_conditions ?? []);
   const [ruleIds, setRuleIds] = useState<string[]>(initial?.additional_rules ?? []);
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [seats, setSeats] = useState<SeatState[]>(
     initial?.seats ?? [{ player_id: meId, deck_id: "", is_winner: false }, emptySeat(), emptySeat(), emptySeat()],
   );
+  // Inline "new player" / "new deck" boxes, one seat at a time.
+  const [newPlayer, setNewPlayer] = useState<{ seat: number; name: string } | null>(null);
+  const [newDeck, setNewDeck] = useState<{ seat: number; name: string; colors: string[] } | null>(null);
+  const [askResult, setAskResult] = useState(false);
 
   useEffect(() => {
     if (!date) setDate(localToday());
   }, [date]);
 
-  const decksByOwner = new Map<string, Deck[]>();
-  for (const d of decks) decksByOwner.set(d.owner_player_id, [...(decksByOwner.get(d.owner_player_id) ?? []), d]);
-  const playerName = (id: string) => players.find((p) => p.player_id === id)?.display_name ?? id;
+  const me = players.find((p) => p.player_id === meId);
+  const admin = me?.role === "admin";
+  const playerName = useCallback((id: string) => players.find((p) => p.player_id === id)?.display_name ?? id, [players]);
+  const canAddDeckFor = (id: string) => {
+    const p = players.find((x) => x.player_id === id);
+    return !!p && (admin || id === meId || !p.email);
+  };
+
+  const suggested = useMemo(() => bracketsOf(seats, decks), [seats, decks]);
+  useEffect(() => {
+    if (!bracketsTouched) setBrackets(suggested);
+  }, [suggested, bracketsTouched]);
 
   const setSeat = (i: number, patch: Partial<SeatState>) =>
     setSeats((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const setWinner = (i: number) => setSeats((s) => s.map((x, j) => ({ ...x, is_winner: j === i ? !x.is_winner : false })));
 
   const move = (i: number, dir: -1 | 1) =>
     setSeats((s) => {
@@ -80,15 +108,58 @@ export function GameForm({ players, decks, winConditions, rules, meId, gameId, r
     });
 
   const takenIds = new Set(seats.map((s) => s.player_id).filter((id) => id && id !== GUEST_PLAYER_ID));
+  const hasWinner = seats.some((s) => s.is_winner);
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function addPlayer() {
+    if (!newPlayer) return;
+    const { seat, name } = newPlayer;
     setError("");
+    start(async () => {
+      const res = await addPlayerAction(name);
+      if (!res.ok) return setError(res.error);
+      setPlayers((ps) => [...ps, { player_id: res.id, display_name: name.trim(), email: "", role: "player", active: true }]);
+      setSeat(seat, { player_id: res.id, deck_id: "" });
+      setNewPlayer(null);
+    });
+  }
+
+  function addDeck() {
+    if (!newDeck) return;
+    const { seat, name, colors } = newDeck;
+    const owner = seats[seat].player_id;
+    setError("");
+    start(async () => {
+      const res = await saveDeck({
+        input: { owner_player_id: owner, name, colors: colors.join(""), bracket: "", notes: "", commanders: [{ role: "commander", typed_name: name }] },
+      });
+      if (!res.ok) return setError(res.error);
+      const order = "WUBRG";
+      const c = colors.filter((x) => x !== "C").sort((a, b) => order.indexOf(a) - order.indexOf(b)).join("") || "C";
+      setDecks((ds) => [
+        ...ds,
+        { deck_id: res.id, owner_player_id: owner, name: name.trim(), colors: c, bracket: "", notes: "", commander_status: "unresolved", active: true },
+      ]);
+      setSeat(seat, { deck_id: res.id });
+      setNewDeck(null);
+    });
+  }
+
+  function save(result: GameResult) {
+    setError("");
+    setAskResult(false);
     start(async () => {
       const res = await saveGame({
         id: gameId,
         rev,
-        input: { date, result, brackets: brackets as never, win_conditions: wcs, additional_rules: ruleIds, notes, seats },
+        input: {
+          date,
+          result,
+          brackets: brackets as never,
+          win_conditions: result === "won" ? wcs : [],
+          additional_rules: ruleIds,
+          notes,
+          seats: seats.map((s) => ({ ...s, is_winner: result === "won" && s.is_winner })),
+        },
       });
       if (res.ok) {
         router.push(`/games/${res.id}`);
@@ -99,6 +170,13 @@ export function GameForm({ players, decks, winConditions, rules, meId, gameId, r
     });
   }
 
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    // The result follows from the winner: no winner means a draw or an unfinished game, so ask which.
+    if (hasWinner) save("won");
+    else setAskResult(true);
+  }
+
   return (
     <form className="stack" onSubmit={submit}>
       <div className="card row">
@@ -106,96 +184,139 @@ export function GameForm({ players, decks, winConditions, rules, meId, gameId, r
           <span className="lbl">Date</span>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </label>
-        <label>
-          <span className="lbl">Result</span>
-          <select value={result} onChange={(e) => setResult(e.target.value as GameResult)}>
-            <option value="won">Someone won</option>
-            <option value="draw">Draw</option>
-            <option value="unfinished">Unfinished</option>
-          </select>
-        </label>
-        {result !== "won" && <span className="small muted">Draws and unfinished games are saved but not counted in stats.</span>}
       </div>
 
       <fieldset className="card">
-        <legend>Seats, in turn order</legend>
+        <legend>Seats, in turn order · tap the crown for the winner</legend>
         <div className="stack">
           {seats.map((s, i) => {
             const guest = s.player_id === GUEST_PLAYER_ID;
-            const own = decksByOwner.get(s.player_id) ?? [];
-            const others = decks.filter((d) => d.owner_player_id !== s.player_id);
             return (
-              <div key={i} className="seat-edit">
-                <strong className="muted n">{i + 1}</strong>
-                <select
-                  className="player"
-                  aria-label={`Seat ${i + 1} player`}
-                  value={s.player_id}
-                  onChange={(e) => setSeat(i, { player_id: e.target.value, deck_id: "" })}
-                  required
-                >
-                  <option value="">Player…</option>
-                  {players.map((p) => (
-                    <option key={p.player_id} value={p.player_id} disabled={takenIds.has(p.player_id) && p.player_id !== s.player_id}>
-                      {p.display_name}
-                    </option>
-                  ))}
-                  <option value={GUEST_PLAYER_ID}>Guest (untracked)</option>
-                </select>
-                <select
-                  className="deck"
-                  aria-label={`Seat ${i + 1} deck`}
-                  value={s.deck_id}
-                  onChange={(e) => setSeat(i, { deck_id: e.target.value })}
-                  disabled={guest || !s.player_id}
-                  required={!guest}
-                >
-                  <option value="">{guest ? "—" : "Deck…"}</option>
-                  {own.length > 0 && (
-                    <optgroup label={`${playerName(s.player_id)}'s decks`}>
-                      {own.map((d) => (
-                        <option key={d.deck_id} value={d.deck_id}>
-                          {d.name} ({d.colors})
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {others.length > 0 && !guest && (
-                    <optgroup label="Borrowed">
-                      {others.map((d) => (
-                        <option key={d.deck_id} value={d.deck_id}>
-                          {d.name} ({d.colors}, {playerName(d.owner_player_id)})
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-                <label className={`chip win${s.is_winner ? " on" : ""}`} style={{ opacity: result === "won" ? 1 : 0.4 }}>
-                  <input
-                    type="checkbox"
-                    checked={s.is_winner && result === "won"}
-                    disabled={result !== "won"}
-                    onChange={(e) => setSeat(i, { is_winner: e.target.checked })}
+              <div key={i}>
+                <div className="seat-edit">
+                  <strong className="muted n">{i + 1}</strong>
+                  <select
+                    className="player"
+                    aria-label={`Seat ${i + 1} player`}
+                    value={newPlayer?.seat === i ? NEW_PLAYER : s.player_id}
+                    onChange={(e) => {
+                      if (e.target.value === NEW_PLAYER) {
+                        setNewPlayer({ seat: i, name: "" });
+                        return;
+                      }
+                      if (newPlayer?.seat === i) setNewPlayer(null);
+                      setSeat(i, { player_id: e.target.value, deck_id: "" });
+                    }}
+                    required
+                  >
+                    <option value="">Player…</option>
+                    {players.map((p) => (
+                      <option key={p.player_id} value={p.player_id} disabled={takenIds.has(p.player_id) && p.player_id !== s.player_id}>
+                        {p.display_name}
+                      </option>
+                    ))}
+                    <option value={GUEST_PLAYER_ID}>Guest (untracked)</option>
+                    <option value={NEW_PLAYER}>+ New player…</option>
+                  </select>
+                  <DeckPicker
+                    label={`Seat ${i + 1} deck`}
+                    value={s.deck_id}
+                    onChange={(id) => setSeat(i, { deck_id: id })}
+                    decks={decks}
+                    ownerId={s.player_id}
+                    playerName={playerName}
+                    commanders={commanders}
+                    disabled={guest || !s.player_id || newPlayer?.seat === i}
+                    onNewDeck={
+                      s.player_id && !guest && canAddDeckFor(s.player_id)
+                        ? (typed) => setNewDeck({ seat: i, name: typed, colors: [] })
+                        : undefined
+                    }
                   />
-                  Won
-                </label>
-                <span className="moves">
-                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
-                    ↑
-                  </button>
-                  <button type="button" onClick={() => move(i, 1)} disabled={i === seats.length - 1} aria-label="Move down">
-                    ↓
-                  </button>
                   <button
                     type="button"
-                    className="danger"
-                    onClick={() => setSeats((x) => x.filter((_, j) => j !== i))}
-                    disabled={seats.length <= MIN_SEATS}
-                    aria-label="Remove seat"
+                    className={`win-btn${s.is_winner ? " on" : ""}`}
+                    aria-pressed={s.is_winner}
+                    onClick={() => setWinner(i)}
+                    disabled={!s.player_id}
+                    title={s.is_winner ? "Winner (tap again to clear)" : "Mark as the winner"}
                   >
-                    ✕
+                    ♛ {s.is_winner ? "Winner" : "Won?"}
                   </button>
-                </span>
+                  <span className="moves">
+                    <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
+                      ↑
+                    </button>
+                    <button type="button" onClick={() => move(i, 1)} disabled={i === seats.length - 1} aria-label="Move down">
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => setSeats((x) => x.filter((_, j) => j !== i))}
+                      disabled={seats.length <= MIN_SEATS}
+                      aria-label="Remove seat"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                </div>
+
+                {newPlayer?.seat === i && (
+                  <div className="inline-add">
+                    <input
+                      autoFocus
+                      placeholder="New player's name"
+                      value={newPlayer.name}
+                      onChange={(e) => setNewPlayer({ seat: i, name: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addPlayer();
+                        }
+                      }}
+                    />
+                    <button type="button" className="primary" onClick={addPlayer} disabled={pending || !newPlayer.name.trim()}>
+                      Add player
+                    </button>
+                    <button type="button" onClick={() => setNewPlayer(null)}>
+                      Cancel
+                    </button>
+                    <span className="small muted">They can sign in once an admin adds their email.</span>
+                  </div>
+                )}
+
+                {newDeck?.seat === i && (
+                  <div className="inline-add">
+                    <input
+                      autoFocus
+                      placeholder={`${playerName(s.player_id)}'s deck name`}
+                      value={newDeck.name}
+                      onChange={(e) => setNewDeck({ ...newDeck, name: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addDeck();
+                        }
+                      }}
+                    />
+                    <span className="chips">
+                      {COLOR_CHOICES.map((c) => (
+                        <label key={c} className={`chip${newDeck.colors.includes(c) ? " on" : ""}`} title={c}>
+                          <input type="checkbox" checked={newDeck.colors.includes(c)} onChange={() => setNewDeck({ ...newDeck, colors: toggle(newDeck.colors, c) })} />
+                          <span className={`pip ${c}`} />
+                        </label>
+                      ))}
+                    </span>
+                    <button type="button" className="primary" onClick={addDeck} disabled={pending || !newDeck.name.trim()}>
+                      Add deck
+                    </button>
+                    <button type="button" onClick={() => setNewDeck(null)}>
+                      Cancel
+                    </button>
+                    <span className="small muted">Link the commander later from the Decks page.</span>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -214,13 +335,29 @@ export function GameForm({ players, decks, winConditions, rules, meId, gameId, r
           <div className="chips">
             {BRACKETS.map((b) => (
               <label key={b} className={`chip${brackets.includes(b) ? " on" : ""}`}>
-                <input type="checkbox" checked={brackets.includes(b)} onChange={() => setBrackets((x) => toggle(x, b))} />
+                <input
+                  type="checkbox"
+                  checked={brackets.includes(b)}
+                  onChange={() => {
+                    setBracketsTouched(true);
+                    setBrackets((x) => toggle(x, b));
+                  }}
+                />
                 {b}
               </label>
             ))}
           </div>
+          <div className="small muted" style={{ marginTop: 4 }}>
+            {bracketsTouched
+              ? suggested.length > 0 && suggested.join() !== brackets.join()
+                ? <>The decks say {suggested.join(", ")}. <button type="button" className="link" onClick={() => setBracketsTouched(false)}>Use that</button></>
+                : null
+              : suggested.length
+                ? "Filled in from the decks' brackets. Change it if that's wrong."
+                : "Filled in from the decks once they have brackets set."}
+          </div>
         </div>
-        {result === "won" && (
+        {hasWinner && (
           <div>
             <span className="lbl small muted">Win conditions</span>
             <div className="chips">
@@ -232,6 +369,7 @@ export function GameForm({ players, decks, winConditions, rules, meId, gameId, r
               ))}
               {winConditions.length === 0 && <span className="small muted">None set up yet.</span>}
             </div>
+            <div className="small muted" style={{ marginTop: 4 }}>Something else? Write it in the notes and it can be added to the list.</div>
           </div>
         )}
         <div>
@@ -245,6 +383,7 @@ export function GameForm({ players, decks, winConditions, rules, meId, gameId, r
             ))}
             {rules.length === 0 && <span className="small muted">None set up yet.</span>}
           </div>
+          <div className="small muted" style={{ marginTop: 4 }}>A rule that isn&apos;t listed? Write it in the notes and it can be added to the list.</div>
         </div>
         <label>
           <span className="lbl">Notes</span>
@@ -258,11 +397,30 @@ export function GameForm({ players, decks, winConditions, rules, meId, gameId, r
 
       {error && <div className="error">{error}</div>}
       {saveNote && <p className="small muted">{saveNote}</p>}
-      <div className="row">
-        <button className="primary" type="submit" disabled={pending}>
-          {pending ? "Saving…" : gameId ? "Save changes" : "Submit game"}
-        </button>
-      </div>
+
+      {askResult ? (
+        <div className="card notice stack" role="alertdialog" aria-label="No winner picked">
+          <strong>No winner picked. What happened?</strong>
+          <div className="small muted">Draws and unfinished games are saved but don&apos;t count in stats.</div>
+          <div className="row">
+            <button type="button" onClick={() => save("unfinished")} disabled={pending}>
+              Unfinished / still going
+            </button>
+            <button type="button" onClick={() => save("draw")} disabled={pending}>
+              It was a draw
+            </button>
+            <button type="button" className="link" onClick={() => setAskResult(false)}>
+              Go back and pick the winner
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="row">
+          <button className="primary" type="submit" disabled={pending}>
+            {pending ? "Saving…" : gameId ? "Save changes" : "Submit game"}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

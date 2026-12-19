@@ -2,8 +2,9 @@ import { notFound } from "next/navigation";
 import { approveGameAction, deleteGameAction, rejectGameAction } from "@/app/actions";
 import { GameCard } from "@/components/GameCard";
 import { GameForm } from "@/components/GameForm";
+import { commanderNames } from "@/lib/names";
 import { requirePlayer } from "@/lib/auth";
-import { getGame, listDecks, listPlayers, listRules, listWinConditions } from "@/lib/data";
+import { getGame, listDeckCommanders, listDecks, listPlayers, listRules, listWinConditions } from "@/lib/data";
 import { loadNames } from "@/lib/names";
 import { canEditGame, isAdmin } from "@/lib/permissions";
 
@@ -26,11 +27,12 @@ export default async function GamePage({
   if (edit && editable) {
     // Keep players/decks that have since been deactivated so old games still edit cleanly.
     const used = new Set(game.seats.flatMap((s) => [s.player_id, s.deck_id]));
-    const [players, decks, winConditions, rules] = await Promise.all([
+    const [players, decks, winConditions, rules, cmds] = await Promise.all([
       listPlayers({ includeInactive: true }).then((ps) => ps.filter((p) => p.active || used.has(p.player_id))),
       listDecks({ includeInactive: true }).then((ds) => ds.filter((d) => d.active || used.has(d.deck_id))),
       listWinConditions(),
       listRules(),
+      listDeckCommanders(),
     ]);
     return (
       <div className="stack">
@@ -38,6 +40,7 @@ export default async function GamePage({
         <GameForm
           players={players}
           decks={decks}
+          commanders={commanderNames(cmds)}
           winConditions={winConditions}
           rules={rules}
           meId={me.player_id}

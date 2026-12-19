@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  addPlayerQuick,
   approveGame,
   createDeck,
   createGame,
@@ -80,6 +81,7 @@ describe("games", () => {
     await expect(createGame({ ...base, seats: base.seats.slice(0, 2) }, sam)).rejects.toThrow(/at least 3/);
     await expect(createGame({ ...base, seats: base.seats.map((s) => ({ ...s, is_winner: false })) }, sam)).rejects.toThrow(/winner/);
     await expect(createGame({ ...base, seats: [base.seats[0], base.seats[0], base.seats[1]] }, sam)).rejects.toThrow(/once/);
+    await expect(createGame({ ...base, seats: base.seats.map((s) => ({ ...s, is_winner: true })) }, sam)).rejects.toThrow(/Only one player/);
     const draw = await createGame({ ...base, result: "draw" }, henry);
     expect(draw.seats.every((s) => !s.is_winner)).toBe(true);
     expect(draw.win_conditions).toEqual([]);
@@ -118,6 +120,16 @@ describe("decks and players", () => {
       sam,
     );
     expect(d).toMatchObject({ commander_status: "resolved", colors: "C" });
+  });
+
+  it("lets any player add a newcomer, then add a deck for them", async () => {
+    const adam = await addPlayerQuick("  Adam  ", sam);
+    expect(adam).toMatchObject({ player_id: "adam", display_name: "Adam", email: "", role: "player", active: true });
+    await expect(addPlayerQuick("adam", alex)).rejects.toThrow(/already a player/);
+    await expect(addPlayerQuick("Random", alex)).rejects.toThrow(/Guest/);
+    // Adam has no login, so Sam may add his deck; Alex has one, so Sam may not add Alex's.
+    await expect(createDeck({ owner_player_id: "adam", name: "Atraxa", colors: "WUBG" }, sam)).resolves.toMatchObject({ owner_player_id: "adam" });
+    await expect(createDeck({ owner_player_id: "alex", name: "Nope" }, sam)).rejects.toThrow(/own decks/);
   });
 
   it("only admins manage players, and can't demote themselves", async () => {

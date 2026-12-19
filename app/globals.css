@@ -158,3 +158,41 @@ th button.sort.on { color: var(--accent); }
 th button.sort .arrow { font-size: 0.7rem; opacity: 0.6; }
 th button.sort.on .arrow { opacity: 1; }
 th.num button.sort { flex-direction: row; }
+
+/* Compact game tiles, grouped by day */
+.days > * + * { margin-top: 18px; }
+h3.day { font-size: 1rem; margin: 0 0 8px; }
+.tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.tile { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; color: var(--text); font-size: 0.85rem; }
+.tile:hover { border-color: var(--accent); text-decoration: none; }
+.tile-head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 0.75rem; margin-bottom: 4px; }
+.tile-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tile-seats li { display: flex; justify-content: space-between; gap: 6px; align-items: center; min-width: 0; }
+.tile-seats li.win { font-weight: 600; }
+.tile-seats .who-name { white-space: nowrap; }
+.tile-seats .deck { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-weight: 400; }
+.tile-seats .deck .pip { width: 9px; height: 9px; }
+.stat-big { font-size: 1.5rem; font-weight: 700; }
+
+/* Deck picker (type to search) */
+.picker { position: relative; min-width: 0; }
+.picker input, .picker .picker-value { width: 100%; min-width: 0; }
+.picker .picker-value { text-align: left; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 320px; overflow-y: auto; list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); min-width: 260px; }
+.picker-group { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 8px 8px 2px; }
+.picker-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; flex-wrap: wrap; }
+.picker-item.active { background: var(--surface-2); }
+.picker-item .owner { color: var(--muted); }
+.picker-item .name { font-weight: 600; }
+.picker-item .cmd { flex-basis: 100%; padding-left: 2px; }
+.picker-item.new { color: var(--accent); border-top: 1px solid var(--border); margin-top: 4px; border-radius: 0 0 6px 6px; }
+.picker-empty { padding: 8px; }
+
+/* Winner button: one per game */
+.win-btn { white-space: nowrap; color: var(--muted); }
+.win-btn.on { color: #8a6500; border-color: #c99a1c; background: color-mix(in srgb, #c99a1c 18%, transparent); font-weight: 600; }
+
+/* Inline "new player" / "new deck" rows under a seat */
+.inline-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px 34px; padding: 8px; background: var(--surface-2); border-radius: 8px; }
+.inline-add .chip { padding: 3px 6px; }
+.inline-add .chip input { display: none; }
