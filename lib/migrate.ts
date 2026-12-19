@@ -120,19 +120,23 @@ export function detectGamesColumns(header: string[]): { cols: Partial<GamesColum
     const i = h.findIndex((s, idx) => s && !exclude.includes(idx) && test(s));
     return i === -1 ? undefined : i;
   };
-  const date = find((s) => s.includes("date"));
+  // Helper columns such as "DateFilled" or "Winner #" are formula copies; prefer the typed ones.
+  const helper = (s: string) => /filled|#$/.test(s) && s !== "#";
+  const date = find((s) => s.includes("date") && !helper(s));
   const winConditions = find((s) => /win\s*con/.test(s));
-  const winner = find((s) => /winner|^won$|^win$|^w$/.test(s), [winConditions ?? -1]);
-  const seat = find((s) => /seat|turn|order|position/.test(s));
-  const gameNo = find((s) => /game/.test(s), [seat ?? -1, date ?? -1]);
+  const winner = find((s) => /^(winner|won|win|w)(\s*\(s\))?$/.test(s), [winConditions ?? -1]);
+  const player = find((s) => /player|^name$/.test(s) && !helper(s));
+  // Turn order is the row order unless there is a dedicated seat column.
+  const seat = find((s) => /^(seat|seat\s*(#|no\.?|number|order)|turn\s*order|position)$/.test(s), [player ?? -1]);
+  const gameNo = find((s) => /^(#|game\s*(#|no\.?|number))$/.test(s), [seat ?? -1, date ?? -1]);
   return {
     headerRow: header,
     cols: {
       date,
       gameNo,
       seat,
-      player: find((s) => /player|name/.test(s)),
-      deck: find((s) => /deck|commander/.test(s)),
+      player,
+      deck: find((s) => /deck|commander/.test(s) && !helper(s)),
       winner,
       brackets: find((s) => /bracket/.test(s)),
       winConditions,
@@ -164,14 +168,27 @@ function column(grid: Grid | undefined, test: RegExp): string[] {
 
 // ---------------------------------------------------------------------------
 
-export function migrate(old: OldSheet, opts: { commanderSeeds?: Record<string, string> } = {}): MigrationResult {
+export interface MigrateOptions {
+  commanderSeeds?: Record<string, string>;
+  /**
+   * The old sheet's helper columns carry the last bracket entered down into
+   * every later game, and its stats filter on that. true reproduces it; false
+   * leaves a game's brackets blank unless they were typed for that game.
+   */
+  carryBrackets?: boolean;
+}
+
+/** "Player:" / "Decks:" cells in the Decks tab are row labels, not names. */
+const isLabel = (s: string) => /:\s*$/.test(s.trim());
+
+export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResult {
   const warnings: string[] = [];
 
   // Players: Decks header row + Data tab player list.
   const playerNames = new Map<string, string>(); // lower name -> display
   const addName = (n: string) => {
     const t = n.trim();
-    if (!t || t.toUpperCase() === GUEST_PLAYER_ID) return;
+    if (!t || isLabel(t) || t.toUpperCase() === GUEST_PLAYER_ID) return;
     if (!playerNames.has(t.toLowerCase())) playerNames.set(t.toLowerCase(), t);
   };
   const deckHeader = old.decks[0] ?? [];
@@ -234,7 +251,7 @@ export function migrate(old: OldSheet, opts: { commanderSeeds?: Record<string, s
     return deck;
   };
   deckHeader.forEach((name, ci) => {
-    if (!name.trim() || name.trim().toUpperCase() === GUEST_PLAYER_ID) return;
+    if (!name.trim() || isLabel(name) || name.trim().toUpperCase() === GUEST_PLAYER_ID) return;
     const owner = playerId(name);
     for (const row of old.decks.slice(1)) if (row[ci]?.trim()) addDeck(owner, row[ci]);
   });
@@ -291,10 +308,8 @@ export function migrate(old: OldSheet, opts: { commanderSeeds?: Record<string, s
     const player = cell(r, "player");
     const rawDate = cell(r, "date");
     const rawNo = cell(r, "gameNo");
-    if (!player) {
-      if (rawDate || rawNo) warnings.push(`Games row ${hi + i + 2}: no player; skipped.`);
-      continue;
-    }
+    // Rows with no player are blank placeholders (often pre-filled future games).
+    if (!player) continue;
     const date = rawDate ? parseDate(rawDate) : lastDate;
     if (rawDate && !date) {
       warnings.push(`Games row ${hi + i + 2}: unreadable date "${rawDate}"; skipped.`);
@@ -315,8 +330,15 @@ export function migrate(old: OldSheet, opts: { commanderSeeds?: Record<string, s
   const games: Game[] = [];
   const seats: GameSeat[] = [];
   const dayCounter = new Map<string, number>();
+  let carried: string[] = [];
   for (const g of groups) {
     const first = (k: keyof GamesColumns) => g.rows.map((r) => cell(r, k)).find(Boolean) ?? "";
+    let brackets = [...new Set(splitMulti(first("brackets")).filter((b) => /^[1-5]$/.test(b)))].sort();
+    if (opts.carryBrackets) {
+      if (brackets.length) carried = brackets;
+      else brackets = carried;
+    }
+    if (g.rows.length < 3) warnings.push(`Game ${g.date}: only ${g.rows.length} players.`);
     const n = (dayCounter.get(g.date) ?? 0) + 1;
     dayCounter.set(g.date, n);
     // The old game # is only used for grouping; numbers are reassigned per day.
@@ -345,9 +367,15 @@ export function migrate(old: OldSheet, opts: { commanderSeeds?: Record<string, s
         }
       }
       const w = cell(r, "winner");
+      // A guest winner is written as "RANDOM_Seat3": the guest in that seat.
+      const guestSeatWon = winnerNames.some((name) => {
+        const m = name.match(/^(?:random|guest)[\s_-]*seat[\s_-]*(\d+)$/i);
+        return !!m && Number(m[1]) === idx + 1 && pid === GUEST_PLAYER_ID;
+      });
       const isWinner =
         truthy(w) ||
-        winnerNames.some((name) => name.toLowerCase() === cell(r, "player").toLowerCase()) ||
+        guestSeatWon ||
+        (pid !== GUEST_PLAYER_ID && winnerNames.some((name) => name.toLowerCase() === cell(r, "player").toLowerCase())) ||
         (deckCell !== "" && winnerNames.some((name) => name.toLowerCase() === deckCell.toLowerCase()));
       return { game_id: gameId, seat: idx + 1, player_id: pid, deck_id, is_winner: isWinner };
     });
@@ -360,7 +388,7 @@ export function migrate(old: OldSheet, opts: { commanderSeeds?: Record<string, s
       date: g.date,
       status: "approved",
       result: "won",
-      brackets: [...new Set(splitMulti(first("brackets")).filter((b) => /^[1-5]$/.test(b)))].sort(),
+      brackets,
       win_conditions: splitMulti(first("winConditions")).map((w) => lookupId(winConditions, w)),
       additional_rules: splitMulti(first("rules"))
         .filter((r) => !/^(none|n\/a|-)$/i.test(r))
@@ -374,18 +402,26 @@ export function migrate(old: OldSheet, opts: { commanderSeeds?: Record<string, s
     seats.push(...gameSeats);
   }
 
-  // Commander seeds: "owner|deck name" -> exact card name (resolved later via Scryfall).
+  // Commander seeds: "owner|deck name" -> exact card name(s), "A / B" for a pair.
+  // Otherwise "Kratos/Atreus" style names are read as two partner commanders.
   const deckCommanders: DeckCommander[] = [];
   for (const d of decks) {
     const seed = opts.commanderSeeds?.[`${d.owner_player_id}|${d.name}`] ?? opts.commanderSeeds?.[d.name];
-    deckCommanders.push({
-      deck_id: d.deck_id,
-      slot: 1,
-      role: "commander",
-      scryfall_oracle_id: "",
-      card_name: "",
-      typed_name: seed ?? d.name,
-    });
+    const names = (seed ?? d.name)
+      .split("/")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 2);
+    names.forEach((typed_name, i) =>
+      deckCommanders.push({
+        deck_id: d.deck_id,
+        slot: i + 1,
+        role: i === 0 ? "commander" : "partner",
+        scryfall_oracle_id: "",
+        card_name: "",
+        typed_name,
+      }),
+    );
   }
 
   return { players, decks, deckCommanders, games, seats, winConditions, rules, warnings };
