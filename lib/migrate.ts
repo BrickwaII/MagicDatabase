@@ -416,7 +416,12 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
       if (brackets.length) carried = brackets;
       else brackets = carried;
     }
-    if (g.rows.length < 3) warnings.push(`Game ${g.date}: only ${g.rows.length} players.`);
+    // The app needs 3–6 seats. A shorter game is an entry error (players left
+    // out), so it isn't imported; the warning says which one to fix at source.
+    if (g.rows.length < 3) {
+      warnings.push(`Game ${g.date} #${g.no || "?"}: only ${g.rows.length} players; not imported.`);
+      continue;
+    }
     const n = (dayCounter.get(g.date) ?? 0) + 1;
     dayCounter.set(g.date, n);
     // The old game # is only used for grouping; numbers are reassigned per day.

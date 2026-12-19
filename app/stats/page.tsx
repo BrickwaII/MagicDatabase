@@ -105,7 +105,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
             </div>
           </div>
           <div>
-            <span className="lbl small muted">Brackets (none = all)</span>
+            <span className="lbl small muted">Brackets (none = all; games without a bracket always count)</span>
             <div className="chips">
               {BRACKETS.map((b) => (
                 <label key={b} className="chip">

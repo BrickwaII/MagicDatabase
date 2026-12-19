@@ -180,7 +180,7 @@ async function main() {
   const theirs = oldPlayerTotals(old.playerStats, nameToId);
   const display = (id: string) => res.players.find((p) => p.player_id === id)?.display_name ?? id;
   let report = `# Migration report\n\nGenerated ${new Date().toISOString()}\n\n`;
-  report += `Brackets on old games: ${carryBrackets ? "carried forward from the last typed bracket (--carry-brackets)" : "only where typed"}.\n\n`;
+  report += `Brackets on old games: ${carryBrackets ? "carried forward from the last typed bracket (--carry-brackets)" : "only where typed (games without one pass the bracket filter)"}.\n\n`;
   report += `- Games: ${res.games.length}\n- Seats: ${res.seats.length}\n- Players: ${res.players.length}\n- Decks: ${res.decks.length} (${res.decks.filter((d) => d.commander_status === "unresolved").length} unresolved)\n- Win conditions: ${res.winConditions.map((w) => w.name).join(", ")}\n- Rules: ${res.rules.map((r) => r.name).join(", ")}\n\n`;
   report += `## Filters (read from the old Player Statistics tab)\n\n- Number of players: ${oldFilter.podSizes.join(", ") || "all"}\n- Brackets include: ${oldFilter.brackets.join(", ") || "all"}\n- Ignore additional rules: ${oldFilter.ignoredRules.join(", ") || "none"}\n- Ignore players: ${oldFilter.ignoredPlayers.join(", ") || "none"}\n${unknown.length ? `- **Not found in the new data:** ${unknown.join(", ")}\n` : ""}\n`;
   report += `## Players: new vs old Player Statistics\n\n| Player | Games (new) | Games (old) | Wins (new) | Wins (old) | Win % (new) | Match |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n`;

@@ -27,7 +27,7 @@ The design is in Henry's Claude Doc **"Commander Tracker: Build Plan"**: https:/
 | Tests | 21/21 pass (`npm test`) on Windows, including with the uncommitted changes |
 | Production build | passed in the cloud (`npm run build`); not yet run on the laptop |
 | Deployed | **No.** Vercel and Google Cloud aren't set up yet (§7) |
-| Old sheet migration | **Dry run done 2026-12-19** from CSVs in `C:\Users\henry\magic-export\`: with `--carry-brackets`, all 21 players and all 62 of Henry's deck rows match the old Player Statistics tab. 174 of 261 decks auto-linked to Scryfall; 87 are left unresolved for the admin queue. Not written to any sheet yet. |
+| Old sheet migration | **Dry run done 2026-12-19** from CSVs in `C:\Users\henry\magic-export\`: with the default settings (typed brackets only, untagged games pass the bracket filter), all 21 players match the old Player Statistics tab, and 61 of Henry's 62 deck rows do. The one difference is Iron Man (R) at 10 vs 11, which is the dropped 2-player game. 174 of 261 decks auto-linked to Scryfall; 87 are left unresolved for the admin queue. Not written to any sheet yet. |
 
 **Done in the first local session (2026-12-19):** §6 steps 1 and 2. Findings beyond §5:
 - Henry has three different "Iron Man" decks (🟥, 🟦, 🟦🟥). Same owner + same name + different colours now import as separate decks named "Iron Man (R)" etc. (deck names are unique per owner).
@@ -115,7 +115,7 @@ tests/                  stats, data layer (on a temp LocalStore), migrate, scryf
 
 ### Behaviour implemented (matches the build plan)
 - A player's game is `pending` until an admin approves it. An admin's own games are approved immediately. Rejecting needs a reason.
-- A player can edit any game they sat in. **A player's edit to an approved game sends it back to pending**; an admin's edit keeps its status. (This is the plan's assumption; see §8.)
+- A player can edit any game they sat in. **A player's edit to an approved game sends it back to pending**; an admin's edit keeps its status. (Confirmed by Henry 2026-12-19.)
 - `rev` increments on every save. A save made from a stale page is refused with "someone else changed this game…".
 - `day_game_no` = previous game that day + 1. It's reassigned if the date changes.
 - Draws and unfinished games are saved, but no stat counts them. Only `approved` + `won` games count.
@@ -195,7 +195,7 @@ So the old stats use the carried-forward brackets and rules.
    - download the whole file as .xlsx and convert each sheet to CSV (the cloud session used Python `openpyxl` with `data_only=True`, dates written as `M/D/YYYY`).
 
    Then run `npm run migrate -- --csv-dir C:\Users\henry\magic-export --carry-brackets` and again without `--carry-brackets`. Read `migration-report.md`. **Target:** with carry-brackets and the sheet's filters, Henry 219/102, Curtis 219/49, Steve 96/19, Aaron 57/12, and every other row of the old Player Statistics table matches. The laptop can reach Scryfall, so leave commander linking on (about 260 lookups, roughly 35 seconds).
-3. **Decide the bracket question with Henry (§8),** then set the default accordingly. Without `--carry-brackets`, only about 20 old games survive the sheet's bracket filter, so every player's totals drop sharply.
+3. ~~Decide the bracket question~~ Decided (§8): import typed brackets only (the default; don't pass `--carry-brackets`).
 4. **Production setup (§7)**, then `npm run setup-sheet -- --admin <Henry's Google email> "Henry"`.
 5. **Real migration:** share the old sheet with the service account as Viewer, set `OLD_SPREADSHEET_ID`, then run `npm run migrate` (dry run) followed by `npm run migrate -- --write`. Give friends emails on `/admin`.
 6. **Deploy to Vercel** and test on a phone: log a game as a player, approve it as admin, check the stats.
@@ -225,15 +225,12 @@ So the old stats use the carried-forward brackets and rules.
 
 ---
 
-## 8. Open decisions for Henry
+## 8. Decisions made with Henry (2026-12-19)
 
-1. **Brackets on old games.** Only 22 old games had a bracket typed in. The old sheet's helper columns carry the last bracket forward into every later game, and the old stats filter on that.
-   - **Carry forward:** the old totals match exactly, but games get brackets nobody actually entered.
-   - **Keep only typed brackets:** more truthful, but with a bracket filter on, about 400 old games would drop out of stats unless the app also treats "no bracket" as included.
-
-   Recommended: carry forward (`--carry-brackets`) so history matches what everyone has seen. Do **not** carry rules forward: the "Last Player Treasure" fill-down is clearly a bug, and the importer already uses only the typed value.
-2. **A player's edit to an approved game:** does it wait for approval (current behaviour) or apply immediately? Changing it is one line in `lib/data.ts` → `updateGame` (`const status = admin ? current.status : "pending"`).
-3. **The two-player game** in the old data: import it as is (the app can't create one, since the form needs 3–6 seats; stats include it unless a pod-size filter is on), or drop it.
+1. **Brackets on old games: keep only typed brackets; untagged games always pass a bracket filter.** Only 22 old games had a bracket typed in. `countedGames` in `lib/stats.ts` lets a game with no brackets through any bracket filter, and the stats page says so. Run the import *without* `--carry-brackets` (the flag stays available but isn't used). Rules are never carried forward.
+   - **Future direction (not built yet):** each deck gets a bracket, and a game's brackets are worked out automatically from the decks played in it, instead of being ticked by hand on the game form.
+2. **A player's edit to an approved game goes back to pending** (current behaviour, kept). An admin's edit keeps its status.
+3. **Games with fewer than 3 players aren't imported.** The only one, game 2 on 7/7/2026 (old sheet rows 963–966), was an entry error: its last two seats have decks (Dogmeat, Tannuk) but no player names. The importer skips it with a warning. If Henry types the missing names (probably `RANDOM`) into C965:C966 of the old sheet, the next import picks it up as a 4-player game.
 
 ---
 

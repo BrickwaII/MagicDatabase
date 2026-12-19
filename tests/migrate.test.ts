@@ -106,12 +106,11 @@ Decks:,🟦🟥⬜Kratos/Atreus,⬜🟦Tidus,🟦🟩Kilo
   });
 
   it("reads the real header row and skips placeholder rows silently", () => {
-    expect(res.games).toHaveLength(4);
+    expect(res.games).toHaveLength(3);
     expect(res.games.map((g) => [g.date, g.day_game_no])).toEqual([
       ["2026-01-03", 1],
       ["2026-01-03", 2],
       ["2026-01-04", 1],
-      ["2026-01-05", 1],
     ]);
     expect(seatsOf(0).map((s) => s.player_id)).toEqual(["henry", "sam", "alex"]);
     expect(res.games[0]).toMatchObject({ brackets: ["3"], win_conditions: ["combat-damage"], additional_rules: ["last-player-treasure"] });
@@ -135,16 +134,18 @@ Decks:,🟦🟥⬜Kratos/Atreus,⬜🟦Tidus,🟦🟩Kilo
     ]);
   });
 
-  it("warns about games with fewer than 3 players", () => {
-    expect(res.warnings.filter((w) => /only 2 players/.test(w))).toHaveLength(1);
+  it("drops games with fewer than 3 players, with a warning", () => {
+    expect(res.games.some((g) => g.date === "2026-01-05")).toBe(false);
+    expect(res.seats.some((s) => s.game_id.startsWith("m_2026-01-05"))).toBe(false);
+    expect(res.warnings.filter((w) => /only 2 players; not imported/.test(w))).toHaveLength(1);
   });
 
   it("keeps only typed brackets by default, and carries them forward with carryBrackets", () => {
-    expect(res.games.map((g) => g.brackets)).toEqual([["3"], [], ["4"], []]);
+    expect(res.games.map((g) => g.brackets)).toEqual([["3"], [], ["4"]]);
     const carried = migrate({ games, decks, data }, { carryBrackets: true });
-    expect(carried.games.map((g) => g.brackets)).toEqual([["3"], ["3"], ["4"], ["4"]]);
+    expect(carried.games.map((g) => g.brackets)).toEqual([["3"], ["3"], ["4"]]);
     // Rules are never carried forward.
-    expect(carried.games.map((g) => g.additional_rules)).toEqual([["last-player-treasure"], [], [], []]);
+    expect(carried.games.map((g) => g.additional_rules)).toEqual([["last-player-treasure"], [], []]);
   });
 });
 
