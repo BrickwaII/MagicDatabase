@@ -269,3 +269,10 @@ a.deck-link { color: inherit; }
 .bulk-cand { flex: none; width: 104px; display: flex; flex-direction: column; gap: 3px; padding: 3px; align-items: center; text-align: center; line-height: 1.15; }
 .bulk-cand img { width: 100%; border-radius: 5px; display: block; }
 .bulk-cand.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.history { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+.history-stretch { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.history-change { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.history-tools { display: flex; flex-direction: column; gap: 8px; }
+.badge.kind-bracket, .badge.kind-power { background: #efe3ff; color: #5b2a9e; }
+.badge.kind-commander { background: #ffe9d6; color: #8a4300; }
+.badge.kind-list { background: #ddf2e4; color: #1d6b3a; }

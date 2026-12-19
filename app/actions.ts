@@ -9,6 +9,9 @@ import {
   approveGame,
   assignGuestSeats,
   setPlayerAvatar,
+  addDeckNote,
+  deleteDeckChange,
+  syncDeckList,
   linkDeckCommanders,
   type CommanderLink,
   createDeck,
@@ -89,6 +92,42 @@ export async function addPlayerAction(name: string): Promise<ActionResult> {
   const res = await attempt(async () => (await addPlayerQuick(name, actor)).player_id);
   if (res.ok) revalidatePath("/", "layout");
   return res;
+}
+
+/** Deck page: history actions. Each returns to the deck page with a message. */
+async function deckHistoryStep(formData: FormData, run: (deckId: string) => Promise<string>) {
+  const deckId = String(formData.get("deck_id") ?? "");
+  let msg: string;
+  try {
+    msg = await run(deckId);
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/decks/${deckId}?error=${encodeURIComponent(e.message)}#history`);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/decks/${deckId}?done=${encodeURIComponent(msg)}#history`);
+}
+
+export async function addDeckNoteAction(formData: FormData) {
+  const actor = await requirePlayer();
+  await deckHistoryStep(formData, async (id) => {
+    await addDeckNote(id, { date: String(formData.get("date") ?? ""), summary: String(formData.get("summary") ?? "") }, actor);
+    return "Added to the history.";
+  });
+}
+
+export async function syncDeckListAction(formData: FormData) {
+  const actor = await requirePlayer();
+  const pasted = formData.get("list");
+  await deckHistoryStep(formData, async (id) => (await syncDeckList(id, { pasted: pasted === null ? undefined : String(pasted) }, actor)).summary);
+}
+
+export async function deleteDeckChangeAction(formData: FormData) {
+  const actor = await requirePlayer();
+  await deckHistoryStep(formData, async () => {
+    await deleteDeckChange(String(formData.get("change_id") ?? ""), actor);
+    return "Removed from the history.";
+  });
 }
 
 /** Queue: link many decks' commanders at once. Returns which decks failed and why. */

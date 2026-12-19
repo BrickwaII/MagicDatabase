@@ -13,6 +13,8 @@ export const TABS = {
     "notes",
     "commander_status",
     "active",
+    "list_url",
+    "power",
   ],
   DeckCommanders: ["deck_id", "slot", "role", "scryfall_oracle_id", "card_name", "typed_name", "scryfall_id", "image"],
   Games: [
@@ -33,6 +35,10 @@ export const TABS = {
   GameSeats: ["game_id", "seat", "player_id", "deck_id", "is_winner", "guest_deck"],
   WinConditions: ["id", "name"],
   Rules: ["id", "name"],
+  /** A deck's history: bracket, power, commander and decklist changes, and notes. */
+  DeckChanges: ["change_id", "deck_id", "date", "kind", "summary", "before", "after", "by", "created_at"],
+  /** Saved decklists (one row per snapshot), to see what changed between checks. */
+  DeckLists: ["deck_id", "source", "fetched_at", "source_updated", "cards"],
   AuditLog: ["timestamp", "user", "entity", "entity_id", "action", "before", "after"],
 } as const;
 
@@ -73,6 +79,35 @@ export interface Deck {
   notes: string;
   commander_status: CommanderStatus;
   active: boolean;
+  /** Moxfield / Archidekt page for the list ("" = none). */
+  list_url: string;
+  /** Power level 1–10 ("" = not set). */
+  power: string;
+}
+
+export type DeckChangeKind = "created" | "bracket" | "power" | "commander" | "list" | "note";
+
+export interface DeckChange {
+  change_id: string;
+  deck_id: string;
+  /** The day it took effect (ISO). Games on or after it count as "after". */
+  date: string;
+  kind: DeckChangeKind;
+  summary: string;
+  before: string;
+  after: string;
+  by: string;
+  created_at: string;
+}
+
+export interface DeckList {
+  deck_id: string;
+  source: "archidekt" | "paste";
+  fetched_at: string;
+  /** When the source says the list last changed (Archidekt's updatedAt), if known. */
+  source_updated: string;
+  /** One "qty name" per line, sorted. */
+  cards: string;
 }
 
 export interface DeckCommander {
@@ -172,6 +207,26 @@ export const parse = {
     notes: r.notes ?? "",
     commander_status: oneOf(r.commander_status, ["resolved", "unresolved", "none"] as const, "none"),
     active: r.active === undefined || r.active === "" ? true : bool(r.active),
+    list_url: r.list_url ?? "",
+    power: r.power ?? "",
+  }),
+  deckChange: (r: RawRow): DeckChange => ({
+    change_id: r.change_id ?? "",
+    deck_id: r.deck_id ?? "",
+    date: r.date ?? "",
+    kind: oneOf(r.kind, ["created", "bracket", "power", "commander", "list", "note"] as const, "note"),
+    summary: r.summary ?? "",
+    before: r.before ?? "",
+    after: r.after ?? "",
+    by: r.by ?? "",
+    created_at: r.created_at ?? "",
+  }),
+  deckList: (r: RawRow): DeckList => ({
+    deck_id: r.deck_id ?? "",
+    source: oneOf(r.source, ["archidekt", "paste"] as const, "paste"),
+    fetched_at: r.fetched_at ?? "",
+    source_updated: r.source_updated ?? "",
+    cards: r.cards ?? "",
   }),
   deckCommander: (r: RawRow): DeckCommander => ({
     deck_id: r.deck_id ?? "",
@@ -215,6 +270,8 @@ export const serialize = {
   player: (p: Player): RawRow => ({ ...p, active: s(p.active) }),
   deck: (d: Deck): RawRow => ({ ...d, active: s(d.active) }),
   deckCommander: (c: DeckCommander): RawRow => ({ ...c, slot: s(c.slot) }),
+  deckChange: (c: DeckChange): RawRow => ({ ...c }),
+  deckList: (l: DeckList): RawRow => ({ ...l }),
   game: (g: Game): RawRow => ({
     ...g,
     day_game_no: s(g.day_game_no),

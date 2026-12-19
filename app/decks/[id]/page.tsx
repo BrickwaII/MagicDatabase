@@ -2,20 +2,31 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeckArt } from "@/components/DeckArt";
 import { formatDate } from "@/components/GameCard";
-import { GamesByDate } from "@/components/GameTiles";
+import { GameGrid } from "@/components/GameTiles";
+import { addDeckNoteAction, deleteDeckChangeAction, syncDeckListAction } from "@/app/actions";
 import { Pips } from "@/components/Pips";
 import { requirePlayer } from "@/lib/auth";
-import { getDeck, getPlayer, listDeckCommanders, listGames } from "@/lib/data";
+import { getDeck, getPlayer, listDeckChanges, listDeckCommanders, listGames, todayIso } from "@/lib/data";
+import { archidektId, isMoxfield } from "@/lib/decklist";
+import { stretches } from "@/lib/deckHistory";
 import { ago, deckImages, deckRecords } from "@/lib/deckView";
 import { loadNames } from "@/lib/names";
 import { canEditDeck } from "@/lib/permissions";
 
-export default async function DeckPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function DeckPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; error?: string }> }) {
+  const sp = await searchParams;
   const me = await requirePlayer();
   const { id } = await params;
   const deck = await getDeck(id);
   if (!deck) notFound();
-  const [owner, cmds, games, names] = await Promise.all([getPlayer(deck.owner_player_id), listDeckCommanders(id), listGames({ status: "approved" }), loadNames()]);
+  const [owner, cmds, games, names, changes] = await Promise.all([
+    getPlayer(deck.owner_player_id),
+    listDeckCommanders(id),
+    listGames({ status: "approved" }),
+    loadNames(),
+    listDeckChanges(id),
+  ]);
+  const canEdit = canEditDeck(me, deck);
   const played = games.filter((g) => g.seats.some((s) => s.deck_id === id));
   const rec = deckRecords(played).get(id) ?? { games: 0, wins: 0, last: "" };
   const main = cmds.filter((c) => c.role !== "companion");
@@ -76,6 +87,10 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
               <div className="big">{deck.bracket || "—"}</div>
               <div className="small muted">bracket</div>
             </div>
+            <div>
+              <div className="big">{deck.power || "—"}</div>
+              <div className="small muted">power</div>
+            </div>
           </div>
           <div className="small muted">
             Last played: {rec.last ? `${formatDate(rec.last)} (${ago(rec.last)})` : "never"}
@@ -89,7 +104,14 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
             </div>
           )}
           {deck.notes && <p className="small">{deck.notes}</p>}
-          {canEditDeck(me, deck) && (
+          {deck.list_url && (
+            <div className="small">
+              <a href={deck.list_url} target="_blank" rel="noopener noreferrer">
+                {isMoxfield(deck.list_url) ? "Decklist on Moxfield ↗" : "Decklist on Archidekt ↗"}
+              </a>
+            </div>
+          )}
+          {canEdit && (
             <div>
               <Link className="btn" href={`/decks/${id}/edit?back=deck`}>
                 Edit deck
@@ -98,8 +120,109 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
           )}
         </div>
       </div>
+      <h2 id="history">History</h2>
+      {sp.done && <div className="notice">{sp.done}</div>}
+      {sp.error && <div className="error">{sp.error}</div>}
+      <History deckId={id} changes={changes} played={played} canEdit={canEdit} listUrl={deck.list_url} />
       <h2>Games</h2>
-      {played.length ? <GamesByDate games={played} names={names} /> : <p className="muted">Not played yet.</p>}
+      {played.length ? <GameGrid games={played} names={names} /> : <p className="muted">Not played yet.</p>}
+    </div>
+  );
+}
+
+const pct = (w: number, g: number) => (g ? `${Math.round((w / g) * 100)}%` : "—");
+
+function History({
+  deckId,
+  changes,
+  played,
+  canEdit,
+  listUrl,
+}: {
+  deckId: string;
+  changes: Awaited<ReturnType<typeof listDeckChanges>>;
+  played: Awaited<ReturnType<typeof listGames>>;
+  canEdit: boolean;
+  listUrl: string;
+}) {
+  const firstGame = played.map((g) => g.date).sort()[0];
+  const created = changes.find((c) => c.kind === "created");
+  const parts = stretches(deckId, changes.filter((c) => c.kind !== "created"), played);
+  const label = (from: string, to: string) =>
+    from ? `${formatDate(from)}${to ? ` → ${formatDate(to)}` : " → now"}` : to ? `Before ${formatDate(to)}` : "All games";
+  return (
+    <div className="stack">
+      <div className="small muted">
+        {created ? (
+          <>
+            {created.after === "new" ? "Brand new deck, added" : "Added to the tracker"} {formatDate(created.date)}
+          </>
+        ) : (
+          "Tracked since before deck history began"
+        )}
+        {firstGame && <> · first game {formatDate(firstGame)}</>}
+      </div>
+      {parts.length > 1 || parts[0]?.changes.length ? (
+        <div className="history">
+          {parts.map((p, i) => (
+            <div key={i} className="card history-stretch">
+              <div className="spread">
+                <strong className="small">{label(p.from, p.to)}</strong>
+                <span className="small">
+                  {p.games} game{p.games === 1 ? "" : "s"} · {p.wins} won · <strong>{pct(p.wins, p.games)}</strong>
+                </span>
+              </div>
+              {p.changes.map((c) => (
+                <div key={c.change_id} className="history-change small">
+                  <span className={`badge kind-${c.kind}`}>{c.kind === "list" ? "decklist" : c.kind}</span> {c.summary}
+                  {canEdit && (
+                    <form action={deleteDeckChangeAction} style={{ display: "inline" }}>
+                      <input type="hidden" name="deck_id" value={deckId} />
+                      <input type="hidden" name="change_id" value={c.change_id} />
+                      <button className="link small" title="Remove from the history" aria-label="Remove from the history">
+                        ×
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="small muted">
+          No changes logged yet. Changing the bracket, power or commander logs it here automatically, and the win rate is split before and after each change.
+        </p>
+      )}
+      {canEdit && (
+        <div className="history-tools">
+          {archidektId(listUrl) && (
+            <form action={syncDeckListAction}>
+              <input type="hidden" name="deck_id" value={deckId} />
+              <button>Check Archidekt for changes</button>
+            </form>
+          )}
+          <details>
+            <summary className="small">Log a change</summary>
+            <form action={addDeckNoteAction} className="row" style={{ marginTop: 8 }}>
+              <input type="hidden" name="deck_id" value={deckId} />
+              <input type="date" name="date" defaultValue={todayIso()} max={todayIso()} required />
+              <input name="summary" placeholder="e.g. Cut the slow ramp, added three wraths" required style={{ flex: 1, minWidth: 220 }} />
+              <button className="primary">Add</button>
+            </form>
+          </details>
+          <details>
+            <summary className="small">Paste the current decklist to compare</summary>
+            <form action={syncDeckListAction} className="stack" style={{ marginTop: 8 }}>
+              <input type="hidden" name="deck_id" value={deckId} />
+              <textarea name="list" rows={8} placeholder={"1 Sol Ring\n1 Command Tower\n…  (Moxfield: More → Export → Copy plain text)"} required />
+              <div>
+                <button className="primary">Compare and save</button>
+              </div>
+            </form>
+          </details>
+        </div>
+      )}
     </div>
   );
 }

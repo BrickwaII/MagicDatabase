@@ -5,12 +5,12 @@ import { splitDeckCell } from "@/lib/migrate";
 import { Pips } from "./Pips";
 
 /** A small box per game: seats in turn order, the winner marked, details on the game page. */
-export function GameTile({ game, names, showStatus = false }: { game: GameWithSeats; names: Names; showStatus?: boolean }) {
+export function GameTile({ game, names, showStatus = false, showDate = false }: { game: GameWithSeats; names: Names; showStatus?: boolean; showDate?: boolean }) {
   const result = game.result === "draw" ? "Draw" : game.result === "unfinished" ? "Unfinished" : null;
   return (
     <Link href={`/games/${game.game_id}`} className="tile" id={game.game_id}>
       <div className="tile-head">
-        <span>Game {game.day_game_no}</span>
+        <span>{showDate ? `${formatDate(game.date).replace(/^\w+, /, "")} · #${game.day_game_no}` : `Game ${game.day_game_no}`}</span>
         <span className="row" style={{ gap: 4 }}>
           {result && <span className="badge">{result}</span>}
           {showStatus && game.status !== "approved" && <span className={`badge ${game.status}`}>{game.status}</span>}
@@ -69,6 +69,18 @@ export function GamesByDate({ games, names, showStatus = false }: { games: GameW
               ))}
           </div>
         </section>
+      ))}
+    </div>
+  );
+}
+
+/** Games as one wide grid of tiles, newest first, each showing its own date (for a deck's games, which are rarely two a day). */
+export function GameGrid({ games, names }: { games: GameWithSeats[]; names: Names }) {
+  const sorted = [...games].sort((a, b) => b.date.localeCompare(a.date) || b.day_game_no - a.day_game_no);
+  return (
+    <div className="tiles">
+      {sorted.map((g) => (
+        <GameTile key={g.game_id} game={g} names={names} showDate />
       ))}
     </div>
   );

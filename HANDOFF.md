@@ -273,3 +273,15 @@ So the old stats use the carried-forward brackets and rules.
 - Queue: unlinked decks are looked up on Scryfall automatically; tick and link in bulk.
 - Deck nickname is optional (defaults to "Commander + Partner"); companion slot is opt-in.
 - Importer reads near-miss deck names (same colours, 1–2 letters off) as the player's deck, with a warning.
+
+## Deck history (2026-12-19)
+- Decks: new `list_url` (Moxfield/Archidekt only) and `power` (1–10) columns.
+- New tabs: `DeckChanges` (created / bracket / power / commander / list / note, with the day it took effect)
+  and `DeckLists` (saved decklist snapshots, one "qty name" per line).
+- Saving a deck logs bracket, power and commander changes (linking a typed name to its card isn't one).
+  Add deck has a "Brand new deck" box, logged as the deck's first entry.
+- Archidekt: its public API (`archidekt.com/api/decks/<id>/`) is read on "Check Archidekt for changes";
+  the diff against the last snapshot is logged, dated by Archidekt's last edit, and its bracket is copied over.
+  Moxfield has no public API, so Moxfield decks use "Paste the current decklist" instead.
+- Deck page: history split into stretches at each change, with games and win % in each.
+  A game on the day of a change counts after it.

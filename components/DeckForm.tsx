@@ -288,6 +288,8 @@ interface Props {
     bracket: string;
     notes: string;
     active: boolean;
+    list_url?: string;
+    power?: string;
     commanders: DeckCommander[];
   };
 }
@@ -300,6 +302,9 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   const [name, setName] = useState(initial?.name ?? "");
   const [bracket, setBracket] = useState(initial?.bracket ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [listUrl, setListUrl] = useState(initial?.list_url ?? "");
+  const [power, setPower] = useState(initial?.power ?? "");
+  const [brandNew, setBrandNew] = useState(false);
   const [active, setActive] = useState(initial?.active ?? true);
   const [manualColors, setManualColors] = useState(initial?.colors ?? "");
   const cmds = initial?.commanders ?? [];
@@ -375,7 +380,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
       const res = await saveDeck({
         id: deckId,
         active,
-        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders },
+        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, power: power as never, brand_new: brandNew },
       });
       if (res.ok) {
         router.push(backTo);
@@ -420,7 +425,36 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
               ))}
             </select>
           </label>
+          <label>
+            <span className="lbl">Power (1–10)</span>
+            <select value={power} onChange={(e) => setPower(e.target.value)}>
+              <option value="">—</option>
+              {Array.from({ length: 10 }, (_, i) => String(i + 1)).map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
+        <label style={{ marginTop: 10, display: "block" }}>
+          <span className="lbl">Moxfield or Archidekt link (optional)</span>
+          <input
+            type="url"
+            value={listUrl}
+            onChange={(e) => setListUrl(e.target.value.trim())}
+            placeholder="https://archidekt.com/decks/… or https://moxfield.com/decks/…"
+            style={{ width: "100%" }}
+          />
+          {/archidekt\.com/i.test(listUrl) && <span className="small muted">Archidekt lists can be checked for changes from the deck page.</span>}
+          {/moxfield\.com/i.test(listUrl) && <span className="small muted">Moxfield doesn&apos;t let apps read lists; paste the list on the deck page to compare it.</span>}
+        </label>
+        {!deckId && (
+          <label className="row small" style={{ marginTop: 8 }}>
+            <input type="checkbox" checked={brandNew} onChange={(e) => setBrandNew(e.target.checked)} /> Brand new deck (just built), not an older deck being added to the
+            tracker
+          </label>
+        )}
       </div>
 
       <fieldset className="card stack">

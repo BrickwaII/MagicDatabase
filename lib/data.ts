@@ -11,7 +11,9 @@ import {
   serialize,
   type CommanderStatus,
   type Deck,
+  type DeckChange,
   type DeckCommander,
+  type DeckList,
   type Game,
   type GameSeat,
   type GameWithSeats,
@@ -20,6 +22,7 @@ import {
   type RawRow,
   type TabName,
 } from "./schema";
+import { archidektId, cardTotal, describeDiff, diffLists, fetchArchidekt, listToText, parseListText, type CardCounts } from "./decklist";
 import { guestDeckKey } from "./guests";
 import { splitDeckCell } from "./migrate";
 import { getStore } from "./store";
@@ -381,6 +384,15 @@ export const deckInputSchema = z.object({
   bracket: z.union([z.enum(BRACKETS), z.literal("")]).default(""),
   notes: z.string().max(2000).default(""),
   commanders: z.array(commanderInput).max(3).default([]),
+  list_url: z
+    .string()
+    .trim()
+    .max(300)
+    .default("")
+    .refine((u) => u === "" || /^https:\/\/(www\.)?(moxfield\.com|archidekt\.com)\//i.test(u), "Deck links must be a Moxfield or Archidekt page"),
+  power: z.union([z.enum(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]), z.literal("")]).default(""),
+  /** New decks only: just built, rather than an older deck newly tracked. */
+  brand_new: z.boolean().default(false),
 });
 export type DeckInput = z.input<typeof deckInputSchema>;
 
@@ -467,12 +479,17 @@ export async function createDeck(input: DeckInput, actor: Player): Promise<Deck>
     notes: d.notes.trim(),
     commander_status: commanderStatusFor(cmds),
     active: true,
+    list_url: d.list_url,
+    power: d.power,
   };
   const store = getStore();
   await store.appendRows("Decks", [serialize.deck(deck)]);
   await store.appendRows("DeckCommanders", cmds.map(serialize.deckCommander));
   invalidate("Decks", "DeckCommanders");
   await audit(actor, "deck", deck_id, "create", undefined, { ...deck, commanders: cmds });
+  await addDeckChanges([
+    change(deck_id, "created", d.brand_new ? "Brand new deck, added to the tracker" : "Added to the tracker", "", d.brand_new ? "new" : "existing", actor),
+  ]);
   return deck;
 }
 
@@ -496,12 +513,15 @@ export async function updateDeck(id: string, input: DeckInput & { active?: boole
     notes: d.notes.trim(),
     commander_status: commanderStatusFor(cmds),
     active: input.active ?? before.active,
+    list_url: d.list_url,
+    power: d.power,
   };
   const beforeCmds = await listDeckCommanders(id);
   await store.updateRow("Decks", row.index, serialize.deck(next));
   await replaceCommanders(id, cmds);
   invalidate("Decks", "DeckCommanders");
   await audit(actor, "deck", id, "update", { ...before, commanders: beforeCmds }, { ...next, commanders: cmds });
+  await addDeckChanges(changesBetween(before, next, beforeCmds, cmds, actor));
   return next;
 }
 
@@ -579,7 +599,148 @@ export async function linkDeckCommanders(deckId: string, links: CommanderLink[],
   const main = cmds.filter((c) => c.role !== "companion");
   const allNew = main.length > 0 && main.every((c) => bySlot.has(c.slot));
   const colors = allNew ? normalizeColors(main.map((c) => bySlot.get(c.slot)!.identity).join("")) || "C" : deck.colors;
-  return updateDeck(deckId, { owner_player_id: deck.owner_player_id, name: deck.name, colors, bracket: deck.bracket as DeckInput["bracket"], notes: deck.notes, commanders: next }, actor);
+  return updateDeck(deckId, { owner_player_id: deck.owner_player_id, name: deck.name, colors, bracket: deck.bracket as DeckInput["bracket"], notes: deck.notes, list_url: deck.list_url, power: deck.power as DeckInput["power"], commanders: next }, actor);
+}
+
+// ---------------------------------------------------------------------------
+// Deck history
+
+/** Today as an ISO date in the server's time zone. */
+export const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+function change(deckId: string, kind: DeckChange["kind"], summary: string, before: string, after: string, actor: Player, date = todayIso()): DeckChange {
+  return { change_id: newId("c"), deck_id: deckId, date, kind, summary, before, after, by: actor.player_id, created_at: new Date().toISOString() };
+}
+
+async function addDeckChanges(changes: DeckChange[]) {
+  if (changes.length === 0) return;
+  await getStore().appendRows("DeckChanges", changes.map(serialize.deckChange));
+  invalidate("DeckChanges");
+}
+
+const commanderLabel = (cmds: Pick<DeckCommander, "role" | "card_name" | "typed_name">[]) => defaultDeckName(cmds);
+
+/** What a deck edit changed that belongs in its history: bracket, power, commanders. */
+export function changesBetween(before: Deck, after: Deck, beforeCmds: DeckCommander[], afterCmds: DeckCommander[], actor: Player): DeckChange[] {
+  const out: DeckChange[] = [];
+  const id = after.deck_id;
+  if (before.bracket !== after.bracket)
+    out.push(change(id, "bracket", `Bracket ${before.bracket || "not set"} → ${after.bracket || "not set"}`, before.bracket, after.bracket, actor));
+  if (before.power !== after.power)
+    out.push(change(id, "power", `Power ${before.power || "not set"} → ${after.power || "not set"}`, before.power, after.power, actor));
+  // Linking a typed name to its card isn't a change of commander; a different card is.
+  const key = (cmds: DeckCommander[]) =>
+    cmds
+      .filter((c) => c.role !== "companion")
+      .map((c) => (c.card_name || c.typed_name).toLowerCase())
+      .sort()
+      .join("|");
+  const typedKey = (cmds: DeckCommander[]) =>
+    cmds
+      .filter((c) => c.role !== "companion")
+      .map((c) => c.typed_name.toLowerCase())
+      .sort()
+      .join("|");
+  const wasLinking = beforeCmds.some((c) => c.role !== "companion" && !c.scryfall_oracle_id) && typedKey(beforeCmds) === typedKey(afterCmds);
+  if (key(beforeCmds) !== key(afterCmds) && !wasLinking) {
+    const b = commanderLabel(beforeCmds);
+    const a = commanderLabel(afterCmds);
+    out.push(change(id, "commander", `Commander ${b || "none"} → ${a || "none"}`, b, a, actor));
+  }
+  return out;
+}
+
+export async function listDeckChanges(deckId: string): Promise<DeckChange[]> {
+  return (await rows("DeckChanges"))
+    .map((r) => parse.deckChange(r.data))
+    .filter((c) => c.deck_id === deckId)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at));
+}
+
+/** A note in a deck's history ("swapped in more ramp"), on a chosen day. */
+export async function addDeckNote(deckId: string, input: { date: string; summary: string }, actor: Player) {
+  const deck = await getDeck(deckId);
+  if (!deck) throw new AppError("Deck not found");
+  if (!canEditDeck(actor, deck)) throw new AppError("You can only edit your own decks");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new AppError("Pick a date");
+  if (input.date > todayIso()) throw new AppError("That date hasn't happened yet");
+  const summary = input.summary.trim().slice(0, 500);
+  if (!summary) throw new AppError("Say what changed");
+  await addDeckChanges([change(deckId, "note", summary, "", "", actor, input.date)]);
+}
+
+export async function deleteDeckChange(changeId: string, actor: Player) {
+  const store = getStore();
+  const row = (await store.getRows("DeckChanges")).find((r) => r.data.change_id === changeId);
+  if (!row) throw new AppError("Already gone");
+  const c = parse.deckChange(row.data);
+  const deck = await getDeck(c.deck_id);
+  if (!deck || !canEditDeck(actor, deck)) throw new AppError("You can only edit your own decks");
+  await store.deleteRows("DeckChanges", [row.index]);
+  invalidate("DeckChanges");
+  await audit(actor, "deck-change", changeId, "delete", c, undefined);
+}
+
+async function latestList(deckId: string): Promise<CardCounts | null> {
+  const lists = (await getStore().getRows("DeckLists")).map((r) => parse.deckList(r.data)).filter((l) => l.deck_id === deckId);
+  const last = lists.sort((a, b) => a.fetched_at.localeCompare(b.fetched_at)).at(-1);
+  return last ? parseListText(last.cards) : null;
+}
+
+/**
+ * Compare a deck's current list (from its Archidekt link, or pasted text) with
+ * the last one saved, save it, and log what changed. Archidekt's bracket, if
+ * set and different, becomes the deck's bracket.
+ */
+export async function syncDeckList(deckId: string, input: { pasted?: string }, actor: Player): Promise<{ summary: string }> {
+  const deck = await getDeck(deckId);
+  if (!deck) throw new AppError("Deck not found");
+  if (!canEditDeck(actor, deck)) throw new AppError("You can only edit your own decks");
+  let cards: CardCounts;
+  let source: DeckList["source"] = "paste";
+  let sourceUpdated = "";
+  let remoteBracket = "";
+  if (input.pasted !== undefined) {
+    cards = parseListText(input.pasted);
+    if (cards.size === 0) throw new AppError("Paste a decklist: one card per line, like “1 Sol Ring”");
+  } else {
+    const id = archidektId(deck.list_url);
+    if (!id) throw new AppError("Only Archidekt lists can be checked automatically. Paste the list instead.");
+    try {
+      const a = await fetchArchidekt(id);
+      cards = a.cards;
+      sourceUpdated = a.updatedAt;
+      remoteBracket = a.bracket;
+    } catch (e) {
+      throw new AppError((e as Error).message);
+    }
+    source = "archidekt";
+  }
+  const prev = await latestList(deckId);
+  // The day it changed: Archidekt's last edit if it's known, else today.
+  const date = sourceUpdated && /^\d{4}-\d{2}-\d{2}/.test(sourceUpdated) ? sourceUpdated.slice(0, 10) : todayIso();
+  const logs: DeckChange[] = [];
+  let summary: string;
+  if (!prev) {
+    summary = `Decklist saved (${cardTotal(cards)} cards); later changes will be compared with it.`;
+    logs.push(change(deckId, "list", `Decklist first saved (${cardTotal(cards)} cards)`, "", String(cardTotal(cards)), actor, todayIso()));
+  } else {
+    const diff = describeDiff(diffLists(prev, cards));
+    summary = diff ? `Changes found: ${diff}` : "No changes since the last check.";
+    if (diff) logs.push(change(deckId, "list", diff, String(cardTotal(prev)), String(cardTotal(cards)), actor, date > todayIso() ? todayIso() : date));
+  }
+  if (!prev || logs.length)
+    await getStore().appendRows("DeckLists", [serialize.deckList({ deck_id: deckId, source, fetched_at: new Date().toISOString(), source_updated: sourceUpdated, cards: listToText(cards) })]);
+  await addDeckChanges(logs);
+  if (remoteBracket && remoteBracket !== deck.bracket && (BRACKETS as readonly string[]).includes(remoteBracket)) {
+    const cmds = await listDeckCommanders(deckId);
+    await updateDeck(deckId, { ...deck, bracket: remoteBracket as DeckInput["bracket"], power: deck.power as DeckInput["power"], commanders: cmds }, actor);
+    summary += ` Bracket updated to ${remoteBracket} from Archidekt.`;
+  }
+  return { summary };
 }
 
 /** A player picks their own profile picture (admins can set anyone's). Scryfall images only. */
