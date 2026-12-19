@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AvatarPicker } from "@/components/AvatarPicker";
-import { DeckTile, type DeckTileData } from "@/components/DeckArt";
+import { type DeckTileData } from "@/components/DeckArt";
+import { DeckGrid } from "@/components/DeckGrid";
 import { GamesByDate } from "@/components/GameTiles";
 import { requirePlayer } from "@/lib/auth";
 import {
@@ -14,16 +15,9 @@ import { ago, deckImages, deckRecords } from "@/lib/deckView";
 import { commanderNames, loadNames } from "@/lib/names";
 import { canAddDeckFor, isAdmin } from "@/lib/permissions";
 
-export default async function PlayerPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ sort?: string }>;
-}) {
+export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePlayer();
   const { id } = await params;
-  const { sort = "games" } = await searchParams;
   const player = await getPlayer(id);
   if (!player) notFound();
   const [decks, cmds, games, names] = await Promise.all([
@@ -50,25 +44,7 @@ export default async function PlayerPage({
       lastAgo: ago(r.last),
     };
   });
-  const order: Record<string, (a: DeckTileData, b: DeckTileData) => number> = {
-    games: (a, b) => b.games - a.games,
-    recent: (a, b) => b.last.localeCompare(a.last),
-    oldest: (a, b) => a.last.localeCompare(b.last),
-    name: (a, b) => a.name.localeCompare(b.name),
-  };
-  tiles.sort(
-    (a, b) =>
-      (order[sort] ?? order.games)(a, b) || a.name.localeCompare(b.name),
-  );
   const active = tiles.filter((t) => t.active);
-  const retired = tiles.filter((t) => !t.active);
-  const sortLink = (key: string, label: string) =>
-    sort === key ? (
-      <strong>{label}</strong>
-    ) : (
-      <Link href={`/players/${id}?sort=${key}`}>{label}</Link>
-    );
-
   return (
     <div className="stack">
       <div className="spread">
@@ -106,32 +82,7 @@ export default async function PlayerPage({
           )}
         </div>
       </div>
-      <div className="row small">
-        <span className="muted">Sort decks:</span>{" "}
-        {sortLink("games", "Most played")} ·{" "}
-        {sortLink("recent", "Played recently")} ·{" "}
-        {sortLink("oldest", "Not played for longest")} ·{" "}
-        {sortLink("name", "A–Z")}
-      </div>
-      {active.length ? (
-        <div className="deck-grid">
-          {active.map((d) => (
-            <DeckTile key={d.deck_id} d={d} />
-          ))}
-        </div>
-      ) : (
-        <p className="muted">No decks yet.</p>
-      )}
-      {retired.length > 0 && (
-        <details>
-          <summary className="small muted">{retired.length} retired</summary>
-          <div className="deck-grid" style={{ marginTop: 10 }}>
-            {retired.map((d) => (
-              <DeckTile key={d.deck_id} d={d} />
-            ))}
-          </div>
-        </details>
-      )}
+      <DeckGrid decks={tiles} />
       <h2>Recent games</h2>
       {mine.length ? (
         <GamesByDate games={mine.slice(0, 12)} names={names} />

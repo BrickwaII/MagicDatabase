@@ -278,3 +278,5 @@ a.deck-link { color: inherit; }
 .framer { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .framer-stage { cursor: grab; touch-action: none; user-select: none; border-radius: 50%; }
 .framer-stage:active { cursor: grabbing; }
+button.sort.chip { border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; background: var(--surface); }
+button.sort.chip.on { border-color: var(--accent); color: var(--accent); }
