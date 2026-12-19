@@ -229,11 +229,11 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
     return {
       key: `${s.player_id}|${s.deck_id}`,
       cells: [
-        <>
+        <span key="deck">
           <strong>{d?.name ?? s.deck_id}</strong>
           {d && d.owner_player_id !== s.player_id && <span className="small muted"> ({name(d.owner_player_id)}&apos;s)</span>}
-        </>,
-        d ? <Pips colors={d.colors} /> : "",
+        </span>,
+        d ? <Pips key="colors" colors={d.colors} /> : "",
         name(s.player_id),
         s.games,
         s.wins,

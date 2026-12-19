@@ -12,9 +12,9 @@ export function DeckArt({ images, colors, name, size = "art_crop" }: { images: s
     );
   return (
     <div className={`deck-art ${size}${images.length > 1 ? " pair" : ""}`}>
-      {images.map((src) => (
+      {images.map((src, i) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={src} src={cardImage(src, size)} alt={name} loading="lazy" />
+        <img key={i} src={cardImage(src, size)} alt={name} loading="lazy" />
       ))}
     </div>
   );
