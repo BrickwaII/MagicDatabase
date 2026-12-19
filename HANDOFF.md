@@ -35,13 +35,6 @@ The design is in Henry's Claude Doc **"Commander Tracker: Build Plan"**: https:/
 - The sheet's filters now also ignore **Kingdoms**; the labels are "Number of Players Included" and "Brackets Included".
 - Scryfall returns 429 at 120 ms spacing; the script now waits 550 ms and backs off on 429 (a full run takes about 3 minutes).
 
-~~**First thing to do locally:** review the diff (`git diff`), run `npm test`, then commit and push the migration fixes:
-```
-git add -A
-git commit -m "Fix importer for the real Magic Records layout"
-git push
-```
-~~ (done)
 
 ---
 
