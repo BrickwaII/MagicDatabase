@@ -20,6 +20,8 @@ import {
   type RawRow,
   type TabName,
 } from "./schema";
+import { guestDeckKey } from "./guests";
+import { splitDeckCell } from "./migrate";
 import { getStore } from "./store";
 import { slugify } from "./util";
 
@@ -181,6 +183,7 @@ export const gameInputSchema = z.object({
         player_id: z.string().min(1, "Every seat needs a player"),
         deck_id: z.string().default(""),
         is_winner: z.boolean().default(false),
+        guest_deck: z.string().max(80).default(""),
       }),
     )
     .min(MIN_SEATS, `A game needs at least ${MIN_SEATS} players`)
@@ -217,6 +220,7 @@ export async function validateGame(input: GameInput) {
       player_id: s.player_id,
       deck_id: guest ? "" : s.deck_id,
       is_winner: g.result === "won" ? s.is_winner : false,
+      guest_deck: guest ? s.guest_deck.trim() : "",
     };
   });
 
@@ -546,6 +550,66 @@ export async function addPlayerQuick(displayName: string, actor: Player): Promis
   invalidate("Players");
   await audit(actor, "player", id, "create", undefined, p);
   return p;
+}
+
+/**
+ * Admin: hand the guest seats that played one guest deck, in the chosen games,
+ * to a real player (existing, or new by name). The player gets a deck of that
+ * name (reused if they already have it), and those games move onto their record.
+ * A game the player already sat in is skipped.
+ */
+export async function assignGuestSeats(
+  input: { guestDeck: string; gameIds: string[]; playerId?: string; newPlayerName?: string },
+  actor: Player,
+): Promise<{ playerId: string; deckId: string; moved: number; skipped: string[] }> {
+  if (!isAdmin(actor)) throw new AppError("Only admins can assign guest decks");
+  const key = guestDeckKey(input.guestDeck);
+  if (!key) throw new AppError("Which guest deck?");
+  if (input.gameIds.length === 0) throw new AppError("Tick at least one game");
+
+  let player = input.playerId ? await getPlayer(input.playerId) : null;
+  if (input.playerId && !player) throw new AppError("Unknown player");
+  if (!player) {
+    if (!input.newPlayerName?.trim()) throw new AppError("Pick a player or type a new player's name");
+    player = await addPlayerQuick(input.newPlayerName, actor);
+  }
+
+  // Their deck of that name: reuse it, or add one (unlinked; link the commander later).
+  const { name, colors } = splitDeckCell(input.guestDeck);
+  const theirs = (await listDecks({ owner: player.player_id, includeInactive: true })).filter(
+    (d) => d.name.trim().toLowerCase() === name.trim().toLowerCase(),
+  );
+  const deck =
+    theirs.find((d) => !colors || normalizeColors(d.colors) === normalizeColors(colors)) ??
+    (await createDeck(
+      { owner_player_id: player.player_id, name, colors: colors || "C", commanders: [{ role: "commander", typed_name: name }] },
+      actor,
+    ));
+
+  let moved = 0;
+  const skipped: string[] = [];
+  const store = getStore();
+  for (const id of input.gameIds) {
+    const game = await getGame(id);
+    if (!game) continue;
+    if (game.seats.some((s) => s.player_id === player!.player_id)) {
+      skipped.push(`${game.date} game ${game.day_game_no}: ${player.display_name} already sat in it`);
+      continue;
+    }
+    const seat = game.seats.find((s) => s.player_id === GUEST_PLAYER_ID && guestDeckKey(s.guest_deck) === key);
+    if (!seat) continue;
+    const seats = game.seats.map((s) =>
+      s === seat ? { ...s, player_id: player!.player_id, deck_id: deck.deck_id, guest_deck: "" } : s,
+    );
+    const row = await findGameRow(id);
+    const current = parse.game(row.data);
+    const next = { ...current, rev: current.rev + 1 };
+    await store.updateRow("Games", row.index, serialize.game(next));
+    await replaceSeats(id, seats.map(({ game_id, seat: n, player_id, deck_id, is_winner, guest_deck }) => ({ game_id, seat: n, player_id, deck_id, is_winner, guest_deck })));
+    await audit(actor, "game", id, "assign-guest", { seat: seat.seat, guest_deck: seat.guest_deck }, { seat: seat.seat, player_id: player.player_id, deck_id: deck.deck_id });
+    moved++;
+  }
+  return { playerId: player.player_id, deckId: deck.deck_id, moved, skipped };
 }
 
 export async function upsertLookup(tab: "WinConditions" | "Rules", input: { id?: string; name: string }, actor: Player) {

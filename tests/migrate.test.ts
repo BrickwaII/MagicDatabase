@@ -203,3 +203,39 @@ Decks:,🟥Iron Man,🟥Iron Man
     expect(res.deckCommanders.filter((c) => c.deck_id.startsWith("d_henry")).map((c) => c.typed_name)).toEqual(["Iron Man", "Iron Man", "Iron Man"]);
   });
 });
+
+describe("guest decks", () => {
+  it("keeps the deck a guest played", () => {
+    const decks = parseCsv(`Player:,Henry,Sam\nDecks:,🟥Tifa,🟦Tidus\n`);
+    const games = parseCsv(`Date,#,Players (In Turn Order),Decks,Winner\n1/3/2026,1,Henry,🟥Tifa,RANDOM_Seat3\n,,Sam,🟦Tidus,\n,,RANDOM,Mr House,\n`);
+    const res = migrate({ games, decks });
+    expect(res.seats.map((s) => [s.player_id, s.deck_id === "", s.guest_deck, s.is_winner])).toEqual([
+      ["henry", false, "", false],
+      ["sam", false, "", false],
+      ["RANDOM", true, "Mr House", true],
+    ]);
+  });
+});
+
+describe("guest deck grouping", () => {
+  it("groups by deck name and spots decks that share days but never a table", async () => {
+    const { groupGuestDecks } = await import("@/lib/guests");
+    const seat = (player_id: string, guest_deck = "", is_winner = false) => ({ player_id, guest_deck, is_winner, deck_id: "", seat: 1, game_id: "" });
+    const game = (id: string, date: string, seats: ReturnType<typeof seat>[]) => ({
+      game_id: id, day_game_no: 1, date, status: "approved" as const, result: "won" as const, brackets: [], win_conditions: [], additional_rules: [],
+      notes: "", submitted_by: "", approved_by: "", rev: 1, reject_reason: "", seats: seats.map((s, i) => ({ ...s, game_id: id, seat: i + 1 })),
+    });
+    const groups = groupGuestDecks([
+      game("a", "2026-01-01", [seat("curtis"), seat("RANDOM", "Kamiz", true)]),
+      game("b", "2026-01-01", [seat("curtis"), seat("RANDOM", "Caesar")]),
+      game("c", "2026-01-08", [seat("curtis"), seat("RANDOM", "kamiz")]),
+      game("d", "2026-01-08", [seat("curtis"), seat("RANDOM", "Caesar"), seat("RANDOM", "Feather")]),
+      game("e", "2026-01-15", [seat("curtis"), seat("RANDOM", "Feather"), seat("RANDOM", "Kamiz")]),
+    ]);
+    const kamiz = groups.find((g) => g.key === "kamiz")!;
+    expect(kamiz).toMatchObject({ name: "Kamiz", wins: 1, first: "2026-01-01", last: "2026-01-15" });
+    expect(kamiz.games).toHaveLength(3);
+    expect(kamiz.companions).toEqual([{ player_id: "curtis", games: 3 }]);
+    expect(kamiz.sameDays.map((o) => o.name)).toEqual(["Caesar"]); // Feather sat with Kamiz, so not the same person
+  });
+});

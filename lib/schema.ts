@@ -30,7 +30,7 @@ export const TABS = {
     "rev",
     "reject_reason",
   ],
-  GameSeats: ["game_id", "seat", "player_id", "deck_id", "is_winner"],
+  GameSeats: ["game_id", "seat", "player_id", "deck_id", "is_winner", "guest_deck"],
   WinConditions: ["id", "name"],
   Rules: ["id", "name"],
   AuditLog: ["timestamp", "user", "entity", "entity_id", "action", "before", "after"],
@@ -88,6 +88,8 @@ export interface GameSeat {
   player_id: string;
   deck_id: string;
   is_winner: boolean;
+  /** For a guest seat: the deck they played, as typed (e.g. "Mr House"). Empty otherwise. */
+  guest_deck: string;
 }
 
 export interface Game {
@@ -193,6 +195,7 @@ export const parse = {
     player_id: r.player_id ?? "",
     deck_id: r.deck_id ?? "",
     is_winner: bool(r.is_winner),
+    guest_deck: r.guest_deck ?? "",
   }),
   lookup: (r: RawRow): Lookup => ({ id: r.id ?? "", name: r.name ?? "" }),
 };

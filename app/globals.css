@@ -216,3 +216,7 @@ table.compare td { white-space: nowrap; }
 table.compact { font-size: 0.9rem; }
 table.compact th { white-space: normal; line-height: 1.2; vertical-align: bottom; font-size: 0.72rem; }
 .seat-grid > .card { min-width: 0; overflow: hidden; }
+.guest-deck { font-style: italic; }
+.guest-group summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.guest-games { display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.guest-game { display: flex; gap: 8px; align-items: baseline; font-size: 0.9rem; }

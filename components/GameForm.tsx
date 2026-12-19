@@ -10,6 +10,7 @@ interface SeatState {
   player_id: string;
   deck_id: string;
   is_winner: boolean;
+  guest_deck?: string;
 }
 
 export interface GameFormInitial {
@@ -39,7 +40,7 @@ interface Props {
 
 const NEW_PLAYER = "__new__";
 const COLOR_CHOICES = ["W", "U", "B", "R", "G", "C"] as const;
-const emptySeat = (): SeatState => ({ player_id: "", deck_id: "", is_winner: false });
+const emptySeat = (): SeatState => ({ player_id: "", deck_id: "", is_winner: false, guest_deck: "" });
 
 function localToday() {
   const d = new Date();
@@ -158,7 +159,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
           win_conditions: result === "won" ? wcs : [],
           additional_rules: ruleIds,
           notes,
-          seats: seats.map((s) => ({ ...s, is_winner: result === "won" && s.is_winner })),
+          seats: seats.map((s) => ({ ...s, guest_deck: s.guest_deck ?? "", is_winner: result === "won" && s.is_winner })),
         },
       });
       if (res.ok) {
@@ -205,7 +206,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
                         return;
                       }
                       if (newPlayer?.seat === i) setNewPlayer(null);
-                      setSeat(i, { player_id: e.target.value, deck_id: "" });
+                      setSeat(i, { player_id: e.target.value, deck_id: "", guest_deck: "" });
                     }}
                     required
                   >
@@ -218,6 +219,16 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
                     <option value={GUEST_PLAYER_ID}>Guest (untracked)</option>
                     <option value={NEW_PLAYER}>+ New player…</option>
                   </select>
+                  {guest ? (
+                    <input
+                      className="deck"
+                      aria-label={`Seat ${i + 1} guest's deck`}
+                      placeholder="Guest's deck (optional)"
+                      value={s.guest_deck ?? ""}
+                      maxLength={80}
+                      onChange={(e) => setSeat(i, { guest_deck: e.target.value })}
+                    />
+                  ) : (
                   <DeckPicker
                     label={`Seat ${i + 1} deck`}
                     value={s.deck_id}
@@ -233,6 +244,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
                         : undefined
                     }
                   />
+                  )}
                   <button
                     type="button"
                     className={`win-btn${s.is_winner ? " on" : ""}`}

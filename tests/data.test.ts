@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   addPlayerQuick,
   approveGame,
+  assignGuestSeats,
   createDeck,
   createGame,
   getGame,
@@ -130,6 +131,27 @@ describe("decks and players", () => {
     // Adam has no login, so Sam may add his deck; Alex has one, so Sam may not add Alex's.
     await expect(createDeck({ owner_player_id: "adam", name: "Atraxa", colors: "WUBG" }, sam)).resolves.toMatchObject({ owner_player_id: "adam" });
     await expect(createDeck({ owner_player_id: "alex", name: "Nope" }, sam)).rejects.toThrow(/own decks/);
+  });
+
+  it("assigns a guest deck's seats to a player, skipping games they already sat in", async () => {
+    const base = await input();
+    const guestSeat = { player_id: "RANDOM", deck_id: "", is_winner: false, guest_deck: "🟥Mr House" };
+    const g1 = await createGame({ ...base, seats: [...base.seats.slice(0, 2), guestSeat] }, henry);
+    const g2 = await createGame({ ...base, seats: [...base.seats.slice(0, 2), { ...guestSeat, guest_deck: "mr house" }] }, henry);
+    await expect(assignGuestSeats({ guestDeck: "Mr House", gameIds: [g1.game_id], newPlayerName: "Pat" }, sam)).rejects.toThrow(/admins/);
+    const res = await assignGuestSeats({ guestDeck: "Mr House", gameIds: [g1.game_id, g2.game_id], newPlayerName: "Pat" }, henry);
+    expect(res.moved).toBe(2);
+    const after = (await getGame(g2.game_id))!;
+    const seat = after.seats[2];
+    expect(seat).toMatchObject({ player_id: "pat", deck_id: res.deckId, guest_deck: "" });
+    expect(after.rev).toBe(g2.rev + 1);
+    // A later game reuses Pat's deck; a game Pat already sits in is skipped.
+    const g3 = await createGame({ ...base, seats: [...base.seats.slice(0, 2), guestSeat] }, henry);
+    const g4 = await createGame({ ...base, seats: [...base.seats.slice(0, 2), guestSeat, { ...guestSeat }] }, henry);
+    await assignGuestSeats({ guestDeck: "Mr House", gameIds: [g4.game_id], playerId: "pat" }, henry);
+    const again = await assignGuestSeats({ guestDeck: "Mr House", gameIds: [g3.game_id, g4.game_id], playerId: "pat" }, henry);
+    expect(again).toMatchObject({ moved: 1, deckId: res.deckId });
+    expect(again.skipped).toHaveLength(1);
   });
 
   it("only admins manage players, and can't demote themselves", async () => {

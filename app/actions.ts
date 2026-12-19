@@ -7,6 +7,7 @@ import {
   AppError,
   addPlayerQuick,
   approveGame,
+  assignGuestSeats,
   createDeck,
   createGame,
   deleteGame,
@@ -85,6 +86,31 @@ export async function addPlayerAction(name: string): Promise<ActionResult> {
   const res = await attempt(async () => (await addPlayerQuick(name, actor)).player_id);
   if (res.ok) revalidatePath("/", "layout");
   return res;
+}
+
+/** Guest decks page: move a guest deck's seats onto a player. */
+export async function assignGuestAction(formData: FormData) {
+  const actor = await requireAdmin();
+  const guestDeck = String(formData.get("guest_deck") ?? "");
+  const choice = String(formData.get("player_id") ?? "");
+  let message: string;
+  try {
+    const res = await assignGuestSeats(
+      {
+        guestDeck,
+        gameIds: formData.getAll("game_id").map(String),
+        playerId: choice && choice !== "__new__" ? choice : undefined,
+        newPlayerName: choice === "__new__" ? String(formData.get("new_name") ?? "") : undefined,
+      },
+      actor,
+    );
+    message = `Moved ${res.moved} game${res.moved === 1 ? "" : "s"} of “${guestDeck}”.${res.skipped.length ? ` Skipped: ${res.skipped.join("; ")}.` : ""}`;
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/guests?error=${encodeURIComponent(e.message)}`);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/guests?done=${encodeURIComponent(message)}`);
 }
 
 function back(path: string, error?: string): never {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { GUEST_PLAYER_ID, type Deck, type GameWithSeats, type Lookup, type Player } from "@/lib/schema";
+import { GuestDeck } from "./GameTiles";
 import { Pips } from "./Pips";
 
 export interface Names {
@@ -45,6 +46,12 @@ export function GameCard({ game, names, showStatus = true }: { game: GameWithSea
                   <span className="muted">
                     {" "}
                     · <Pips colors={deck.colors} /> {deck.name}
+                  </span>
+                )}
+                {!deck && s.guest_deck && (
+                  <span className="muted">
+                    {" "}
+                    · <GuestDeck text={s.guest_deck} />
                   </span>
                 )}
                 {s.is_winner && <span className="crown"> ♛</span>}

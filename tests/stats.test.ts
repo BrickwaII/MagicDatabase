@@ -19,7 +19,7 @@ function game(seats: [string, string, boolean][], over: Partial<GameWithSeats> =
     approved_by: "a",
     rev: 1,
     reject_reason: "",
-    seats: seats.map(([player_id, deck_id, is_winner], i) => ({ game_id: id, seat: i + 1, player_id, deck_id, is_winner })),
+    seats: seats.map(([player_id, deck_id, is_winner], i) => ({ game_id: id, seat: i + 1, player_id, deck_id, is_winner, guest_deck: "" })),
     ...over,
   };
 }

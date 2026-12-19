@@ -72,7 +72,7 @@ async function main() {
         reject_reason: "",
       });
       pod.forEach(([player_id, deck_id], i) =>
-        seats.push({ game_id: id, seat: i + 1, player_id, deck_id, is_winner: !(day === 5 && n === 2) && i === winner }),
+        seats.push({ game_id: id, seat: i + 1, player_id, deck_id, is_winner: !(day === 5 && n === 2) && i === winner, guest_deck: "" }),
       );
     }
   }

@@ -459,7 +459,9 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
         guestSeatWon ||
         (pid !== GUEST_PLAYER_ID && winnerNames.some((name) => name.toLowerCase() === cell(r, "player").toLowerCase())) ||
         (deckCell !== "" && winnerNames.some((name) => name.toLowerCase() === deckCell.toLowerCase()));
-      return { game_id: gameId, seat: idx + 1, player_id: pid, deck_id, is_winner: isWinner };
+      // A guest's deck isn't one of ours; keep what was typed so it can be assigned to a player later.
+      const guest_deck = pid === GUEST_PLAYER_ID ? deckCell : "";
+      return { game_id: gameId, seat: idx + 1, player_id: pid, deck_id, is_winner: isWinner, guest_deck };
     });
 
     if (!gameSeats.some((s) => s.is_winner)) warnings.push(`Game ${g.date} #${dayNo}: no winner found.`);

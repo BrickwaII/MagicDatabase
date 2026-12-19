@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { GameWithSeats } from "@/lib/schema";
 import { formatDate, playerName, type Names } from "./GameCard";
+import { splitDeckCell } from "@/lib/migrate";
 import { Pips } from "./Pips";
 
 /** A small box per game: seats in turn order, the winner marked, details on the game page. */
@@ -29,11 +30,22 @@ export function GameTile({ game, names, showStatus = false }: { game: GameWithSe
                   <Pips colors={deck.colors} /> {deck.name}
                 </span>
               )}
+              {!deck && s.guest_deck && <GuestDeck text={s.guest_deck} />}
             </li>
           );
         })}
       </ol>
     </Link>
+  );
+}
+
+/** A guest's deck as typed: colour emoji become pips, shown in italics since it isn't a tracked deck. */
+export function GuestDeck({ text }: { text: string }) {
+  const { colors, name } = splitDeckCell(text);
+  return (
+    <span className="deck guest-deck">
+      {colors && <Pips colors={colors} />} {name}
+    </span>
   );
 }
 
