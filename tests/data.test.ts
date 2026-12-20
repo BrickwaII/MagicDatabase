@@ -8,6 +8,7 @@ import {
   assignGuestSeats,
   assignGuestSeatList,
   createDeck,
+  deleteDeck,
   createGame,
   getDeck,
   getGame,
@@ -261,6 +262,17 @@ describe("decks and players", () => {
     const decks = await listDecks({ owner: "david" });
     expect(decks.map((d) => d.name).sort()).toEqual(["Kefka", "Yue"]);
     expect((await getGame(g1.game_id))!.seats[2]).toMatchObject({ player_id: "david", guest_deck: "" });
+  });
+
+  it("deletes only decks that were never played, and only your own (or as admin)", async () => {
+    const d = await createDeck({ owner_player_id: "sam", name: "Test", colors: "R" }, sam);
+    await expect(deleteDeck(d.deck_id, alex)).rejects.toThrow(/your own/);
+    await deleteDeck(d.deck_id, sam);
+    invalidate();
+    expect(await getDeck(d.deck_id)).toBeNull();
+    expect(await listDeckChanges(d.deck_id)).toEqual([]);
+    await createGame(await input(), henry);
+    await expect(deleteDeck(await deckOf("alex"), henry)).rejects.toThrow(/played in 1 game.*retire/);
   });
 
   it("keeps a player's picture when an admin edits them", async () => {

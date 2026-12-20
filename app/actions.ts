@@ -10,6 +10,7 @@ import {
   assignGuestSeats,
   assignGuestSeatList,
   setPlayerAvatar,
+  deleteDeck,
   addDeckNote,
   deleteDeckChange,
   syncDeckList,
@@ -83,6 +84,17 @@ export async function saveDeck(payload: { id?: string; active?: boolean; input: 
       ? (await updateDeck(payload.id, { ...payload.input, active: payload.active }, actor)).deck_id
       : (await createDeck(payload.input, actor)).deck_id,
   );
+  if (res.ok) revalidatePath("/", "layout");
+  return res;
+}
+
+/** Deck editor: delete a deck that was never played. */
+export async function deleteDeckAction(id: string): Promise<ActionResult> {
+  const actor = await requirePlayer();
+  const res = await attempt(async () => {
+    await deleteDeck(id, actor);
+    return id;
+  });
   if (res.ok) revalidatePath("/", "layout");
   return res;
 }

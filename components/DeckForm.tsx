@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { saveDeck } from "@/app/actions";
+import { deleteDeckAction, saveDeck } from "@/app/actions";
 import { BRACKETS, COLOR_ORDER, type DeckCommander, type Player } from "@/lib/schema";
 import {
   byOracleId,
@@ -487,7 +487,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
           </>
         ) : (
           firstCanPair && (
-            <button type="button" className="link small" style={{ alignSelf: "start" }} onClick={() => setShowSecond(true)}>
+            <button type="button" className="link small" style={{ alignSelf: "start", display: "block" }} onClick={() => setShowSecond(true)}>
               + Partner, Background, Friends forever or Doctor&apos;s companion
             </button>
           )
@@ -500,7 +500,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
             </button>
           </>
         ) : (
-          <button type="button" className="link small" style={{ alignSelf: "start" }} onClick={() => setShowCompanion(true)}>
+          <button type="button" className="link small" style={{ alignSelf: "start", display: "block" }} onClick={() => setShowCompanion(true)}>
             + Companion
           </button>
         )}
@@ -556,10 +556,29 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
         <p className="small notice">This deck will be saved as unresolved; an admin can link the real card later.</p>
       )}
       {error && <div className="error">{error}</div>}
-      <div>
+      <div className="spread">
         <button className="primary" disabled={pending}>
           {pending ? "Saving…" : deckId ? "Save deck" : "Add deck"}
         </button>
+        {deckId && (
+          <button
+            type="button"
+            className="danger"
+            disabled={pending}
+            onClick={() => {
+              if (!window.confirm(`Delete ${name || "this deck"}? This can't be undone. (Decks that have been played can only be retired.)`)) return;
+              setError("");
+              start(async () => {
+                const res = await deleteDeckAction(deckId);
+                if (!res.ok) return setError(res.error);
+                router.push(backTo === `/decks/${deckId}` ? "/decks" : backTo);
+                router.refresh();
+              });
+            }}
+          >
+            Delete deck
+          </button>
+        )}
       </div>
     </form>
   );

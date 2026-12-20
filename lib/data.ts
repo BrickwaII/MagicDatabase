@@ -605,6 +605,30 @@ export async function linkDeckCommanders(deckId: string, links: CommanderLink[],
   return updateDeck(deckId, { owner_player_id: deck.owner_player_id, name: deck.name, colors, bracket: deck.bracket as DeckInput["bracket"], notes: deck.notes, list_url: deck.list_url, power: deck.power as DeckInput["power"], commanders: next }, actor);
 }
 
+/**
+ * Delete a deck that was never played (a test, a typo, a duplicate). A deck
+ * with games can't be deleted, since that would change past games: retire it.
+ */
+export async function deleteDeck(id: string, actor: Player) {
+  const deck = await getDeck(id);
+  if (!deck) throw new AppError("Deck not found");
+  if (!canEditDeck(actor, deck)) throw new AppError("You can only delete your own decks");
+  const store = getStore();
+  const seats = (await store.getRows("GameSeats")).filter((r) => r.data.deck_id === id).length;
+  if (seats > 0)
+    throw new AppError(`${deck.name} has been played in ${seats} game${seats === 1 ? "" : "s"}, so it can't be deleted. Untick Active to retire it instead.`);
+  const cmds = await listDeckCommanders(id);
+  const deckRow = (await store.getRows("Decks")).find((r) => r.data.deck_id === id)!;
+  await store.deleteRows("Decks", [deckRow.index]);
+  await replaceCommanders(id, []);
+  for (const tab of ["DeckChanges", "DeckLists"] as const) {
+    const rows = (await store.getRows(tab)).filter((r) => r.data.deck_id === id).map((r) => r.index);
+    if (rows.length) await store.deleteRows(tab, rows);
+  }
+  invalidate("Decks", "DeckCommanders", "DeckChanges");
+  await audit(actor, "deck", id, "delete", { ...deck, commanders: cmds }, undefined);
+}
+
 // ---------------------------------------------------------------------------
 // Deck history
 
