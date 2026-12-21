@@ -152,8 +152,17 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
         commanders={main.filter((c) => c.card_name).map((c) => c.card_name)}
         companion={companion?.card_name ?? ""}
       />
-      <h2 id="history">History</h2>
-      <History deckId={id} changes={changes} played={played} canEdit={canEdit} />
+      <details className="history-section" id="history">
+        <summary>
+          <h2>History</h2>
+          <span className="small muted">
+            {changes.filter((c) => c.kind !== "created").length
+              ? `${changes.filter((c) => c.kind !== "created").length} change${changes.filter((c) => c.kind !== "created").length === 1 ? "" : "s"}`
+              : "No changes yet"}
+          </span>
+        </summary>
+        <History deckId={id} changes={changes} played={played} canEdit={canEdit} />
+      </details>
       <h2>Games</h2>
       {played.length ? <GameGrid games={played} names={names} /> : <p className="muted">Not played yet.</p>}
       <Comments
@@ -167,6 +176,46 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
         error={sp.cerror}
       />
     </div>
+  );
+}
+
+type Diff = { added: { name: string; qty: number }[]; removed: { name: string; qty: number }[] };
+
+/** A decklist change as Added / Removed lists; other changes (and older entries) as their summary. */
+function ChangeText({ change }: { change: Awaited<ReturnType<typeof listDeckChanges>>[number] }) {
+  let d: Diff | null = null;
+  try {
+    d = change.details ? (JSON.parse(change.details) as Diff) : null;
+  } catch {}
+  if (!d) return <>{change.summary}</>;
+  const names = (xs: Diff["added"]) => xs.map((x) => (x.qty > 1 ? `${x.qty} ${x.name}` : x.name));
+  const count = (xs: Diff["added"]) => xs.reduce((n, x) => n + x.qty, 0);
+  return (
+    <span className="diff">
+      {change.summary.startsWith("Switched") && <span>{change.summary.split(":")[0]}. </span>}
+      {d.added.length > 0 && (
+        <span className="diff-part">
+          <strong className="diff-add">Added {count(d.added)}:</strong>{" "}
+          {names(d.added).map((n, i) => (
+            <span key={n}>
+              {i > 0 && " · "}
+              {n}
+            </span>
+          ))}
+        </span>
+      )}
+      {d.removed.length > 0 && (
+        <span className="diff-part">
+          <strong className="diff-cut">Removed {count(d.removed)}:</strong>{" "}
+          {names(d.removed).map((n, i) => (
+            <span key={n}>
+              {i > 0 && " · "}
+              {n}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -212,7 +261,8 @@ function History({
               </div>
               {p.changes.map((c) => (
                 <div key={c.change_id} className="history-change small">
-                  <span className={`badge kind-${c.kind}`}>{c.kind === "list" ? "decklist" : c.kind}</span> {c.summary}
+                  <span className="small muted history-date">{formatDate(c.date)}</span>{" "}
+                  <span className={`badge kind-${c.kind}`}>{c.kind === "list" ? "decklist" : c.kind}</span> <ChangeText change={c} />
                   {canEdit && (
                     <form action={deleteDeckChangeAction} style={{ display: "inline" }}>
                       <input type="hidden" name="deck_id" value={deckId} />

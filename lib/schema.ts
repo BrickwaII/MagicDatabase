@@ -36,7 +36,7 @@ export const TABS = {
   WinConditions: ["id", "name"],
   Rules: ["id", "name"],
   /** A deck's history: bracket, commander and decklist changes, and notes. */
-  DeckChanges: ["change_id", "deck_id", "date", "kind", "summary", "before", "after", "by", "created_at"],
+  DeckChanges: ["change_id", "deck_id", "date", "kind", "summary", "before", "after", "by", "created_at", "details"],
   /** Saved decklists (one row per snapshot), to see what changed between checks. */
   DeckLists: ["deck_id", "source", "fetched_at", "source_updated", "cards", "maybe"],
   /** Bug reports and feature requests from players; the admin sets status and replies. */
@@ -106,6 +106,8 @@ export interface DeckChange {
   after: string;
   by: string;
   created_at: string;
+  /** Decklist changes: JSON {added, removed} as [{name, qty}] (older entries have only the summary). */
+  details: string;
 }
 
 export type CommentTarget = "game" | "deck";
@@ -338,6 +340,7 @@ export const parse = {
     after: r.after ?? "",
     by: r.by ?? "",
     created_at: r.created_at ?? "",
+    details: r.details ?? "",
   }),
   deckList: (r: RawRow): DeckList => ({
     deck_id: r.deck_id ?? "",

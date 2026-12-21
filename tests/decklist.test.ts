@@ -29,7 +29,7 @@ describe("decklists", () => {
 describe("history stretches", () => {
   const game = (date: string, win: boolean) =>
     ({ game_id: date, date, day_game_no: 1, status: "approved", seats: [{ deck_id: "d", is_winner: win }, { deck_id: "x", is_winner: !win }] }) as unknown as GameWithSeats;
-  const ch = (date: string, kind: DeckChange["kind"] = "bracket") => ({ change_id: date, deck_id: "d", date, kind, summary: kind, before: "", after: "", by: "", created_at: "" });
+  const ch = (date: string, kind: DeckChange["kind"] = "bracket") => ({ change_id: date, deck_id: "d", date, kind, summary: kind, before: "", after: "", by: "", created_at: "", details: "" });
 
   it("splits the record at each change, newest first; a game on the change day counts after", () => {
     const out = stretches("d", [ch("2026-03-01")], [game("2026-01-01", false), game("2026-02-01", false), game("2026-03-01", true), game("2026-04-01", true)]);

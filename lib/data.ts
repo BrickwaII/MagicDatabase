@@ -653,8 +653,8 @@ export const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-function change(deckId: string, kind: DeckChange["kind"], summary: string, before: string, after: string, actor: Player, date = todayIso()): DeckChange {
-  return { change_id: newId("c"), deck_id: deckId, date, kind, summary, before, after, by: actor.player_id, created_at: new Date().toISOString() };
+function change(deckId: string, kind: DeckChange["kind"], summary: string, before: string, after: string, actor: Player, date = todayIso(), details = ""): DeckChange {
+  return { change_id: newId("c"), deck_id: deckId, date, kind, summary, before, after, by: actor.player_id, created_at: new Date().toISOString(), details };
 }
 
 async function addDeckChanges(changes: DeckChange[]) {
@@ -778,9 +778,10 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
     summary = `Decklist saved (${cardTotal(cards)} cards); later changes will be compared with it.`;
     logs.push(change(deckId, "list", `Decklist first saved (${cardTotal(cards)} cards)`, "", String(cardTotal(cards)), actor, todayIso()));
   } else {
-    const diff = describeDiff(diffLists(prev, cards));
+    const d = diffLists(prev, cards);
+    const diff = describeDiff(d);
     summary = diff ? `Changes found: ${diff}` : "No changes since the last check.";
-    if (diff) logs.push(change(deckId, "list", diff, String(cardTotal(prev)), String(cardTotal(cards)), actor, date > todayIso() ? todayIso() : date));
+    if (diff) logs.push(change(deckId, "list", diff, String(cardTotal(prev)), String(cardTotal(cards)), actor, date > todayIso() ? todayIso() : date, JSON.stringify(d)));
   }
   // Save a new snapshot when the deck changed, or only the maybeboard did.
   const prevMaybe = (await latestDeckList(deckId))?.maybe ?? "";
