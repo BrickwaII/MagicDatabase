@@ -9,6 +9,8 @@ export interface SortColumn {
   descFirst?: boolean;
   /** Draw a bar beside the number: "ratio" for 0–1 values (win %), "max" scaled to the biggest value in the column. */
   bar?: "ratio" | "max";
+  /** Leave this column out on phones, so the table fits without scrolling sideways. */
+  hidePhone?: boolean;
 }
 
 export interface SortRow {
@@ -59,7 +61,7 @@ export function SortTable({
               const active = sort?.col === i;
               const sortable = rows.some((r) => r.sort[i] !== null && r.sort[i] !== undefined);
               return (
-                <th key={i} className={c.num ? "num" : undefined} aria-sort={active ? (sort!.desc ? "descending" : "ascending") : undefined}>
+                <th key={i} className={[c.num && "num", c.hidePhone && "hide-phone"].filter(Boolean).join(" ") || undefined} aria-sort={active ? (sort!.desc ? "descending" : "ascending") : undefined}>
                   {sortable ? (
                     <button
                       type="button"
@@ -81,7 +83,7 @@ export function SortTable({
           {sorted.map((r) => (
             <tr key={r.key}>
               {r.cells.map((cell, i) => (
-                <td key={i} className={[columns[i]?.num && "num", columns[i]?.bar && `bar-${columns[i]!.bar}`].filter(Boolean).join(" ") || undefined}>
+                <td key={i} className={[columns[i]?.num && "num", columns[i]?.bar && `bar-${columns[i]!.bar}`, columns[i]?.hidePhone && "hide-phone"].filter(Boolean).join(" ") || undefined}>
                   {columns[i]?.bar && typeof r.sort[i] === "number" ? (
                     <span className="bar-cell">
                       <span className="bar-track">

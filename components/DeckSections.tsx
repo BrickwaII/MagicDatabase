@@ -9,7 +9,7 @@ export function OpenOnDesktop({ id, className, summary, children }: { id: string
     if (ref.current && window.matchMedia("(min-width: 761px)").matches) ref.current.open = true;
   }, []);
   return (
-    <details ref={ref} id={id} className={className}>
+    <details ref={ref} id={id} className={className} suppressHydrationWarning>
       <summary>{summary}</summary>
       {children}
     </details>

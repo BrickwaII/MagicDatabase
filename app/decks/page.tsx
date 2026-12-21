@@ -9,14 +9,14 @@ import { canEditDeck } from "@/lib/permissions";
 import { ago, deckRecords, defaultMinGames } from "@/lib/deckView";
 import { deckStats } from "@/lib/stats";
 
-export default async function Decks({ searchParams }: { searchParams: Promise<{ owner?: string; retired?: string; view?: string }> }) {
+export default async function Decks({ searchParams }: { searchParams: Promise<{ owner?: string; view?: string }> }) {
   const me = await requirePlayer();
   const sp = await searchParams;
   const owner = sp.owner ?? me.player_id;
   const view = sp.view === "table" ? "table" : "grid";
   const [players, decks, cmds, games] = await Promise.all([
     listPlayers(),
-    listDecks({ owner: owner === "all" ? undefined : owner, includeInactive: !!sp.retired }),
+    listDecks({ owner: owner === "all" ? undefined : owner, includeInactive: true }),
     listDeckCommanders(),
     listGames({ status: "approved" }),
   ]);
@@ -81,7 +81,6 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
       </div>
       <DeckFilters
         owner={owner}
-        retired={!!sp.retired}
         view={view}
         players={players.map((p) => ({ id: p.player_id, name: p.display_name }))}
       />

@@ -58,23 +58,20 @@ const compare: Record<SortKey, (a: DeckRow, b: DeckRow) => number> = {
 // The first click on a number column shows the biggest first; on the others, A→Z / colour order.
 const descFirst: SortKey[] = ["games", "winRate"];
 
-/** The player picker and "Show retired" box apply as soon as they change. */
+/** The player picker applies as soon as it changes. */
 export function DeckFilters({
   owner,
-  retired,
   view = "grid",
   players,
 }: {
   owner: string;
-  retired: boolean;
   view?: "grid" | "table";
   players: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const go = (next: { owner?: string; retired?: boolean; view?: "grid" | "table" }) => {
+  const go = (next: { owner?: string; view?: "grid" | "table" }) => {
     const q = new URLSearchParams({ owner: next.owner ?? owner });
-    if (next.retired ?? retired) q.set("retired", "1");
     if ((next.view ?? view) === "table") q.set("view", "table");
     start(() => router.push(`/decks?${q.toString()}`));
   };
@@ -92,14 +89,6 @@ export function DeckFilters({
           </option>
         ))}
       </select>
-      <label className="row small">
-        <input
-          type="checkbox"
-          checked={retired}
-          onChange={(e) => go({ retired: e.target.checked })}
-        />{" "}
-        Show retired
-      </label>
       <div className="seg" role="radiogroup" aria-label="Show as">
         {(["grid", "table"] as const).map((v) => (
           <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? "on" : ""} onClick={() => go({ view: v })}>
@@ -126,7 +115,7 @@ export function DecksTable({
     null,
   );
   const [minGames, setMinGames] = useState(defaultMin);
-  const [everyone, setEveryone] = useState(true);
+  const [everyone, setEveryone] = useState(false);
   const anyBorrowed = allRows.some((d) => d.games !== d.ownerGames);
   const rows = useMemo(() => withPilots(allRows, everyone), [allRows, everyone]);
   const byWin = sort?.key === "winRate";

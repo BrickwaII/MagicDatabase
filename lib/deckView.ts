@@ -67,3 +67,11 @@ export function ago(iso: string, today = new Date()) {
   if (days < 730) return `${Math.round(days / 30.4)} months ago`;
   return `${Math.round(days / 365)} years ago`;
 }
+
+/** Players who played in the last `days` days (by game date). Used to tuck away people who haven't played lately. */
+export function recentPlayers(games: { date: string; seats: { player_id: string }[] }[], days = 180, today = new Date()): Set<string> {
+  const cutoff = new Date(today.getTime() - days * 86400000).toISOString().slice(0, 10);
+  const ids = new Set<string>();
+  for (const g of games) if (g.date >= cutoff) for (const s of g.seats) ids.add(s.player_id);
+  return ids;
+}

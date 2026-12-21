@@ -7,6 +7,7 @@ import { requirePlayer } from "@/lib/auth";
 import { colorRank } from "@/lib/colors";
 import { listGames, listPlayers, listRules } from "@/lib/data";
 import { loadNames } from "@/lib/names";
+import { recentPlayers } from "@/lib/deckView";
 import { BRACKETS, GUEST_PLAYER_ID, POD_SIZES, type GameWithSeats } from "@/lib/schema";
 import {
   countedGames,
@@ -215,6 +216,11 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
     return qs ? `/stats?${qs}` : "/stats";
   };
   const compareIds = only;
+  const recent = recentPlayers(games);
+  const chipPlayers = players.filter((p) => p.player_id !== GUEST_PLAYER_ID);
+  const mainPlayers = chipPlayers.filter((p) => recent.has(p.player_id) || only.includes(p.player_id) || p.player_id === me.player_id);
+  const quietPlayers = chipPlayers.filter((p) => !mainPlayers.includes(p));
+  const moreOn = filter.brackets.length + filter.ignoredRules.length > 0 || (view === "seats" && !!seatPlayer);
   const filtersOn = filter.podSizes.length + filter.brackets.length + filter.ignoredRules.length + picked.length > 0 || guests;
 
   const playerRows: SortRow[] = pStats.map((s) => ({
@@ -271,7 +277,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
             )}
           </span>
           <div className="chips">
-            {players.filter((p) => p.player_id !== GUEST_PLAYER_ID).map((p) => (
+            {mainPlayers.map((p) => (
               <label key={p.player_id} className={`chip${only.includes(p.player_id) ? " on" : ""}`}>
                 <input type="checkbox" name="players" value={p.player_id} defaultChecked={only.includes(p.player_id)} /> {p.display_name}
               </label>
@@ -282,6 +288,18 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
               </label>
             )}
           </div>
+          {quietPlayers.length > 0 && (
+            <details className="more-chips">
+              <summary className="small muted">{quietPlayers.length} who haven&apos;t played lately</summary>
+              <div className="chips">
+                {quietPlayers.map((p) => (
+                  <label key={p.player_id} className={`chip${only.includes(p.player_id) ? " on" : ""}`}>
+                    <input type="checkbox" name="players" value={p.player_id} defaultChecked={only.includes(p.player_id)} /> {p.display_name}
+                  </label>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
         <div className="fgroup">
           <span className="lbl small muted">Pod size (none = all)</span>
@@ -293,6 +311,8 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
             ))}
           </div>
         </div>
+        <details className="more-filters" open={moreOn}>
+          <summary className="small">More filters{moreOn ? <span className="badge count">on</span> : null}</summary>
         <div className="fgroup">
           <span className="lbl small muted">Brackets (none = all; games without one always count)</span>
           <div className="chips">
@@ -326,6 +346,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
             </select>
           </div>
         )}
+        </details>
         {filtersOn && (
           <Link href={`/stats?view=${view}`} className="small clear">
             Reset filters
@@ -352,12 +373,12 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
         <SortTable
           columns={[
             { label: "Deck" },
-            { label: "Colors" },
+            { label: "Colors", hidePhone: true },
             { label: "Pilot" },
             { label: "Games", num: true, descFirst: true, bar: "max" },
-            { label: "Wins", num: true, descFirst: true },
+            { label: "Wins", num: true, descFirst: true, hidePhone: true },
             { label: "Win %", num: true, descFirst: true, bar: "ratio" },
-            { label: "Last played", descFirst: true },
+            { label: "Last played", descFirst: true, hidePhone: true },
           ]}
           rows={deckRows}
           initial={{ col: 3, desc: true }}

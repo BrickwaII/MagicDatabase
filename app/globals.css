@@ -893,3 +893,26 @@ button.quiet:hover { color: var(--text); }
   .deck-banner:has(.art-pos.open) .db-text, .deck-banner:has(.art-pos.open) .card-peek { visibility: hidden; }
   .deck-banner:has(.art-pos.open) .db-art::after { opacity: 0; }
 }
+
+/* Stats filters: the less used ones fold away */
+.more-filters > summary, .more-chips > summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+.more-filters[open] > summary { margin-bottom: 8px; }
+.more-filters { display: flex; flex-direction: column; gap: 12px; }
+.more-chips[open] > summary { margin-bottom: 6px; }
+@media (max-width: 760px) {
+  .stats-filters { gap: 10px; padding: 10px; }
+  .stats-filters .chips { gap: 4px; }
+  .stats-filters .chip { padding: 3px 8px; font-size: 0.82rem; }
+}
+
+/* Phones: nothing scrolls sideways */
+.sort-phone { flex-wrap: wrap; gap: 8px 12px; }
+.sort-phone select { padding: 4px 8px; }
+@media (max-width: 760px) {
+  .browser-bar { flex-wrap: wrap; overflow-x: visible; }
+  .browser-bar > .seg { flex: 1 1 100%; display: flex; }
+  .browser-bar > .seg button { flex: 1; }
+  .browser-bar .seg-label { min-width: 46px; }
+}
+.stats-filters > .more-filters, .stats-filters > .fgroup:first-of-type { flex: 1 1 100%; }
+.history-section > summary { flex-wrap: wrap; } .history-section > summary h2 { white-space: nowrap; }

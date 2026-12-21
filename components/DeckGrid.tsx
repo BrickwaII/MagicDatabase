@@ -58,7 +58,7 @@ export function withPilots<T extends { games: number; wins: number; ownerGames: 
 export function DeckGrid({ decks: allDecks, defaultMin = 5 }: { decks: DeckTileData[]; defaultMin?: number }) {
   const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: "games", desc: true });
   const [minGames, setMinGames] = useState(defaultMin);
-  const [everyone, setEveryone] = useState(true);
+  const [everyone, setEveryone] = useState(false);
   const anyBorrowed = allDecks.some((d) => d.games !== d.ownerGames);
   const decks = useMemo(() => withPilots(allDecks, everyone), [allDecks, everyone]);
   const byWin = sort.key === "winRate";
@@ -75,7 +75,32 @@ export function DeckGrid({ decks: allDecks, defaultMin = 5 }: { decks: DeckTileD
   const retired = sorted.filter((d) => !d.active);
   return (
     <>
-      <div className="row small sort-row" role="group" aria-label="Sort decks">
+      <div className="row small sort-phone phone-only">
+        <label className="row" style={{ gap: 6 }}>
+          <span className="muted">Sort</span>
+          <select
+            value={`${sort.key}:${sort.desc ? "d" : "a"}`}
+            onChange={(e) => {
+              const [key, dir] = e.target.value.split(":");
+              setSort({ key: key as Key, desc: dir === "d" });
+            }}
+            aria-label="Sort decks"
+          >
+            <option value="games:d">Most games</option>
+            <option value="games:a">Fewest games</option>
+            <option value="last:d">Played most recently</option>
+            <option value="last:a">Played longest ago</option>
+            <option value="winRate:d">Best win %</option>
+            <option value="winRate:a">Worst win %</option>
+            <option value="colors:a">Colors</option>
+            <option value="name:a">Name A–Z</option>
+            <option value="name:d">Name Z–A</option>
+          </select>
+        </label>
+        {byWin && <MinGames value={minGames} onChange={setMinGames} />}
+        {anyBorrowed && <BorrowersToggle value={everyone} onChange={setEveryone} />}
+      </div>
+      <div className="row small sort-row hide-phone" role="group" aria-label="Sort decks">
         <span className="muted">Sort decks:</span>
         {BUTTONS.map((b) => {
           const on = sort.key === b.key;

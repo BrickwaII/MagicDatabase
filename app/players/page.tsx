@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { requirePlayer } from "@/lib/auth";
 import { listDeckCommanders, listDecks, listGames, listPlayers } from "@/lib/data";
-import { deckImages, deckRecords } from "@/lib/deckView";
+import { deckImages, deckRecords, recentPlayers } from "@/lib/deckView";
 
 export default async function Players() {
   await requirePlayer();
@@ -19,22 +19,33 @@ export default async function Players() {
     return { p, decks: theirs.length, top, played };
   });
   rows.sort((a, b) => b.played - a.played);
+  const recent = recentPlayers(games);
+  const lately = rows.filter((r) => recent.has(r.p.player_id));
+  const quiet = rows.filter((r) => !recent.has(r.p.player_id));
+  const card = ({ p, decks: n, top, played }: (typeof rows)[number]) => (
+    <Link key={p.player_id} href={`/players/${p.player_id}`} className="card player-card">
+      <Avatar src={p.avatar || (top ? (images.get(top.deck_id)?.[0] ?? "") : "")} crop={p.avatar ? p.avatar_crop : ""} size={64} />
+      <div>
+        <strong>{p.display_name}</strong>
+        <div className="small muted">
+          {played} games · {n} decks
+        </div>
+      </div>
+    </Link>
+  );
   return (
     <div className="stack">
       <h1>Players</h1>
-      <div className="player-grid">
-        {rows.map(({ p, decks: n, top, played }) => (
-          <Link key={p.player_id} href={`/players/${p.player_id}`} className="card player-card">
-            <Avatar src={p.avatar || (top ? (images.get(top.deck_id)?.[0] ?? "") : "")} crop={p.avatar ? p.avatar_crop : ""} size={64} />
-            <div>
-              <strong>{p.display_name}</strong>
-              <div className="small muted">
-                {played} games · {n} decks
-              </div>
-            </div>
-          </Link>
-        ))}
-      </div>
+      <div className="player-grid">{lately.map(card)}</div>
+      {quiet.length > 0 && (
+        <details className="history-section">
+          <summary>
+            <h2>Not played lately</h2>
+            <span className="small muted">{quiet.length} player{quiet.length === 1 ? "" : "s"} · no games in 6 months</span>
+          </summary>
+          <div className="player-grid">{quiet.map(card)}</div>
+        </details>
+      )}
     </div>
   );
 }
