@@ -3,6 +3,7 @@ import { z } from "zod";
 import { canAddDeckFor, canApprove, canEditDeck, canEditGame, canManageLookups, canManagePlayers, isAdmin } from "./permissions";
 import {
   BRACKETS,
+  FEEDBACK_STATUSES,
   GUEST_PLAYER_ID,
   MAX_SEATS,
   MIN_SEATS,
@@ -14,6 +15,8 @@ import {
   type DeckChange,
   type DeckCommander,
   type DeckList,
+  type Feedback,
+  type FeedbackStatus,
   type Game,
   type GameSeat,
   type GameWithSeats,
@@ -940,4 +943,62 @@ export async function listAudit(limit = 200) {
     .map((r) => r.data)
     .reverse()
     .slice(0, limit);
+}
+
+// ---------------------------------------------------------------------------
+// Feedback: bug reports and feature requests
+
+export async function listFeedback(): Promise<Feedback[]> {
+  // A sheet set up before this tab existed has none until setup-sheet runs: show an empty list, not an error.
+  const all = await rows("Feedback").catch(() => []);
+  return all.map((r) => parse.feedback(r.data)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/** Any signed-in player can send a bug report or a feature request. */
+export async function addFeedback(input: { kind: string; title: string; details: string; page?: string }, actor: Player): Promise<Feedback> {
+  const kind = input.kind === "feature" ? "feature" : input.kind === "bug" ? "bug" : null;
+  if (!kind) throw new AppError("Is it a bug or a feature request?");
+  const title = input.title.trim().slice(0, 120);
+  if (!title) throw new AppError("Give it a short title");
+  const now = new Date().toISOString();
+  const f: Feedback = {
+    feedback_id: newId("f"),
+    kind,
+    title,
+    details: input.details.trim().slice(0, 4000),
+    page: (input.page ?? "").trim().slice(0, 300),
+    status: "new",
+    reply: "",
+    submitted_by: actor.player_id,
+    created_at: now,
+    updated_at: now,
+  };
+  await getStore().appendRows("Feedback", [serialize.feedback(f)]);
+  await audit(actor, "feedback", f.feedback_id, "create", undefined, f);
+  return f;
+}
+
+/** Admin: set the status and the reply everyone sees. */
+export async function updateFeedback(id: string, input: { status: string; reply: string }, actor: Player) {
+  if (!isAdmin(actor)) throw new AppError("Only admins can change feedback");
+  const store = getStore();
+  const row = (await store.getRows("Feedback")).find((r) => r.data.feedback_id === id);
+  if (!row) throw new AppError("Feedback not found");
+  const before = parse.feedback(row.data);
+  if (!(FEEDBACK_STATUSES as readonly string[]).includes(input.status)) throw new AppError("Unknown status");
+  const after: Feedback = { ...before, status: input.status as FeedbackStatus, reply: input.reply.trim().slice(0, 2000), updated_at: new Date().toISOString() };
+  await store.updateRow("Feedback", row.index, serialize.feedback(after));
+  await audit(actor, "feedback", id, "update", before, after);
+}
+
+/** The sender (while it's still new) or an admin can delete it. */
+export async function deleteFeedback(id: string, actor: Player) {
+  const store = getStore();
+  const row = (await store.getRows("Feedback")).find((r) => r.data.feedback_id === id);
+  if (!row) throw new AppError("Already gone");
+  const f = parse.feedback(row.data);
+  if (!isAdmin(actor) && !(f.submitted_by === actor.player_id && f.status === "new"))
+    throw new AppError("You can only delete your own reports, before an admin has looked at them");
+  await store.deleteRows("Feedback", [row.index]);
+  await audit(actor, "feedback", id, "delete", f, undefined);
 }

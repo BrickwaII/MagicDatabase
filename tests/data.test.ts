@@ -8,6 +8,10 @@ import {
   assignGuestSeats,
   assignGuestSeatList,
   createDeck,
+  addFeedback,
+  updateFeedback,
+  deleteFeedback,
+  listFeedback,
   deleteDeck,
   createGame,
   getDeck,
@@ -273,6 +277,18 @@ describe("decks and players", () => {
     expect(await listDeckChanges(d.deck_id)).toEqual([]);
     await createGame(await input(), henry);
     await expect(deleteDeck(await deckOf("alex"), henry)).rejects.toThrow(/played in 1 game.*retire/);
+  });
+
+  it("takes feedback from anyone; only admins set status; senders delete only while new", async () => {
+    const f = await addFeedback({ kind: "bug", title: "  Stats broken ", details: "x" }, sam);
+    expect(f).toMatchObject({ kind: "bug", title: "Stats broken", status: "new", submitted_by: "sam" });
+    await expect(addFeedback({ kind: "bug", title: " ", details: "" }, sam)).rejects.toThrow(/title/);
+    await expect(updateFeedback(f.feedback_id, { status: "done", reply: "" }, sam)).rejects.toThrow(/admins/);
+    await updateFeedback(f.feedback_id, { status: "planned", reply: "On it" }, henry);
+    expect((await listFeedback())[0]).toMatchObject({ status: "planned", reply: "On it" });
+    await expect(deleteFeedback(f.feedback_id, sam)).rejects.toThrow(/before an admin/);
+    await deleteFeedback(f.feedback_id, henry);
+    expect(await listFeedback()).toEqual([]);
   });
 
   it("keeps a player's picture when an admin edits them", async () => {

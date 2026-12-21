@@ -26,6 +26,9 @@ import {
   upsertPlayer,
   type DeckInput,
   type GameInput,
+  addFeedback,
+  updateFeedback,
+  deleteFeedback,
 } from "@/lib/data";
 
 export type ActionResult = { ok: true; id: string } | { ok: false; error: string };
@@ -271,4 +274,46 @@ export async function saveLookupAction(formData: FormData) {
   }
   revalidatePath("/", "layout");
   back("/admin", error);
+}
+
+/** Feedback page: run one step, then come back with a message or an error. */
+async function feedbackStep(fn: () => Promise<string>, anchor = "") {
+  let message: string;
+  try {
+    message = await fn();
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/feedback?error=${encodeURIComponent(e.message)}${anchor}`);
+  }
+  revalidatePath("/feedback");
+  redirect(`/feedback?done=${encodeURIComponent(message)}${anchor}`);
+}
+
+export async function addFeedbackAction(formData: FormData) {
+  const actor = await requirePlayer();
+  const kind = String(formData.get("kind") ?? "");
+  await feedbackStep(async () => {
+    await addFeedback(
+      { kind, title: String(formData.get("title") ?? ""), details: String(formData.get("details") ?? ""), page: String(formData.get("page") ?? "") },
+      actor,
+    );
+    return kind === "feature" ? "Thanks! Your idea is on the list." : "Thanks! Your bug report is on the list.";
+  });
+}
+
+export async function updateFeedbackAction(formData: FormData) {
+  const actor = await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  await feedbackStep(async () => {
+    await updateFeedback(id, { status: String(formData.get("status") ?? ""), reply: String(formData.get("reply") ?? "") }, actor);
+    return "Saved.";
+  }, `#${id}`);
+}
+
+export async function deleteFeedbackAction(formData: FormData) {
+  const actor = await requirePlayer();
+  await feedbackStep(async () => {
+    await deleteFeedback(String(formData.get("id") ?? ""), actor);
+    return "Deleted.";
+  });
 }

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { getCurrentPlayer } from "@/lib/auth";
-import { listGames } from "@/lib/data";
+import { listFeedback, listGames } from "@/lib/data";
 import { isAdmin } from "@/lib/permissions";
 import { SignOutButton } from "@/components/AuthButtons";
 import "./globals.css";
@@ -13,6 +13,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const me = await getCurrentPlayer();
   const admin = isAdmin(me);
   const pending = admin ? (await listGames({ status: "pending" })).length : 0;
+  const newFeedback = admin ? (await listFeedback()).filter((f) => f.status === "new").length : 0;
   return (
     <html lang="en">
       <body>
@@ -34,6 +35,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   </Link>
                 )}
                 <Link href="/guests">Guests</Link>
+                <Link href="/feedback">
+                  Feedback{newFeedback > 0 && <span className="badge count">{newFeedback}</span>}
+                </Link>
                 {admin && <Link href="/admin">Admin</Link>}
               </nav>
             )}

@@ -39,6 +39,8 @@ export const TABS = {
   DeckChanges: ["change_id", "deck_id", "date", "kind", "summary", "before", "after", "by", "created_at"],
   /** Saved decklists (one row per snapshot), to see what changed between checks. */
   DeckLists: ["deck_id", "source", "fetched_at", "source_updated", "cards"],
+  /** Bug reports and feature requests from players; the admin sets status and replies. */
+  Feedback: ["feedback_id", "kind", "title", "details", "page", "status", "reply", "submitted_by", "created_at", "updated_at"],
   AuditLog: ["timestamp", "user", "entity", "entity_id", "action", "before", "after"],
 } as const;
 
@@ -100,6 +102,25 @@ export interface DeckChange {
   after: string;
   by: string;
   created_at: string;
+}
+
+export type FeedbackKind = "bug" | "feature";
+export const FEEDBACK_STATUSES = ["new", "planned", "done", "wont"] as const;
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
+export interface Feedback {
+  feedback_id: string;
+  kind: FeedbackKind;
+  title: string;
+  details: string;
+  /** Where it happened (a page on the site), optional. */
+  page: string;
+  status: FeedbackStatus;
+  /** The admin's answer, shown to everyone. */
+  reply: string;
+  submitted_by: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface DeckList {
@@ -213,6 +234,18 @@ export const parse = {
     list_url: r.list_url ?? "",
     power: r.power ?? "",
   }),
+  feedback: (r: RawRow): Feedback => ({
+    feedback_id: r.feedback_id ?? "",
+    kind: oneOf(r.kind, ["bug", "feature"] as const, "bug"),
+    title: r.title ?? "",
+    details: r.details ?? "",
+    page: r.page ?? "",
+    status: oneOf(r.status, FEEDBACK_STATUSES, "new"),
+    reply: r.reply ?? "",
+    submitted_by: r.submitted_by ?? "",
+    created_at: r.created_at ?? "",
+    updated_at: r.updated_at ?? "",
+  }),
   deckChange: (r: RawRow): DeckChange => ({
     change_id: r.change_id ?? "",
     deck_id: r.deck_id ?? "",
@@ -274,6 +307,7 @@ export const serialize = {
   deck: (d: Deck): RawRow => ({ ...d, active: s(d.active) }),
   deckCommander: (c: DeckCommander): RawRow => ({ ...c, slot: s(c.slot) }),
   deckChange: (c: DeckChange): RawRow => ({ ...c }),
+  feedback: (f: Feedback): RawRow => ({ ...f }),
   deckList: (l: DeckList): RawRow => ({ ...l }),
   game: (g: Game): RawRow => ({
     ...g,
