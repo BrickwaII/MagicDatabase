@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CardInfo } from "@/lib/cardInfo";
 
 type Entry = [name: string, qty: number];
@@ -12,11 +12,31 @@ interface Prefs {
   group: Group;
   sort: Sort;
   cost: boolean;
+  /** Card picture size, a step in SIZES. */
+  size: number;
+  spacing: "compact" | "spread";
+}
+
+/** Card widths (px) for grid and stacks, smallest to largest. */
+const SIZES = [90, 115, 140, 170, 210];
+/** A pile longer than this is split into side-by-side piles. */
+const MAX_PILE = 16;
+
+/** Split rows into n piles of near-equal length, keeping their order. */
+function split<T>(rows: T[], n: number): T[][] {
+  const k = Math.max(1, Math.min(n, rows.length));
+  const out: T[][] = [];
+  let at = 0;
+  for (let i = 0; i < k; i++) {
+    const len = Math.floor(rows.length / k) + (i < rows.length % k ? 1 : 0);
+    out.push(rows.slice(at, (at += len)));
+  }
+  return out;
 }
 
 const TYPES = ["Creature", "Planeswalker", "Battle", "Artifact", "Enchantment", "Instant", "Sorcery", "Land", "Other"];
 const PLURAL: Record<string, string> = { Sorcery: "Sorceries", Other: "Other" };
-const DEFAULT: Prefs = { view: "list", group: "type", sort: "name", cost: true };
+const DEFAULT: Prefs = { view: "list", group: "type", sort: "name", cost: true, size: 2, spacing: "compact" };
 const PREFS_KEY = "deckBrowser";
 
 /** "{2}{W}{U/B}" as Scryfall's mana symbols. */
@@ -77,6 +97,16 @@ export function DeckBrowser({
   const [info, setInfo] = useState<Record<string, CardInfo> | null>(null);
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
+  // How many card columns fit, for splitting long piles evenly.
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(900);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     try {
@@ -130,7 +160,11 @@ export function DeckBrowser({
   const preview = hover ? info?.[hover]?.image : undefined;
 
   return (
-    <div className="deck-browser">
+    <div
+      ref={box}
+      className={`deck-browser ${prefs.spacing}`}
+      style={{ ["--cw" as string]: `${SIZES[prefs.size]}px` } as React.CSSProperties}
+    >
       <div className="browser-bar">
         <Seg
           label="Show"
@@ -144,9 +178,29 @@ export function DeckBrowser({
         <Seg label="View" value={prefs.view} onChange={(view) => set({ view })} options={[["list", "List"], ["grid", "Grid"], ["stacks", "Stacks"]]} />
         <Seg label="Group" value={prefs.group} onChange={(group) => set({ group })} options={[["type", "Type"], ["mv", "Mana value"], ["none", "None"]]} />
         <Seg label="Sort" value={prefs.sort} onChange={(sort) => set({ sort })} options={[["name", "Name"], ["mv", "Mana value"]]} />
-        <label className="small check">
-          <input type="checkbox" checked={prefs.cost} onChange={(e) => set({ cost: e.target.checked })} /> Mana cost
-        </label>
+        {prefs.view === "list" ? (
+          <label className="small check">
+            <input type="checkbox" checked={prefs.cost} onChange={(e) => set({ cost: e.target.checked })} /> Mana cost
+          </label>
+        ) : (
+          <>
+            <Seg
+              label="Spacing"
+              value={prefs.spacing}
+              onChange={(spacing) => set({ spacing })}
+              options={[["compact", "Compact"], ["spread", "Spread out"]]}
+            />
+            <div className="seg" role="group" aria-label="Card size">
+              <span className="seg-label small muted">Size</span>
+              <button type="button" aria-label="Smaller cards" disabled={prefs.size <= 0} onClick={() => set({ size: prefs.size - 1 })}>
+                −
+              </button>
+              <button type="button" aria-label="Bigger cards" disabled={prefs.size >= SIZES.length - 1} onClick={() => set({ size: prefs.size + 1 })}>
+                +
+              </button>
+            </div>
+          </>
+        )}
       </div>
       {!info ? (
         <p className="small muted">Loading cards…</p>
@@ -157,7 +211,7 @@ export function DeckBrowser({
             <div className="browser-list">
               <div className="list-groups small">
                 {groups.map((g) => (
-                  <section key={g.title} className="list-group">
+                  <section key={g.title} className={`list-group${g.rows.length > 20 ? " long" : ""}`}>
                     <h4>{heading(g)}</h4>
                     <ul>
                       {g.rows.map((r) => (
@@ -187,7 +241,6 @@ export function DeckBrowser({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {r.card?.image ? <img src={r.card.image} alt={r.name} loading="lazy" /> : <div className="card-missing small">{r.name}</div>}
                       {r.qty > 1 && <span className="qty-badge">×{r.qty}</span>}
-                      {prefs.cost && r.card && r.card.type !== "Land" && <span className="mv-badge">{r.card.mv}</span>}
                     </figure>
                   ))}
                 </div>
@@ -195,21 +248,29 @@ export function DeckBrowser({
             ))}
           {prefs.view === "stacks" && (
             <div className="stacks">
-              {groups.map((g) => (
-                <section key={g.title} className="stack-col">
-                  <h4>{heading(g)}</h4>
-                  <div className="pile">
-                    {g.rows.map((r) => (
-                      <figure key={r.name} title={r.name} tabIndex={0}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {r.card?.image ? <img src={r.card.image} alt={r.name} loading="lazy" /> : <div className="card-missing small">{r.name}</div>}
-                        {r.qty > 1 && <span className="qty-badge">×{r.qty}</span>}
-                        {prefs.cost && r.card && r.card.type !== "Land" && <span className="mv-badge">{r.card.mv}</span>}
-                      </figure>
-                    ))}
-                  </div>
-                </section>
-              ))}
+              {groups.map((g) => {
+                // Long piles wrap into several; with no grouping, the cards fill the columns that fit evenly.
+                const fit = Math.max(1, Math.floor((width + 14) / (SIZES[prefs.size] + 14)) - (groups.length > 1 ? 1 : 0));
+                const piles = prefs.group === "none" && g.title === "Cards" ? split(g.rows, fit) : split(g.rows, Math.ceil(g.rows.length / MAX_PILE));
+                return (
+                  <section key={g.title} className="stack-col">
+                    <h4>{heading(g)}</h4>
+                    <div className="piles">
+                      {piles.map((pile, i) => (
+                        <div key={i} className="pile">
+                          {pile.map((r) => (
+                            <figure key={r.name} title={r.name} tabIndex={0}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              {r.card?.image ? <img src={r.card.image} alt={r.name} loading="lazy" /> : <div className="card-missing small">{r.name}</div>}
+                              {r.qty > 1 && <span className="qty-badge">×{r.qty}</span>}
+                            </figure>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           )}
         </>

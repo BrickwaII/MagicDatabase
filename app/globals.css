@@ -482,3 +482,20 @@ a.chip { color: inherit; text-decoration: none; }
 .card-grid .mv-badge { top: auto; bottom: 5%; }
 .pile .mv-badge { display: none; }
 .pile .qty-badge { top: 1.5%; right: auto; left: -6px; padding: 0 5px; }
+
+/* Decklist browser: card size (--cw), compact or spread out, long piles wrap. */
+.list-group.long { break-inside: auto; }
+.card-grid { grid-template-columns: repeat(auto-fill, minmax(var(--cw, 130px), 1fr)); }
+.deck-browser.compact .card-grid { gap: 3px; }
+.deck-browser.spread .card-grid { gap: 14px; }
+.stack-col { width: auto; }
+.piles { display: flex; gap: 8px; }
+.pile { width: var(--cw, 140px); }
+/* Compact shows each card's title strip; spread out shows its top half too. */
+.deck-browser.spread .pile figure + figure { margin-top: -95%; }
+.deck-browser.spread .pile figure:hover ~ figure, .deck-browser.spread .pile figure:focus ~ figure { transform: translateY(68%); }
+.deck-browser.spread .stacks { gap: 22px; }
+@media (max-width: 760px) {
+  .stack-col { width: auto; }
+}
+.piles { flex-wrap: wrap; }
