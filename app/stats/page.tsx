@@ -187,8 +187,11 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
   const [games, players, rules, names] = await Promise.all([listGames(), listPlayers(), listRules(), loadNames()]);
 
   // "Show only these players": everyone else is hidden from the tables (their games still count).
-  const only = list(sp.players).filter((id) => players.some((p) => p.player_id === id));
-  const guests = sp.guests === "1";
+  const isCompare = view === "compare";
+  const picked = list(sp.players).filter((id) => id !== GUEST_PLAYER_ID && players.some((p) => p.player_id === id));
+  // Compare starts with just you; tick others to add them. Guests can't be compared.
+  const only = isCompare && picked.length === 0 ? [me.player_id] : picked;
+  const guests = !isCompare && sp.guests === "1";
   const filter: Required<StatsFilter> = {
     podSizes: list(sp.pod).map(Number).filter(Boolean),
     brackets: list(sp.bracket),
@@ -211,13 +214,8 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
     const qs = p.toString();
     return qs ? `/stats?${qs}` : "/stats";
   };
-  // Compare needs two or more players; default to the two who have played the most.
-  const busiest = playerStats(games, { ...filter, ignoredPlayers: [GUEST_PLAYER_ID] })
-    .sort((a, b) => b.games - a.games)
-    .slice(0, 2)
-    .map((s) => s.player_id);
-  const compareIds = only.length >= 2 ? only : busiest;
-  const filtersOn = filter.podSizes.length + filter.brackets.length + filter.ignoredRules.length + only.length > 0 || guests;
+  const compareIds = only;
+  const filtersOn = filter.podSizes.length + filter.brackets.length + filter.ignoredRules.length + picked.length > 0 || guests;
 
   const playerRows: SortRow[] = pStats.map((s) => ({
     key: s.player_id,
@@ -265,7 +263,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
             {view === "compare" ? "Compare these players" : "Show only these players"}
             {" · "}
             <Link href={href({ players: me.player_id })}>Just me</Link>
-            {only.length > 0 && (
+            {only.length > 0 && !isCompare && (
               <>
                 {" · "}
                 <Link href={href({ players: null })}>Everyone</Link>
@@ -273,14 +271,16 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
             )}
           </span>
           <div className="chips">
-            {players.map((p) => (
+            {players.filter((p) => p.player_id !== GUEST_PLAYER_ID).map((p) => (
               <label key={p.player_id} className={`chip${only.includes(p.player_id) ? " on" : ""}`}>
                 <input type="checkbox" name="players" value={p.player_id} defaultChecked={only.includes(p.player_id)} /> {p.display_name}
               </label>
             ))}
-            <label className={`chip${guests ? " on" : ""}`}>
-              <input type="checkbox" name="guests" value="1" defaultChecked={guests} /> Guests
-            </label>
+            {!isCompare && (
+              <label className={`chip${guests ? " on" : ""}`}>
+                <input type="checkbox" name="guests" value="1" defaultChecked={guests} /> Guests
+              </label>
+            )}
           </div>
         </div>
         <div className="fgroup">
@@ -377,14 +377,9 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
 
       {view === "compare" &&
         (compareIds.length < 2 ? (
-          <p className="muted">Pick two or more players above to compare them.</p>
+          <p className="muted">Tick another player above to compare them with {compareIds[0] ? name(compareIds[0]) : "you"}.</p>
         ) : (
           <>
-            {only.length < 2 && (
-              <p className="small muted">
-                Showing the two players with the most games. Pick players above to compare others.
-              </p>
-            )}
             <Compare
               ids={compareIds}
               games={games}
