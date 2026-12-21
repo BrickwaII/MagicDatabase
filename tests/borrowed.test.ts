@@ -25,12 +25,9 @@ describe("borrowed decks", () => {
     expect(s.into?.deck_id).toBe("d_steve_sokka");
   });
 
-  it("suggests the more-played copy of the same deck, but not when both are precons", () => {
-    const decks = [deck("d_mikey_m", "mikey", "Muldrotha"), deck("d_henry_m", "henry", "Muldrotha")];
+  it("doesn't treat two decks with the same name as borrowed", () => {
+    const decks = [deck("d_mikey_m", "mikey", "Kefka"), deck("d_henry_m", "henry", "Kefka")];
     const games = [game("g1", ["d_mikey_m"]), game("g2", ["d_henry_m"]), game("g3", ["d_henry_m"])];
-    const s = borrowSuggestions(decks, players, games);
-    expect(s.map((x) => [x.from.deck_id, x.into?.deck_id])).toEqual([["d_mikey_m", "d_henry_m"]]);
-    const precons = [deck("d_mikey_m", "mikey", "Muldrotha", "UBG", true), deck("d_henry_m", "henry", "Muldrotha", "UBG", true)];
-    expect(borrowSuggestions(precons, players, games)).toEqual([]);
+    expect(borrowSuggestions(decks, players, games)).toEqual([]);
   });
 });

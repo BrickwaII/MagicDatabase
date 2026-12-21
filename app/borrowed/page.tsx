@@ -14,8 +14,6 @@ export default async function Borrowed({ searchParams }: { searchParams: Promise
   const [decks, players, games] = await Promise.all([listDecks({ includeInactive: true }), listPlayers({ includeInactive: true }), listGames({ status: "approved" })]);
   const all = borrowSuggestions(decks, players, games);
   const name = (id: string) => players.find((p) => p.player_id === id)?.display_name ?? id;
-  const named = all.filter((s) => s.why === "named");
-  const same = all.filter((s) => s.why === "same");
   return (
     <div className="stack">
       <h1>Borrowed decks</h1>
@@ -26,16 +24,12 @@ export default async function Borrowed({ searchParams }: { searchParams: Promise
       {sp.done && <div className="notice">{sp.done}</div>}
       {sp.error && <div className="error">{sp.error}</div>}
 
-      <h2>Owner written in brackets</h2>
-      <p className="small muted">Like &ldquo;Sokka (Steve)&rdquo;. Ticked, since the owner was written down.</p>
-      {named.length === 0 ? <p className="muted small">None left.</p> : named.map((s) => <Suggestion key={s.from.deck_id + s.owner.player_id} s={s} pilot={name(s.from.owner_player_id)} ticked />)}
-
-      <h2>Same name and colours as someone else&apos;s deck</h2>
       <p className="small muted">
-        The pilot&apos;s copy has fewer games than the other player&apos;s, so it may have been borrowed, but two people can own the same
-        deck (precons especially). Unticked: tick the games you know were borrowed.
+        Only decks with the owner written in brackets, like &ldquo;Sokka (Steve)&rdquo;, are listed: lots of people own the same deck
+        (Kefka, Bumbleflower…), so a matching name alone doesn&apos;t mean it was borrowed. For a borrowed game with no name written, edit
+        the game and pick the owner&apos;s deck.
       </p>
-      {same.length === 0 ? <p className="muted small">None left.</p> : same.map((s) => <Suggestion key={s.from.deck_id + s.owner.player_id} s={s} pilot={name(s.from.owner_player_id)} ticked={false} />)}
+      {all.length === 0 ? <p className="muted small">None left.</p> : all.map((s) => <Suggestion key={s.from.deck_id + s.owner.player_id} s={s} pilot={name(s.from.owner_player_id)} ticked />)}
     </div>
   );
 }

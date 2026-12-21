@@ -21,10 +21,10 @@ export interface BorrowSuggestion {
   /** Who it probably belongs to, and their deck of that name if they have one. */
   owner: Player;
   into: Deck | null;
-  /** "named": the owner is written in brackets; "same": the owner has a deck with the same name and colours. */
-  why: "named" | "same";
+  /** Why it's suggested: the owner is written in brackets ("Sokka (Steve)"). */
+  why: "named";
   seats: BorrowSeat[];
-  /** For "same": how many games the owner played their own copy. */
+  /** How many games the owner played their own copy. */
   ownerGames: number;
 }
 
@@ -48,17 +48,8 @@ export function borrowSuggestions(decks: Deck[], players: Player[], games: GameW
         decks.find((x) => x.owner_player_id === named.player_id && norm(x.name) === norm(base)) ??
         null;
       out.push({ from: d, owner: named, into, why: "named", seats, ownerGames: into ? (seatsOf.get(into.deck_id)?.length ?? 0) : 0 });
-      continue;
     }
-    // Another player has a deck with this exact name and colours, and has played it more.
-    for (const x of decks) {
-      if (x.owner_player_id === d.owner_player_id || norm(x.name) !== norm(d.name) || x.colors !== d.colors) continue;
-      if (d.precon && x.precon) continue; // two people who each own the precon
-      const theirs = seatsOf.get(x.deck_id)?.length ?? 0;
-      if (theirs <= seats.length && !(theirs === seats.length && x.owner_player_id < d.owner_player_id)) continue;
-      const p = players.find((pp) => pp.player_id === x.owner_player_id);
-      if (p) out.push({ from: d, owner: p, into: x, why: "same", seats, ownerGames: theirs });
-    }
+    // No owner written: two people often own the same deck (Kefka, Bumbleflower…), so it isn't treated as borrowed.
   }
-  return out.sort((a, b) => (a.why === b.why ? b.seats.length - a.seats.length : a.why === "named" ? -1 : 1));
+  return out.sort((a, b) => b.seats.length - a.seats.length);
 }
