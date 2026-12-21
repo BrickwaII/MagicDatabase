@@ -35,21 +35,21 @@ const NAMES: Record<string, string> = {
   WB: "Orzhov", UR: "Izzet", BG: "Golgari", RW: "Boros", GU: "Simic",
   WUB: "Esper", UBR: "Grixis", BRG: "Jund", RGW: "Naya", GWU: "Bant",
   WBG: "Abzan", URW: "Jeskai", BGU: "Sultai", RWB: "Mardu", GUR: "Temur",
-  WUBRG: "Five colors",
+  WUBRG: "Five color",
 };
 const FULL: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
 
 /**
- * The name players use: "Sultai", "Colorless", "Five colors". Four-colour decks
+ * The name players use: "Sultai", "Colorless", "Five color". Four-colour decks
  * have no name the group likes, so they get "" (see colorLabel for a description).
  */
 export function colorName(colors: string): string {
   return NAMES[colorSequence(colors)] ?? "";
 }
 
-/** For hover text and screen readers: the name, or "Four colors (no white)". */
+/** For hover text and screen readers: the name, or "Four color (no white)". */
 export function colorLabel(colors: string): string {
   const k = key(colors);
-  if (k.length === 4) return `Four colors (no ${FULL["WUBRG".split("").find((c) => !k.includes(c))!]})`;
+  if (k.length === 4) return `Four color (no ${FULL["WUBRG".split("").find((c) => !k.includes(c))!]})`;
   return colorName(colors) || k;
 }
