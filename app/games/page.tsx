@@ -1,3 +1,4 @@
+import { getYear, yearOptions } from "@/lib/year";
 import { Fold } from "@/components/Fold";
 import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
@@ -18,13 +19,14 @@ export default async function Games({ searchParams }: { searchParams: Promise<SP
     ? (sp.status as GameStatus)
     : undefined;
   // Period: all time, a year ("2026"), the last 30 days, or a custom from/to range.
-  const period = sp.date ? "custom" : (sp.period ?? "all");
+  const year = await getYear();
+  const period = sp.date ? "custom" : (sp.period ?? year);
   const [all, players, names] = await Promise.all([
     listGames({ playerId: sp.player || undefined, status }),
     listPlayers(),
     loadNames(),
   ]);
-  const years = [...new Set(all.map((g) => g.date.slice(0, 4)))].sort().reverse();
+  const years = yearOptions(all, year);
   const since30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const from = sp.date || sp.from || "";
   const to = sp.date || sp.to || "";
@@ -38,7 +40,7 @@ export default async function Games({ searchParams }: { searchParams: Promise<SP
           : g.date.startsWith(period),
   );
   const shown = games.slice(0, MAX_SHOWN);
-  const filtered = period !== "all" || sp.player || status;
+  const filtered = period !== year || sp.player || status;
 
   return (
     <div className="stack">

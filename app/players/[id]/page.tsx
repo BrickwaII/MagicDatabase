@@ -1,3 +1,4 @@
+import { getYear, inYear } from "@/lib/year";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AvatarPicker } from "@/components/AvatarPicker";
@@ -20,12 +21,14 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const player = await getPlayer(id);
   if (!player) notFound();
-  const [allDecks, cmds, games, names] = await Promise.all([
+  const year = await getYear();
+  const [allDecks, cmds, allGames, names] = await Promise.all([
     listDecks({ includeInactive: true }),
     listDeckCommanders(),
     listGames({ status: "approved" }),
     loadNames(),
   ]);
+  const games = inYear(allGames, year);
   const decks = allDecks.filter((d) => d.owner_player_id === id);
   const records = deckRecords(games, new Map(decks.map((d) => [d.deck_id, d.owner_player_id])));
   const images = deckImages(cmds);

@@ -1,3 +1,4 @@
+import { getYear, inYear } from "@/lib/year";
 import { Fold } from "@/components/Fold";
 import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
@@ -185,7 +186,8 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
   const me = await requirePlayer();
   const sp = await searchParams;
   const view: View = VIEWS.includes(sp.view as View) ? (sp.view as View) : "players";
-  const [games, players, rules, names] = await Promise.all([listGames(), listPlayers(), listRules(), loadNames()]);
+  const [allGames, players, rules, names, year] = await Promise.all([listGames(), listPlayers(), listRules(), loadNames(), getYear()]);
+  const games = inYear(allGames, year);
 
   // "Show only these players": everyone else is hidden from the tables (their games still count).
   const isCompare = view === "compare";
@@ -216,7 +218,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
     return qs ? `/stats?${qs}` : "/stats";
   };
   const compareIds = only;
-  const recent = recentPlayers(games);
+  const recent = recentPlayers(allGames);
   const chipPlayers = players.filter((p) => p.player_id !== GUEST_PLAYER_ID);
   const mainPlayers = chipPlayers.filter((p) => recent.has(p.player_id) || only.includes(p.player_id) || p.player_id === me.player_id);
   const quietPlayers = chipPlayers.filter((p) => !mainPlayers.includes(p));

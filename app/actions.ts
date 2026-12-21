@@ -5,6 +5,7 @@ import { archidektId, cleanDeckUrl, fetchArchidekt, isMoxfield, type ArchidektCo
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { thisYear } from "@/lib/year";
 import { getRealPlayer, INVITE_COOKIE, JOIN_COOKIE, requireAdmin, requirePlayer, VIEW_AS_PLAYER_COOKIE } from "@/lib/auth";
 import { isAdmin } from "@/lib/permissions";
 import {
@@ -573,4 +574,12 @@ export async function setDeckArtPositionAction(deckId: string, y: number): Promi
   });
   if (res.ok) revalidatePath("/", "layout");
   return res;
+}
+
+/** The year switch: which games count toward records and stats. */
+export async function setYearAction(year: string) {
+  const jar = await cookies();
+  // This year isn't saved, so the switch moves on to the new year by itself on January 1.
+  if (year === thisYear()) jar.delete("year");
+  else if (year === "all" || /^\d{4}$/.test(year)) jar.set("year", year, { path: "/", maxAge: 60 * 60 * 24 * 400, sameSite: "lax" });
 }

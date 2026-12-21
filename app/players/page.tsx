@@ -1,3 +1,4 @@
+import { getYear, inYear } from "@/lib/year";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { requirePlayer } from "@/lib/auth";
@@ -6,7 +7,8 @@ import { deckImages, deckRecords, recentPlayers } from "@/lib/deckView";
 
 export default async function Players() {
   await requirePlayer();
-  const [players, decks, cmds, games] = await Promise.all([listPlayers(), listDecks(), listDeckCommanders(), listGames({ status: "approved" })]);
+  const [players, decks, cmds, allGames, year] = await Promise.all([listPlayers(), listDecks(), listDeckCommanders(), listGames({ status: "approved" }), getYear()]);
+  const games = inYear(allGames, year);
   const records = deckRecords(games);
   const images = deckImages(cmds);
   const rows = players.map((p) => {
@@ -19,7 +21,7 @@ export default async function Players() {
     return { p, decks: theirs.length, top, played };
   });
   rows.sort((a, b) => b.played - a.played);
-  const recent = recentPlayers(games);
+  const recent = recentPlayers(allGames);
   const lately = rows.filter((r) => recent.has(r.p.player_id));
   const quiet = rows.filter((r) => !recent.has(r.p.player_id));
   const card = ({ p, decks: n, top, played }: (typeof rows)[number]) => (

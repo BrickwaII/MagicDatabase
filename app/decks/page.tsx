@@ -1,3 +1,4 @@
+import { getYear, inYear } from "@/lib/year";
 import Link from "next/link";
 import { DeckFilters, DecksTable, type DeckRow } from "@/components/DecksTable";
 import { DeckGrid } from "@/components/DeckGrid";
@@ -14,12 +15,14 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
   const sp = await searchParams;
   const owner = sp.owner ?? me.player_id;
   const view = sp.view === "table" ? "table" : "grid";
-  const [players, decks, cmds, games] = await Promise.all([
+  const year = await getYear();
+  const [players, decks, cmds, allGames] = await Promise.all([
     listPlayers(),
     listDecks({ owner: owner === "all" ? undefined : owner, includeInactive: true }),
     listDeckCommanders(),
     listGames({ status: "approved" }),
   ]);
+  const games = inYear(allGames, year);
   const cmdsByDeck = new Map<string, string[]>();
   for (const c of cmds) {
     if (c.role === "companion") continue;

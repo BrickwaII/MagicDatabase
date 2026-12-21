@@ -1,3 +1,4 @@
+import { getYear, inYear } from "@/lib/year";
 import Link from "next/link";
 import { markDrawAction } from "@/app/actions";
 import { GamesByDate } from "@/components/GameTiles";
@@ -11,15 +12,18 @@ import { playerStats, summary } from "@/lib/stats";
 
 export default async function Home() {
   const me = await requirePlayer();
-  const [games, names] = await Promise.all([listGames(), loadNames()]);
-  const mine = playerStats(games, { ignoredPlayers: [] }).find((s) => s.player_id === me.player_id);
-  const sum = summary(games);
+  const [allGames, names, year] = await Promise.all([listGames(), loadNames(), getYear()]);
+  // Records count the chosen year; game night and unfinished games are about now, whatever the year.
+  const games = allGames;
+  const counted = inYear(allGames, year);
+  const mine = playerStats(counted, { ignoredPlayers: [] }).find((s) => s.player_id === me.player_id);
+  const sum = summary(counted);
   const myOpen = games.filter(
     (g) => g.status !== "approved" && (g.submitted_by === me.player_id || g.seats.some((s) => s.player_id === me.player_id)),
   );
   // Every approved game from the last two weeks (or the latest day's, if none).
   const since = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
-  const approved = games.filter((g) => g.status === "approved");
+  const approved = counted.filter((g) => g.status === "approved");
   let recent = approved.filter((g) => g.date >= since);
   if (recent.length === 0 && approved.length) recent = approved.filter((g) => g.date === approved[0].date);
 

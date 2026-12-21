@@ -1,3 +1,4 @@
+import { getYear, inYear } from "@/lib/year";
 import { OpenOnDesktop, SubTabs } from "@/components/DeckSections";
 import { ArtPosition } from "@/components/ArtPosition";
 import { cardImage } from "@/lib/cardImage";
@@ -27,7 +28,8 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   const { id } = await params;
   const deck = await getDeck(id);
   if (!deck) notFound();
-  const [owner, cmds, games, names, changes, comments, deckList] = await Promise.all([
+  const year = await getYear();
+  const [owner, cmds, allGames, names, changes, comments, deckList] = await Promise.all([
     getPlayer(deck.owner_player_id),
     listDeckCommanders(id),
     listGames({ status: "approved" }),
@@ -37,6 +39,9 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
     latestDeckList(id),
   ]);
   const canEdit = canEditDeck(me, deck);
+  // Records and game lists count the chosen year; the deck's history always shows every game.
+  const games = inYear(allGames, year);
+  const playedEver = allGames.filter((g) => g.seats.some((s) => s.deck_id === id));
   const played = games.filter((g) => g.seats.some((s) => s.deck_id === id));
   const all = deckRecords(played, new Map([[id, deck.owner_player_id]])).get(id) ?? { games: 0, wins: 0, last: "", lastKey: "", ownerGames: 0, ownerWins: 0 };
   // Whose games count: the owner's by default; "?who=all" everyone's; "?who=<player>" one pilot's ("RANDOM" = guests).
@@ -226,7 +231,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
               {
                 key: "history",
                 label: <>History{changeCount ? ` (${changeCount})` : ""}</>,
-                content: <History deckId={id} changes={changes} played={played} canEdit={canEdit} />,
+                content: <History deckId={id} changes={changes} played={playedEver} canEdit={canEdit} />,
               },
             ]}
           />

@@ -1,3 +1,5 @@
+import { YearSwitch } from "@/components/YearSwitch";
+import { getYear, yearOptions } from "@/lib/year";
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Inter } from "next/font/google";
 import { cookies } from "next/headers";
@@ -31,6 +33,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         listJoinRequests().then((j) => j.length),
       ])
     : [0, 0, 0];
+  const year = me ? await getYear() : "";
+  const years = me ? yearOptions(await listGames({ status: "approved" }), year) : [];
   const theme = (await cookies()).get("theme")?.value;
   const themeAttr = theme === "light" || theme === "dark" ? theme : undefined;
   const adminBadge = pending + newFeedback + joining;
@@ -41,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="topbar">
           <div className="wrap">
             <Link href="/" className="brand">
-              <span aria-hidden>⚔</span> Commander Tracker
+              <span aria-hidden>⚔</span> <span className="brand-first">Commander </span>Tracker
             </Link>
             {me && (
               <>
@@ -52,11 +56,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <NavLink href="/stats">Stats</NavLink>
                   {review && (
                     <NavLink href="/review" className="review-link">
-                      {REVIEW_YEAR} in Review
+                      <span className="hide-mid">{REVIEW_YEAR} in </span>Review
                     </NavLink>
                   )}
                 </nav>
                 <div className="bar-end">
+                  <YearSwitch years={years} value={year} />
                   {admin && (
                     <Dropdown
                       align="right"
