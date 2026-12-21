@@ -1,3 +1,5 @@
+import { cardImage } from "@/lib/cardImage";
+import { idStripe } from "@/lib/idStripe";
 import { Fold } from "@/components/Fold";
 import { isMoxfield } from "@/lib/decklist";
 import { GUEST_PLAYER_ID } from "@/lib/schema";
@@ -41,6 +43,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   const who = sp.who === "all" ? "all" : sp.who && played.some((g) => pilotOf(g).player_id === sp.who) ? sp.who : deck.owner_player_id;
   const shown = who === "all" ? played : played.filter((g) => pilotOf(g).player_id === who);
   const shownRec = deckRecords(shown, new Map([[id, deck.owner_player_id]])).get(id) ?? { games: 0, wins: 0, last: "", lastKey: "", ownerGames: 0, ownerWins: 0 };
+  const art = deckImages(cmds).get(id) ?? [];
   // Recent games: the latest 4, or everything from the last two game days if that's more.
   const newest = [...shown].sort((a, b) => b.date.localeCompare(a.date) || b.day_game_no - a.day_game_no);
   const lastDays = [...new Set(newest.map((g) => g.date))].slice(0, 2);
@@ -64,12 +67,23 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   return (
     <div className="stack">
       <div className="deck-hero">
-        <div className="dh-art">
-          <DeckArt images={deckImages(cmds).get(id) ?? []} colors={deck.colors} name={deck.name} size="normal" />
-        </div>
-        <div className="dh-info stack">
-          <div>
-            <h1 style={{ marginBottom: 4 }}>
+        <div className="deck-banner" style={{ "--id": idStripe(deck.colors) } as React.CSSProperties}>
+          <div className={`db-art${art.length > 1 ? " pair" : ""}`} aria-hidden="true">
+            {art.map((src, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={i} src={cardImage(src, "art_crop")} alt="" />
+            ))}
+          </div>
+          {art.length > 0 && (
+            <details className="card-peek">
+              <summary>Card{art.length > 1 ? "s" : ""}</summary>
+              <div className="card-peek-body">
+                <DeckArt images={art} colors={deck.colors} name={deck.name} size="normal" />
+              </div>
+            </details>
+          )}
+          <div className="db-text">
+            <h1>
               {deck.name} <Pips colors={deck.colors} />
               {colorName(deck.colors) && <span className="color-name">{colorName(deck.colors)}</span>}
               {deck.precon && <span className="badge" style={{ marginLeft: 8, verticalAlign: "middle" }}>Unaltered precon</span>}
@@ -79,6 +93,8 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
               {!deck.active && " · retired"}
             </div>
           </div>
+        </div>
+        <div className="dh-info stack">
           <div>
             {main.map((c) => (
               <div key={c.slot}>

@@ -1,3 +1,5 @@
+import { GUEST_PLAYER_ID } from "@/lib/schema";
+import { cardImage } from "@/lib/cardImage";
 import Link from "next/link";
 import type { GameWithSeats } from "@/lib/schema";
 import { formatDate, playerName, type Names } from "./GameCard";
@@ -10,6 +12,7 @@ export function GameTile({ game, names, showStatus = false, showDate = false }: 
   const result = game.result === "draw" ? "Draw" : game.result === "unfinished" ? "Unfinished" : null;
   return (
     <div className="tile" id={game.game_id}>
+      <TileArt game={game} names={names} />
       <div className="tile-head">
         {/* Covers the whole tile (see .tile-link), so anywhere but a deck name opens the game. */}
         <Link href={`/games/${game.game_id}`} className="tile-link">{showDate ? `${formatDate(game.date).replace(/^\w+, /, "")} · #${game.day_game_no}` : `Game ${game.day_game_no}`}</Link>
@@ -28,7 +31,13 @@ export function GameTile({ game, names, showStatus = false, showDate = false }: 
               style={{ "--id": idStripe(deck?.colors ?? (s.guest_deck ? splitDeckCell(s.guest_deck).colors : "")) } as React.CSSProperties}
             >
               <span className="who-name">
-                {playerName(names, s.player_id)}
+                {s.player_id === GUEST_PLAYER_ID ? (
+                  playerName(names, s.player_id)
+                ) : (
+                  <Link href={`/players/${s.player_id}`} className="deck-link player-link">
+                    {playerName(names, s.player_id)}
+                  </Link>
+                )}
                 {s.is_winner && <span className="crown"> ♛</span>}
               </span>
               {deck && (
@@ -87,6 +96,22 @@ export function GameGrid({ games, names }: { games: GameWithSeats[]; names: Name
     <div className="tiles">
       {sorted.map((g) => (
         <GameTile key={g.game_id} game={g} names={names} showDate />
+      ))}
+    </div>
+  );
+}
+
+/** The winner's commander art across the top of a tile; the deck colours if there's no art; plain for draws. */
+function TileArt({ game, names }: { game: GameWithSeats; names: Names }) {
+  const win = game.seats.find((s) => s.is_winner);
+  const deck = win?.deck_id ? names.decks.get(win.deck_id) : undefined;
+  const art = deck ? (names.images?.get(deck.deck_id) ?? []) : [];
+  const colors = deck?.colors ?? (win?.guest_deck ? splitDeckCell(win.guest_deck).colors : "");
+  return (
+    <div className={`tile-art${art.length > 1 ? " pair" : ""}`} style={{ "--id": idStripe(colors) } as React.CSSProperties} aria-hidden="true">
+      {art.map((src, i) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={i} src={cardImage(src, "art_crop")} alt="" loading="lazy" />
       ))}
     </div>
   );

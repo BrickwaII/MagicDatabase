@@ -1,19 +1,22 @@
 import type { Names } from "@/components/GameCard";
 import type { DeckCommander } from "./schema";
-import { listDecks, listPlayers, listRules, listWinConditions } from "./data";
+import { listDeckCommanders, listDecks, listPlayers, listRules, listWinConditions } from "./data";
+import { deckImages } from "./deckView";
 
 export async function loadNames(): Promise<Names> {
-  const [players, decks, wcs, rules] = await Promise.all([
+  const [players, decks, wcs, rules, cmds] = await Promise.all([
     listPlayers({ includeInactive: true }),
     listDecks({ includeInactive: true }),
     listWinConditions(),
     listRules(),
+    listDeckCommanders(),
   ]);
   return {
     players: new Map(players.map((p) => [p.player_id, p])),
     decks: new Map(decks.map((d) => [d.deck_id, d])),
     winConditions: new Map(wcs.map((w) => [w.id, w])),
     rules: new Map(rules.map((r) => [r.id, r])),
+    images: deckImages(cmds),
   };
 }
 

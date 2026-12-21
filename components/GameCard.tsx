@@ -11,6 +11,8 @@ export interface Names {
   decks: Map<string, Deck>;
   winConditions: Map<string, Lookup>;
   rules: Map<string, Lookup>;
+  /** deck_id → commander image URLs (both halves for partners). */
+  images?: Map<string, string[]>;
 }
 
 /** "Sat, Dec 19" this year, "Sat, Dec 19, 2025" for other years. */

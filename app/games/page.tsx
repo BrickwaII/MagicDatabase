@@ -42,12 +42,7 @@ export default async function Games({ searchParams }: { searchParams: Promise<SP
 
   return (
     <div className="stack">
-      <div className="spread">
-        <h1>Games</h1>
-        <Link className="btn primary hide-phone" href="/games/new">
-          + Log a game
-        </Link>
-      </div>
+      <h1>Games</h1>
       <Fold id="games" label={<>Filters{filtered && <span className="badge count">on</span>}</>}>
       <AutoForm className="card filters">
         <label>
