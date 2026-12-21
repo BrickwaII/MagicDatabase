@@ -1,24 +1,12 @@
 import { setDeckListUrlAction, syncDeckListAction } from "@/app/actions";
 import { archidektId, cardTotal, isMoxfield, parseListText } from "@/lib/decklist";
+import { DeckBrowser } from "./DeckBrowser";
 import type { DeckList } from "@/lib/schema";
 
 const SOURCE = { moxfield: "Moxfield", archidekt: "Archidekt", paste: "a pasted list" } as const;
 
-function Cards({ text }: { text: string }) {
-  const cards = [...parseListText(text)].sort((a, b) => a[0].localeCompare(b[0]));
-  return (
-    <ul className="card-list small">
-      {cards.map(([n, q]) => (
-        <li key={n}>
-          <span className="muted">{q}</span> {n}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /**
- * A deck's saved list: the main deck and the maybeboard, where it came from,
+ * A deck's saved list: the main deck and the cards being considered, where it came from,
  * and (for the owner) the link and ways to update it.
  */
 export function DeckListView({ deckId, listUrl, list, canEdit }: { deckId: string; listUrl: string; list: DeckList | null; canEdit: boolean }) {
@@ -39,18 +27,9 @@ export function DeckListView({ deckId, listUrl, list, canEdit }: { deckId: strin
       {list ? (
         <>
           <div className="small muted">
-            {main} cards{maybe ? ` · ${maybe} in the maybeboard` : ""} · from {SOURCE[list.source]}, {list.source_updated ? "last changed" : "saved"} {when}
+            {main} cards{maybe ? ` · ${maybe} considering` : ""} · from {SOURCE[list.source]}, {list.source_updated ? "last changed" : "saved"} {when}
           </div>
-          <details>
-            <summary>Show the list</summary>
-            <Cards text={list.cards} />
-          </details>
-          {maybe > 0 && (
-            <details>
-              <summary>Maybeboard ({maybe})</summary>
-              <Cards text={list.maybe} />
-            </details>
-          )}
+          <DeckBrowser main={[...parseListText(list.cards)]} considering={list.maybe ? [...parseListText(list.maybe)] : []} />
         </>
       ) : (
         <p className="small muted">No list saved yet.</p>
@@ -73,7 +52,7 @@ export function DeckListView({ deckId, listUrl, list, canEdit }: { deckId: strin
                     On Moxfield open the deck, then <strong>More → Export → Copy plain text</strong> and paste it here.
                   </>
                 ) : (
-                  <>One card per line, like “1 Sol Ring”. Moxfield and Archidekt exports both work, maybeboard included.</>
+                  <>One card per line, like “1 Sol Ring”. Moxfield and Archidekt exports both work; their maybeboard comes in as Considering.</>
                 )}{" "}
                 Changes since the last saved list go in the history below.
               </p>
