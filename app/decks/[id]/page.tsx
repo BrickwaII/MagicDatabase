@@ -1,3 +1,5 @@
+import { Fold } from "@/components/Fold";
+import { isMoxfield } from "@/lib/decklist";
 import { GUEST_PLAYER_ID } from "@/lib/schema";
 import { colorName } from "@/lib/colors";
 import Link from "next/link";
@@ -39,6 +41,11 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   const who = sp.who === "all" ? "all" : sp.who && played.some((g) => pilotOf(g).player_id === sp.who) ? sp.who : deck.owner_player_id;
   const shown = who === "all" ? played : played.filter((g) => pilotOf(g).player_id === who);
   const shownRec = deckRecords(shown, new Map([[id, deck.owner_player_id]])).get(id) ?? { games: 0, wins: 0, last: "", lastKey: "", ownerGames: 0, ownerWins: 0 };
+  // Recent games: the latest 4, or everything from the last two game days if that's more.
+  const newest = [...shown].sort((a, b) => b.date.localeCompare(a.date) || b.day_game_no - a.day_game_no);
+  const lastDays = [...new Set(newest.map((g) => g.date))].slice(0, 2);
+  const onLastDays = newest.filter((g) => lastDays.includes(g.date));
+  const recent = onLastDays.length > 4 ? onLastDays : newest.slice(0, 4);
   const rec = { ...shownRec, games: shownRec.games, wins: shownRec.wins };
   // Play rate: how often the owner picks this deck, out of all the games they played.
   const ownerTotal = games.filter((g) => g.seats.some((s) => s.player_id === deck.owner_player_id)).length;
@@ -57,8 +64,10 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   return (
     <div className="stack">
       <div className="deck-hero">
-        <DeckArt images={deckImages(cmds).get(id) ?? []} colors={deck.colors} name={deck.name} size="normal" />
-        <div className="stack" style={{ flex: 1, minWidth: 240 }}>
+        <div className="dh-art">
+          <DeckArt images={deckImages(cmds).get(id) ?? []} colors={deck.colors} name={deck.name} size="normal" />
+        </div>
+        <div className="dh-info stack">
           <div>
             <h1 style={{ marginBottom: 4 }}>
               {deck.name} <Pips colors={deck.colors} />
@@ -92,6 +101,11 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
                 {companion.card_name || companion.typed_name}
               </div>
             )}
+            {deck.list_url && (
+              <a className="small" href={deck.list_url} target="_blank" rel="noopener noreferrer">
+                Open on {isMoxfield(deck.list_url) ? "Moxfield" : "Archidekt"} ↗
+              </a>
+            )}
           </div>
           {borrowed.length > 0 && (
             <div className="row small" role="group" aria-label="Whose games to count">
@@ -108,7 +122,8 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
               </Link>
             </div>
           )}
-          <div className="stat-row">
+        </div>
+        <div className="dh-stats stat-row">
             <div>
               <div className="big">{rec.games}</div>
               <div className="small muted">games</div>
@@ -122,7 +137,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
               <div className="small muted">win rate</div>
             </div>
             {who === deck.owner_player_id && (
-              <div title={`${all.ownerGames} of ${owner?.display_name ?? "the owner"}'s ${ownerTotal} games`}>
+              <div className="play-rate" title={`${all.ownerGames} of ${owner?.display_name ?? "the owner"}'s ${ownerTotal} games`}>
                 <div className="big">{ownerTotal ? `${Math.round((all.ownerGames / ownerTotal) * 100)}%` : "—"}</div>
                 <div className="small muted">play rate</div>
               </div>
@@ -134,6 +149,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
               </div>
             )}
           </div>
+        <div className="dh-rest stack">
           <div className="small muted">
             Last played: {rec.last ? `${formatDate(rec.last)} (${ago(rec.last)})` : "never"}
           </div>
@@ -146,9 +162,18 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
             </div>
           )}
         </div>
+        {recent.length > 0 && (
+          <section className="dh-recent">
+            <h3 className="day">
+              Recent games <span className="day-count">{recent.length === shown.length ? "all of them" : `latest ${recent.length} of ${shown.length}`}</span>
+            </h3>
+            <GameGrid games={recent} names={names} />
+          </section>
+        )}
       </div>
       {sp.done && <div className="notice">{sp.done}</div>}
       {sp.error && <div className="error">{sp.error}</div>}
+      <Fold id="decklist" label="Decklist">
       <DeckListView
         deckId={id}
         listUrl={deck.list_url}
@@ -156,7 +181,9 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
         canEdit={canEdit}
         commanders={main.filter((c) => c.card_name).map((c) => c.card_name)}
         companion={companion?.card_name ?? ""}
+        hideLink
       />
+      </Fold>
       <details className="history-section" id="history">
         <summary>
           <h2>History</h2>
@@ -168,13 +195,16 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
         </summary>
         <History deckId={id} changes={changes} played={played} canEdit={canEdit} />
       </details>
+      {shown.length > recent.length && (<>
       <h2>
-        Games{" "}
+        All games{" "}
         {who !== "all" && borrowed.length > 0 && (
           <span className="day-count">with {who === GUEST_PLAYER_ID ? "guests" : (names.players.get(who)?.display_name ?? who)} piloting</span>
         )}
       </h2>
-      {shown.length ? <GameGrid games={shown} names={names} /> : <p className="muted">Not played yet.</p>}
+      <GameGrid games={shown} names={names} />
+      </>)}
+      {shown.length === 0 && <p className="muted">Not played yet.</p>}
       <Comments
         type="deck"
         targetId={id}

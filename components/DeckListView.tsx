@@ -16,6 +16,7 @@ export function DeckListView({
   canEdit,
   commanders = [],
   companion = "",
+  hideLink = false,
 }: {
   deckId: string;
   listUrl: string;
@@ -23,6 +24,8 @@ export function DeckListView({
   canEdit: boolean;
   commanders?: string[];
   companion?: string;
+  /** The page shows the link elsewhere (deck page: under the commander). */
+  hideLink?: boolean;
 }) {
   if (!list && !canEdit && !listUrl) return null;
   const when = list ? new Date(list.source_updated || list.fetched_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" }) : "";
@@ -30,7 +33,7 @@ export function DeckListView({
     <section className="card stack" id="decklist">
       <div className="spread">
         <h2 style={{ margin: 0 }}>Decklist</h2>
-        {listUrl && (
+        {listUrl && !hideLink && (
           <a className="small" href={listUrl} target="_blank" rel="noopener noreferrer">
             Open on {isMoxfield(listUrl) ? "Moxfield" : "Archidekt"} ↗
           </a>

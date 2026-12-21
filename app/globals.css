@@ -751,3 +751,36 @@ details.how > div { margin-top: 6px; max-width: 75ch; }
   .scoreline { gap: 14px; }
   .scoreline span { font-size: 0.64rem; }
 }
+
+/* ---------- Deck page header: art | name & numbers | recent games ---------- */
+.deck-hero {
+  display: grid; gap: 14px 24px; align-items: start;
+  grid-template-columns: auto minmax(220px, 340px) minmax(0, 1fr);
+  grid-template-areas: "art info recent" "art stats recent" "art rest recent";
+  grid-template-rows: auto auto 1fr;
+}
+.dh-art { grid-area: art; } .dh-info { grid-area: info; } .dh-stats { grid-area: stats; } .dh-rest { grid-area: rest; }
+.dh-recent { grid-area: recent; }
+.dh-recent h3.day { margin-top: 0; }
+.dh-recent .tiles { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.dh-stats { gap: 22px; }
+@media (max-width: 1000px) {
+  .deck-hero { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "art info" "art stats" "art rest" "recent recent"; }
+}
+@media (max-width: 760px) {
+  .deck-hero { grid-template-columns: 140px minmax(0, 1fr); grid-template-areas: "art stats" "info info" "rest rest" "recent recent"; grid-template-rows: auto; gap: 12px 16px; }
+  .dh-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; align-content: center; align-self: center; }
+  .dh-stats .play-rate { display: none; }
+  .dh-stats .big { font-size: 2rem; }
+  .dh-recent .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+}
+
+/* Decklist controls: one row, every box the same height */
+.browser-bar { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.browser-bar .seg { align-items: center; }
+.browser-bar .seg button, .browser-bar .seg-label { white-space: nowrap; }
+.browser-bar .seg-label { padding: 0 4px 0 6px; margin: 0; }
+.browser-bar > label.check { display: inline-flex; align-items: center; white-space: nowrap; }
+@media (max-width: 760px) { .browser-bar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; } .browser-bar > * { flex: none; } }
+.browser-bar { gap: 6px; }
+.browser-bar .seg button { padding: 4px 8px; }
