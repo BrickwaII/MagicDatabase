@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AutoForm } from "@/components/AutoForm";
+import { ReviewFrame } from "@/components/ReviewFrame";
 import { requirePlayer } from "@/lib/auth";
 import { listGames, listPlayers } from "@/lib/data";
 import { REVIEW_YEAR, reviewOpen } from "@/lib/review/data";
@@ -39,7 +40,7 @@ export default async function Review({ searchParams }: { searchParams: Promise<{
         </AutoForm>
       </div>
       {who ? (
-        <iframe key={who.player_id} src={`/review/frame/${who.player_id}`} title={`${who.display_name}'s ${REVIEW_YEAR} in review`} className="review-frame" />
+        <ReviewFrame key={who.player_id} src={`/review/frame/${who.player_id}`} title={`${who.display_name}'s ${REVIEW_YEAR} in review`} />
       ) : (
         <p className="muted">No games yet this year.</p>
       )}
