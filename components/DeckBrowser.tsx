@@ -56,8 +56,22 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
  * of cards or stacks, sorted by name or mana value. Card details come from
  * Scryfall the first time the list is opened.
  */
-export function DeckBrowser({ main, considering }: { main: Entry[]; considering: Entry[] }) {
-  const [open, setOpen] = useState(false);
+export function DeckBrowser({
+  main: listed,
+  considering,
+  commanders = [],
+  companion = "",
+}: {
+  main: Entry[];
+  considering: Entry[];
+  /** Shown first, as their own groups (they're not in the saved list). */
+  commanders?: string[];
+  companion?: string;
+}) {
+  const open = true;
+  const front = (n: string) => n.split(" // ")[0].toLowerCase();
+  const special = new Set([...commanders, companion].filter(Boolean).map(front));
+  const main = useMemo<Entry[]>(() => listed.filter(([n]) => !special.has(front(n))), [listed, commanders, companion]); // eslint-disable-line react-hooks/exhaustive-deps
   const [board, setBoard] = useState<"main" | "considering">("main");
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT);
   const [info, setInfo] = useState<Record<string, CardInfo> | null>(null);
@@ -79,7 +93,7 @@ export function DeckBrowser({ main, considering }: { main: Entry[]; considering:
 
   useEffect(() => {
     if (!open || info) return;
-    fetch("/api/cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names: [...main, ...considering].map((e) => e[0]) }) })
+    fetch("/api/cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names: [...commanders, ...(companion ? [companion] : []), ...[...main, ...considering].map((e) => e[0])] }) })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((j: { cards: Record<string, CardInfo> }) => setInfo(j.cards))
       .catch(() => {
@@ -99,22 +113,21 @@ export function DeckBrowser({ main, considering }: { main: Entry[]; considering:
     const map = new Map<string, typeof rows>();
     for (const r of rows) map.set(key(r), [...(map.get(key(r)) ?? []), r]);
     const order = prefs.group === "type" ? TYPES : prefs.group === "mv" ? ["0", "1", "2", "3", "4", "5", "6", "7+", "Lands"] : ["Cards"];
-    return order.filter((g) => map.has(g)).map((g) => ({ title: g, rows: map.get(g)!, count: map.get(g)!.reduce((n, r) => n + r.qty, 0) }));
-  }, [entries, info, prefs.sort, prefs.group]);
+    const out = order.filter((g) => map.has(g)).map((g) => ({ title: g, rows: map.get(g)!, count: map.get(g)!.reduce((n, r) => n + r.qty, 0) }));
+    if (board !== "main") return out;
+    // The commander(s), then any companion, head the deck.
+    const top = [
+      ...(commanders.length ? [{ title: commanders.length > 1 ? "Commanders" : "Commander", rows: commanders.map((name) => ({ name, qty: 1, card: of(name) })), count: 0 }] : []),
+      ...(companion ? [{ title: "Companion", rows: [{ name: companion, qty: 1, card: of(companion) }], count: 0 }] : []),
+    ];
+    return [...top, ...out];
+  }, [entries, info, prefs.sort, prefs.group, board, commanders, companion]);
 
-  const total = (list: Entry[]) => list.reduce((n, e) => n + e[1], 0);
   const heading = (g: { title: string; count: number }) =>
-    prefs.group === "type" ? `${PLURAL[g.title] ?? g.title + "s"} (${g.count})` : prefs.group === "mv" && g.title !== "Lands" ? `Mana value ${g.title} (${g.count})` : `${g.title} (${g.count})`;
+    !g.count
+      ? g.title
+      : prefs.group === "type" ? `${PLURAL[g.title] ?? g.title + "s"} (${g.count})` : prefs.group === "mv" && g.title !== "Lands" ? `Mana value ${g.title} (${g.count})` : `${g.title} (${g.count})`;
   const preview = hover ? info?.[hover]?.image : undefined;
-
-  if (!open)
-    return (
-      <div>
-        <button type="button" onClick={() => setOpen(true)}>
-          Show the list
-        </button>
-      </div>
-    );
 
   return (
     <div className="deck-browser">
@@ -124,8 +137,8 @@ export function DeckBrowser({ main, considering }: { main: Entry[]; considering:
           value={board}
           onChange={setBoard}
           options={[
-            ["main", `Deck (${total(main)})`],
-            ...(considering.length ? ([["considering", `Considering (${total(considering)})`]] as [typeof board, string][]) : []),
+            ["main", "Deck"],
+            ...(considering.length ? ([["considering", "Considering"]] as [typeof board, string][]) : []),
           ]}
         />
         <Seg label="View" value={prefs.view} onChange={(view) => set({ view })} options={[["list", "List"], ["grid", "Grid"], ["stacks", "Stacks"]]} />

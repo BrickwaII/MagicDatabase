@@ -144,7 +144,14 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
       </div>
       {sp.done && <div className="notice">{sp.done}</div>}
       {sp.error && <div className="error">{sp.error}</div>}
-      <DeckListView deckId={id} listUrl={deck.list_url} list={deckList} canEdit={canEdit} />
+      <DeckListView
+        deckId={id}
+        listUrl={deck.list_url}
+        list={deckList}
+        canEdit={canEdit}
+        commanders={main.filter((c) => c.card_name).map((c) => c.card_name)}
+        companion={companion?.card_name ?? ""}
+      />
       <h2 id="history">History</h2>
       <History deckId={id} changes={changes} played={played} canEdit={canEdit} />
       <h2>Games</h2>
