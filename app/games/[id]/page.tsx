@@ -21,7 +21,7 @@ export default async function GamePage({
   const { edit } = await searchParams;
   const game = await getGame(id);
   if (!game) notFound();
-  const names = await loadNames();
+  const [names, allCmds] = await Promise.all([loadNames(), listDeckCommanders()]);
   const editable = canEditGame(me, game);
   const admin = isAdmin(me);
 
@@ -69,7 +69,7 @@ export default async function GamePage({
           </a>
         )}
       </div>
-      <GameCard game={game} names={names} />
+      <GameCard game={game} names={names} images={deckImages(allCmds)} />
       <p className="small muted">
         Submitted by {names.players.get(game.submitted_by)?.display_name ?? game.submitted_by}
         {game.approved_by && <> · approved by {names.players.get(game.approved_by)?.display_name ?? game.approved_by}</>}

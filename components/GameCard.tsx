@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { GUEST_PLAYER_ID, type Deck, type GameWithSeats, type Lookup, type Player } from "@/lib/schema";
+import { splitDeckCell } from "@/lib/migrate";
+import { DeckArt } from "./DeckArt";
 import { GuestDeck } from "./GameTiles";
 import { Pips } from "./Pips";
 
@@ -21,7 +23,21 @@ export function playerName(names: Names, id: string) {
   return id === GUEST_PLAYER_ID ? "Guest" : (names.players.get(id)?.display_name ?? id);
 }
 
-export function GameCard({ game, names, showStatus = true }: { game: GameWithSeats; names: Names; showStatus?: boolean }) {
+/**
+ * One game. With `images` (deck_id → commander card images) the seats are
+ * shown as commander pictures; without, as a compact list (the queue).
+ */
+export function GameCard({
+  game,
+  names,
+  showStatus = true,
+  images,
+}: {
+  game: GameWithSeats;
+  names: Names;
+  showStatus?: boolean;
+  images?: Map<string, string[]>;
+}) {
   const resultLabel = game.result === "draw" ? "Draw" : game.result === "unfinished" ? "Unfinished" : null;
   return (
     <div className="card game" id={game.game_id}>
@@ -34,6 +50,9 @@ export function GameCard({ game, names, showStatus = true }: { game: GameWithSea
           {showStatus && <span className={`badge ${game.status}`}>{game.status}</span>}
         </span>
       </div>
+      {images ? (
+        <SeatCards game={game} names={names} images={images} />
+      ) : (
       <div className="seats">
         {game.seats.map((s) => {
           const deck = s.deck_id ? names.decks.get(s.deck_id) : undefined;
@@ -62,6 +81,7 @@ export function GameCard({ game, names, showStatus = true }: { game: GameWithSea
           );
         })}
       </div>
+      )}
       <div className="small muted">
         {[
           game.brackets.length ? `Bracket ${game.brackets.join(", ")}` : "",
@@ -75,6 +95,56 @@ export function GameCard({ game, names, showStatus = true }: { game: GameWithSea
       {game.status === "rejected" && game.reject_reason && (
         <div className="small error">Rejected: {game.reject_reason}</div>
       )}
+    </div>
+  );
+}
+
+/** The game page's seats: each commander's card, with the deck and the player as links. */
+function SeatCards({ game, names, images }: { game: GameWithSeats; names: Names; images: Map<string, string[]> }) {
+  return (
+    <div className="seat-cards">
+      {game.seats.map((s) => {
+        const deck = s.deck_id ? names.decks.get(s.deck_id) : undefined;
+        const guest = s.player_id === GUEST_PLAYER_ID;
+        const pics = deck ? (images.get(deck.deck_id) ?? []) : [];
+        const owner = deck && deck.owner_player_id !== s.player_id ? names.players.get(deck.owner_player_id)?.display_name : undefined;
+        return (
+          <div key={s.seat} className={`seat-card${s.is_winner ? " win" : ""}`}>
+            <div className="seat-card-head small">
+              <span className="muted">Seat {s.seat}</span>
+              {s.is_winner && <span className="crown">♛ Winner</span>}
+            </div>
+            {deck ? (
+              <Link href={`/decks/${deck.deck_id}`} className="seat-card-art" title={`${deck.name}: deck page`}>
+                <DeckArt images={pics} colors={deck.colors} name={deck.name} size="normal" />
+              </Link>
+            ) : (
+              <div className="seat-card-art">
+                <DeckArt images={[]} colors={s.guest_deck ? splitDeckCell(s.guest_deck).colors : ""} name="" size="normal" />
+              </div>
+            )}
+            <div className="seat-card-body">
+              {deck ? (
+                <Link href={`/decks/${deck.deck_id}`} className="seat-card-deck">
+                  <Pips colors={deck.colors} /> <strong>{deck.name}</strong>
+                </Link>
+              ) : s.guest_deck ? (
+                <GuestDeck text={s.guest_deck} />
+              ) : (
+                <span className="muted">No deck</span>
+              )}
+              {owner && <div className="small muted">{owner}&apos;s deck</div>}
+              <div>
+                {guest ? (
+                  <span className="muted">Guest</span>
+                ) : (
+                  <Link href={`/players/${s.player_id}`}>{playerName(names, s.player_id)}</Link>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
