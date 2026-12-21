@@ -17,7 +17,9 @@ export default async function NewGame() {
   ]);
   // Newest first: the last table you sat at (or logged), each player's latest deck, and who's played lately.
   const recent = [...games].sort((a, b) => b.date.localeCompare(a.date) || b.day_game_no - a.day_game_no);
-  const last = recent.find((g) => g.submitted_by === me.player_id || g.seats.some((s) => s.player_id === me.player_id));
+  // Your own table first: with two pods going, a game you only logged for the other pod isn't yours to copy.
+  const last =
+    recent.find((g) => g.seats.some((s) => s.player_id === me.player_id)) ?? recent.find((g) => g.submitted_by === me.player_id);
   const lastDeck: Record<string, string> = {};
   for (const g of recent) for (const s of g.seats) if (s.deck_id && !(s.player_id in lastDeck)) lastDeck[s.player_id] = s.deck_id;
   // "Lately": whoever played on the last two game nights.
