@@ -279,8 +279,8 @@ export function DeckBrowser({
                 <h4>{heading(g)}</h4>
                 <div className="card-grid">
                   {g.rows.map((r) => (
-                    <figure key={r.name} title={r.name} className={r.card?.sideways && !flipped.has(r.name) ? "wide" : ""}>
-                      <CardPic name={r.name} card={r.card} back={flipped.has(r.name)} />
+                    <figure key={r.name} title={r.name}>
+                      <CardPic name={r.name} card={r.card} back={flipped.has(r.name)} turn={false} />
                       {r.qty > 1 && <span className="qty-badge">×{r.qty}</span>}
                       {r.card?.back && <FlipButton on={flipped.has(r.name)} onClick={() => flip(r.name)} />}
                     </figure>
