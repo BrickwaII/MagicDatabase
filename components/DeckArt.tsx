@@ -32,6 +32,9 @@ export interface DeckTileData {
   /** Date and game number, for sorting games on the same day. */
   lastKey: string;
   lastAgo: string;
+  /** Games and wins when the owner piloted it (games/wins include borrowers). */
+  ownerGames: number;
+  ownerWins: number;
   active: boolean;
 }
 

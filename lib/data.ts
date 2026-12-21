@@ -27,6 +27,7 @@ import {
   type TabName,
 } from "./schema";
 import { archidektId, cardTotal, describeDiff, diffLists, fetchArchidekt, listToText, parseListText, type CardCounts } from "./decklist";
+import { splitOwnerSuffix } from "./borrowed";
 import { guestDeckKey, splitGuestName } from "./guests";
 import { splitDeckCell } from "./migrate";
 import { getStore } from "./store";
@@ -397,6 +398,7 @@ export const deckInputSchema = z.object({
     .default("")
     .refine((u) => u === "" || /^https:\/\/(www\.)?(moxfield\.com|archidekt\.com)\//i.test(u), "Deck links must be a Moxfield or Archidekt page"),
   power: z.union([z.enum(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]), z.literal("")]).default(""),
+  precon: z.boolean().optional(),
   /** New decks only: just built, rather than an older deck newly tracked. */
   brand_new: z.boolean().default(false),
 });
@@ -487,6 +489,7 @@ export async function createDeck(input: DeckInput, actor: Player, opts: { truste
     active: true,
     list_url: d.list_url,
     power: d.power,
+    precon: !!d.precon,
   };
   const store = getStore();
   await store.appendRows("Decks", [serialize.deck(deck)]);
@@ -521,6 +524,7 @@ export async function updateDeck(id: string, input: DeckInput & { active?: boole
     active: input.active ?? before.active,
     list_url: d.list_url,
     power: d.power,
+    precon: d.precon ?? before.precon,
   };
   const beforeCmds = await listDeckCommanders(id);
   await store.updateRow("Decks", row.index, serialize.deck(next));
@@ -1083,4 +1087,63 @@ export async function claimInvite(token: string, email: string): Promise<Player>
   await store.updateRow("Invites", irow.index, serialize.invite({ ...parse.invite(irow.data), used_at: new Date().toISOString(), used_email: e }));
   await audit(after.display_name, "invite", after.player_id, "claim", { email: before.email }, { email: e });
   return after;
+}
+
+// ---------------------------------------------------------------------------
+// Borrowed decks
+
+/**
+ * Admin: the ticked games were played with another player's deck. Their seats
+ * move onto that owner's deck (the pilot stays the same). With no deck to move
+ * onto, the borrower's deck itself is handed to the owner (renamed without the
+ * "(Owner)" part). A deck left with no games is deleted.
+ */
+export async function moveBorrowedGames(
+  input: { fromDeckId: string; ownerId: string; intoDeckId?: string; gameIds: string[] },
+  actor: Player,
+): Promise<{ moved: number; into: Deck; deletedFrom: boolean }> {
+  if (!isAdmin(actor)) throw new AppError("Only admins can move borrowed games");
+  if (input.gameIds.length === 0) throw new AppError("Tick at least one game");
+  const from = await getDeck(input.fromDeckId);
+  if (!from) throw new AppError("Deck not found");
+  const owner = await getPlayer(input.ownerId);
+  if (!owner) throw new AppError("Unknown owner");
+  const store = getStore();
+  const seatRows = (await store.getRows("GameSeats")).filter((r) => r.data.deck_id === from.deck_id);
+  const ticked = seatRows.filter((r) => input.gameIds.includes(r.data.game_id));
+  if (ticked.length === 0) throw new AppError("Those games aren't on that deck any more");
+
+  let into = input.intoDeckId ? await getDeck(input.intoDeckId) : null;
+  if (input.intoDeckId && (!into || into.owner_player_id !== owner.player_id)) throw new AppError("That deck isn't theirs");
+  if (!into && ticked.length === seatRows.length) {
+    // Every game moves and the owner has no copy: the deck itself is theirs.
+    const row = (await store.getRows("Decks")).find((r) => r.data.deck_id === from.deck_id)!;
+    const name = splitOwnerSuffix(from.name).base;
+    const after: Deck = { ...from, owner_player_id: owner.player_id, name };
+    await store.updateRow("Decks", row.index, serialize.deck(after));
+    invalidate("Decks");
+    await audit(actor, "deck", from.deck_id, "borrowed-owner", from, after);
+    return { moved: ticked.length, into: after, deletedFrom: false };
+  }
+  if (!into) {
+    const cmds = await listDeckCommanders(from.deck_id);
+    into = await createDeck(
+      {
+        owner_player_id: owner.player_id,
+        name: splitOwnerSuffix(from.name).base,
+        colors: from.colors,
+        commanders: cmds.map((c) => ({ role: c.role, scryfall_oracle_id: c.scryfall_oracle_id, card_name: c.card_name, typed_name: c.typed_name, scryfall_id: c.scryfall_id, image: c.image })),
+      },
+      actor,
+      { trusted: true },
+    );
+  }
+  for (const r of ticked) await store.updateRow("GameSeats", r.index, serialize.seat({ ...parse.seat(r.data), deck_id: into.deck_id }));
+  await audit(actor, "deck", from.deck_id, "borrowed-move", { deck_id: from.deck_id, games: input.gameIds }, { deck_id: into.deck_id });
+  let deletedFrom = false;
+  if (ticked.length === seatRows.length) {
+    await deleteDeck(from.deck_id, actor);
+    deletedFrom = true;
+  }
+  return { moved: ticked.length, into, deletedFrom };
 }

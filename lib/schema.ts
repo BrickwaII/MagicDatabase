@@ -15,6 +15,7 @@ export const TABS = {
     "active",
     "list_url",
     "power",
+    "precon",
   ],
   DeckCommanders: ["deck_id", "slot", "role", "scryfall_oracle_id", "card_name", "typed_name", "scryfall_id", "image"],
   Games: [
@@ -89,6 +90,8 @@ export interface Deck {
   list_url: string;
   /** Power level 1–10 ("" = not set). */
   power: string;
+  /** Played as it comes out of the box (an unaltered precon). */
+  precon?: boolean;
 }
 
 export type DeckChangeKind = "created" | "bracket" | "power" | "commander" | "list" | "note";
@@ -246,6 +249,7 @@ export const parse = {
     active: r.active === undefined || r.active === "" ? true : bool(r.active),
     list_url: r.list_url ?? "",
     power: r.power ?? "",
+    precon: bool(r.precon ?? ""),
   }),
   invite: (r: RawRow): Invite => ({
     token: r.token ?? "",
@@ -326,7 +330,7 @@ const s = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 
 export const serialize = {
   player: (p: Player): RawRow => ({ ...p, active: s(p.active) }),
-  deck: (d: Deck): RawRow => ({ ...d, active: s(d.active) }),
+  deck: (d: Deck): RawRow => ({ ...d, active: s(d.active), precon: d.precon ? "true" : "" }),
   deckCommander: (c: DeckCommander): RawRow => ({ ...c, slot: s(c.slot) }),
   deckChange: (c: DeckChange): RawRow => ({ ...c }),
   feedback: (f: Feedback): RawRow => ({ ...f }),

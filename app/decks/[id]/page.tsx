@@ -14,7 +14,7 @@ import { ago, deckImages, deckRecords } from "@/lib/deckView";
 import { loadNames } from "@/lib/names";
 import { canEditDeck } from "@/lib/permissions";
 
-export default async function DeckPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; error?: string }> }) {
+export default async function DeckPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; error?: string; who?: string }> }) {
   const sp = await searchParams;
   const me = await requirePlayer();
   const { id } = await params;
@@ -29,7 +29,12 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   ]);
   const canEdit = canEditDeck(me, deck);
   const played = games.filter((g) => g.seats.some((s) => s.deck_id === id));
-  const rec = deckRecords(played).get(id) ?? { games: 0, wins: 0, last: "" };
+  const all = deckRecords(played, new Map([[id, deck.owner_player_id]])).get(id) ?? { games: 0, wins: 0, last: "", lastKey: "", ownerGames: 0, ownerWins: 0 };
+  // "Everyone" counts borrowers' games too; "owner" only the owner's own.
+  const ownerOnly = sp.who === "owner";
+  const rec = ownerOnly ? { ...all, games: all.ownerGames, wins: all.ownerWins } : all;
+  // Play rate: how often the owner picks this deck, out of all the games they played.
+  const ownerTotal = games.filter((g) => g.seats.some((s) => s.player_id === deck.owner_player_id)).length;
   const main = cmds.filter((c) => c.role !== "companion");
   const companion = cmds.find((c) => c.role === "companion");
   // Who has piloted it, if anyone besides the owner.
@@ -51,6 +56,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
             <h1 style={{ marginBottom: 4 }}>
               {deck.name} <Pips colors={deck.colors} />
               {colorName(deck.colors) && <span className="color-name">{colorName(deck.colors)}</span>}
+              {deck.precon && <span className="badge" style={{ marginLeft: 8, verticalAlign: "middle" }}>Unaltered precon</span>}
             </h1>
             <div className="muted">
               <Link href={`/players/${deck.owner_player_id}`}>{owner?.display_name ?? deck.owner_player_id}</Link>&apos;s deck
@@ -72,6 +78,16 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
               </div>
             )}
           </div>
+          {borrowed.length > 0 && (
+            <div className="row small" role="group" aria-label="Whose games to count">
+              <Link href={`/decks/${id}`} className={ownerOnly ? "chip" : "chip on"} scroll={false}>
+                Everyone ({all.games})
+              </Link>
+              <Link href={`/decks/${id}?who=owner`} className={ownerOnly ? "chip on" : "chip"} scroll={false}>
+                {owner?.display_name ?? "Owner"} only ({all.ownerGames})
+              </Link>
+            </div>
+          )}
           <div className="stat-row">
             <div>
               <div className="big">{rec.games}</div>
@@ -84,6 +100,10 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
             <div>
               <div className="big">{rec.games ? `${Math.round((rec.wins / rec.games) * 100)}%` : "—"}</div>
               <div className="small muted">win rate</div>
+            </div>
+            <div title={`${all.ownerGames} of ${owner?.display_name ?? "the owner"}'s ${ownerTotal} games`}>
+              <div className="big">{ownerTotal ? `${Math.round((all.ownerGames / ownerTotal) * 100)}%` : "—"}</div>
+              <div className="small muted">play rate</div>
             </div>
             <div>
               <div className="big">{deck.bracket || "—"}</div>

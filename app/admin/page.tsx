@@ -101,6 +101,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <form action={viewAsPlayerAction}>
             <button type="submit">👁 View as a regular player</button>
           </form>
+          <Link href="/borrowed">Borrowed decks →</Link>
           <Link href="/admin/audit">Audit log →</Link>
         </div>
       </div>

@@ -40,10 +40,27 @@ export function MinGames({ value, onChange }: { value: number; onChange: (n: num
   );
 }
 
+/** "Count borrowers' games": off = only games the deck's owner piloted. */
+export function BorrowersToggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="row small" style={{ gap: 4 }} title="Include games other players played with these decks">
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> Count games others played with them
+    </label>
+  );
+}
+
+/** Swap in the owner-only numbers when borrowers' games aren't counted. */
+export function withPilots<T extends { games: number; wins: number; ownerGames: number; ownerWins: number }>(rows: T[], everyone: boolean): T[] {
+  return everyone ? rows : rows.map((r) => ({ ...r, games: r.ownerGames, wins: r.ownerWins }));
+}
+
 /** A player's decks as picture tiles, with sort buttons: click to sort, click again to reverse. */
-export function DeckGrid({ decks, defaultMin = 5 }: { decks: DeckTileData[]; defaultMin?: number }) {
+export function DeckGrid({ decks: allDecks, defaultMin = 5 }: { decks: DeckTileData[]; defaultMin?: number }) {
   const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: "games", desc: true });
   const [minGames, setMinGames] = useState(defaultMin);
+  const [everyone, setEveryone] = useState(true);
+  const anyBorrowed = allDecks.some((d) => d.games !== d.ownerGames);
+  const decks = useMemo(() => withPilots(allDecks, everyone), [allDecks, everyone]);
   const byWin = sort.key === "winRate";
   // Sorting by win %: decks with fewer than minGames games go after the rest (1 win in 1 game says little).
   const enough = (d: DeckTileData) => !byWin || d.games >= minGames;
@@ -77,6 +94,7 @@ export function DeckGrid({ decks, defaultMin = 5 }: { decks: DeckTileData[]; def
             </Fragment>
           );
         })}
+        {anyBorrowed && <BorrowersToggle value={everyone} onChange={setEveryone} />}
       </div>
       {active.length ? (
         <div className="deck-grid">

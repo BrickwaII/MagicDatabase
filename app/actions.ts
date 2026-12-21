@@ -34,6 +34,7 @@ import {
   createInvite,
   cancelInvites,
   inviteInfo,
+  moveBorrowedGames,
 } from "@/lib/data";
 
 export type ActionResult = { ok: true; id: string } | { ok: false; error: string };
@@ -365,4 +366,28 @@ export async function cancelInviteAction(formData: FormData) {
 export async function rememberInviteAction(token: string) {
   if ("error" in (await inviteInfo(token))) return;
   (await cookies()).set(INVITE_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 30 * 60 });
+}
+
+/** Borrowed decks page: move the ticked games onto the owner's deck. */
+export async function moveBorrowedAction(formData: FormData) {
+  const actor = await requireAdmin();
+  const fromDeckId = String(formData.get("from") ?? "");
+  let message: string;
+  try {
+    const res = await moveBorrowedGames(
+      {
+        fromDeckId,
+        ownerId: String(formData.get("owner") ?? ""),
+        intoDeckId: String(formData.get("into") ?? "") || undefined,
+        gameIds: formData.getAll("game_id").map(String),
+      },
+      actor,
+    );
+    message = `Moved ${res.moved} game${res.moved === 1 ? "" : "s"} onto ${String(formData.get("owner_name") ?? "")}'s ${res.into.name}.${res.deletedFrom ? " The empty copy was deleted." : ""}`;
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/borrowed?error=${encodeURIComponent(e.message)}`);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/borrowed?done=${encodeURIComponent(message)}`);
 }

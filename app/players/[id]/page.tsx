@@ -26,7 +26,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     listGames({ status: "approved" }),
     loadNames(),
   ]);
-  const records = deckRecords(games);
+  const records = deckRecords(games, new Map(decks.map((d) => [d.deck_id, d.owner_player_id])));
   const images = deckImages(cmds);
   const cmdNames = commanderNames(cmds);
   const mine = games.filter((g) => g.seats.some((s) => s.player_id === id));
@@ -35,7 +35,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   ).length;
 
   const tiles: DeckTileData[] = decks.map((d) => {
-    const r = records.get(d.deck_id) ?? { games: 0, wins: 0, last: "", lastKey: "" };
+    const r = records.get(d.deck_id) ?? { games: 0, wins: 0, last: "", lastKey: "", ownerGames: 0, ownerWins: 0 };
     return {
       ...d,
       images: images.get(d.deck_id) ?? [],

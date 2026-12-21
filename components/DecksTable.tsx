@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Pips } from "@/components/Pips";
 import { colorRank } from "@/lib/colors";
+import { BorrowersToggle, withPilots } from "./DeckGrid";
 import { MinGames } from "./DeckGrid";
 
 export interface DeckRow {
@@ -22,6 +23,9 @@ export interface DeckRow {
   lastAgo: string;
   /** Date and game number, for sorting games on the same day. */
   lastKey: string;
+  /** Games and wins when the owner piloted it (games/wins include borrowers). */
+  ownerGames: number;
+  ownerWins: number;
   active: boolean;
   canEdit: boolean;
 }
@@ -99,7 +103,7 @@ export function DeckFilters({
 }
 
 export function DecksTable({
-  rows,
+  rows: allRows,
   showOwner,
   defaultMin = 5,
 }: {
@@ -112,6 +116,9 @@ export function DecksTable({
     null,
   );
   const [minGames, setMinGames] = useState(defaultMin);
+  const [everyone, setEveryone] = useState(true);
+  const anyBorrowed = allRows.some((d) => d.games !== d.ownerGames);
+  const rows = useMemo(() => withPilots(allRows, everyone), [allRows, everyone]);
   const byWin = sort?.key === "winRate";
   // Sorting by win %: decks with fewer than minGames games go after the rest.
   const enough = (d: DeckRow) => !byWin || d.games >= minGames;
@@ -163,6 +170,7 @@ export function DecksTable({
 
   return (
     <>
+      {anyBorrowed && <BorrowersToggle value={everyone} onChange={setEveryone} />}
       <div className="table-wrap card" style={{ padding: 0 }}>
         <table>
           <thead>

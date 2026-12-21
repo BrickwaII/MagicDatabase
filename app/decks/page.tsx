@@ -27,7 +27,7 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     const t = totals.get(s.deck_id) ?? { games: 0, wins: 0 };
     totals.set(s.deck_id, { games: t.games + s.games, wins: t.wins + s.wins });
   }
-  const records = deckRecords(games);
+  const records = deckRecords(games, new Map(decks.map((d) => [d.deck_id, d.owner_player_id])));
   const name = (id: string) => players.find((p) => p.player_id === id)?.display_name ?? id;
   const rows: DeckRow[] = decks.map((d) => ({
     deck_id: d.deck_id,
@@ -39,6 +39,8 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     bracket: d.bracket,
     games: totals.get(d.deck_id)?.games ?? 0,
     wins: totals.get(d.deck_id)?.wins ?? 0,
+    ownerGames: records.get(d.deck_id)?.ownerGames ?? 0,
+    ownerWins: records.get(d.deck_id)?.ownerWins ?? 0,
     last: records.get(d.deck_id)?.last ?? "",
     lastAgo: ago(records.get(d.deck_id)?.last ?? ""),
     lastKey: records.get(d.deck_id)?.lastKey ?? "",

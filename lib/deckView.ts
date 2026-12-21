@@ -8,21 +8,28 @@ export interface DeckRecord {
   last: string;
   /** For sorting: date and game number of the day ("2026-12-19#08"), so a later game that day counts as more recent. */
   lastKey: string;
+  /** The same, counting only games the deck's owner piloted (needs the owners map). */
+  ownerGames: number;
+  ownerWins: number;
 }
 
 /** "2026-12-19#08": sorts by date, then by game number within the day. */
 export const gameKey = (g: { date: string; day_game_no: number }) => `${g.date}#${String(g.day_game_no).padStart(3, "0")}`;
 
 /** Record of every deck (whoever piloted it) over approved, finished-or-not games. */
-export function deckRecords(games: GameWithSeats[]): Map<string, DeckRecord> {
+export function deckRecords(games: GameWithSeats[], ownerOf?: Map<string, string>): Map<string, DeckRecord> {
   const out = new Map<string, DeckRecord>();
   for (const g of games) {
     if (g.status !== "approved") continue;
     for (const s of g.seats) {
       if (!s.deck_id) continue;
-      const r = out.get(s.deck_id) ?? { games: 0, wins: 0, last: "", lastKey: "" };
+      const r = out.get(s.deck_id) ?? { games: 0, wins: 0, last: "", lastKey: "", ownerGames: 0, ownerWins: 0 };
       r.games++;
       if (s.is_winner) r.wins++;
+      if (ownerOf?.get(s.deck_id) === s.player_id) {
+        r.ownerGames++;
+        if (s.is_winner) r.ownerWins++;
+      }
       const k = gameKey(g);
       if (k > r.lastKey) {
         r.lastKey = k;

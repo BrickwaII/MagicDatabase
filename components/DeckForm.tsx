@@ -298,6 +298,7 @@ interface Props {
     active: boolean;
     list_url?: string;
     power?: string;
+    precon?: boolean;
     commanders: DeckCommander[];
   };
 }
@@ -313,6 +314,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   const [listUrl, setListUrl] = useState(initial?.list_url ?? "");
   const [power, setPower] = useState(initial?.power ?? "");
   const [brandNew, setBrandNew] = useState(false);
+  const [precon, setPrecon] = useState(!!initial?.precon);
   const [active, setActive] = useState(initial?.active ?? true);
   const [manualColors, setManualColors] = useState(initial?.colors ?? "");
   const cmds = initial?.commanders ?? [];
@@ -388,7 +390,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
       const res = await saveDeck({
         id: deckId,
         active,
-        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, power: power as never, brand_new: brandNew },
+        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, power: power as never, precon, brand_new: brandNew },
       });
       if (res.ok) {
         router.push(backTo);
@@ -456,6 +458,10 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
           />
           {/archidekt\.com/i.test(listUrl) && <span className="small muted">Archidekt lists can be checked for changes from the deck page.</span>}
           {/moxfield\.com/i.test(listUrl) && <span className="small muted">Moxfield doesn&apos;t let apps read lists; paste the list on the deck page to compare it.</span>}
+        </label>
+        <label className="row small" style={{ marginTop: 8 }}>
+          <input type="checkbox" checked={precon} onChange={(e) => setPrecon(e.target.checked)} /> Unaltered precon: played exactly as it
+          came in the box
         </label>
         {!deckId && (
           <label className="row small" style={{ marginTop: 8 }}>
