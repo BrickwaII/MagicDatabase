@@ -264,8 +264,9 @@ if(R.length){
  $('hPal').textContent=`You played with ${R[0][0]} the most`;
  $('pPal').textContent=`${R[0][0]} was at the table for ${R[0][1]} of your ${total} games.`+(R[1]?` Next came ${R[1][0]} (${R[1][1]})`+(R[2]?` and ${R[2][0]} (${R[2][1]}).`:'.'):'');
  $('pals').innerHTML=R.slice(0,10).map(([n,g])=>row(n,[[g,DK]],R[0][1],g)).join('');
- const pf=[fact(`${R.length} players`,`shared a table with you this year.`)];
- if(DATA.guestGames)pf.push(fact(`${DATA.guestGames} games`,`included at least one guest.`));
+ const pf=[DATA.guestGames
+  ?fact(`${R.length} players and guests`,`shared a table with you this year. Guests sat in on ${DATA.guestGames} of your games.`)
+  :fact(`${R.length} players`,`shared a table with you this year.`)];
  $('palFacts').innerHTML=pf.join('');
 }else document.querySelector('.bR').hidden=true;
 
