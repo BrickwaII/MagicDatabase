@@ -45,7 +45,9 @@ export function GameCard({ game, names, showStatus = true }: { game: GameWithSea
                 {deck && (
                   <span className="muted">
                     {" "}
-                    · <Pips colors={deck.colors} /> {deck.name}
+                    · <Link href={`/decks/${s.deck_id}`} className="deck-link">
+                      <Pips colors={deck.colors} /> {deck.name}
+                    </Link>
                   </span>
                 )}
                 {!deck && s.guest_deck && (

@@ -8,9 +8,10 @@ import { Pips } from "./Pips";
 export function GameTile({ game, names, showStatus = false, showDate = false }: { game: GameWithSeats; names: Names; showStatus?: boolean; showDate?: boolean }) {
   const result = game.result === "draw" ? "Draw" : game.result === "unfinished" ? "Unfinished" : null;
   return (
-    <Link href={`/games/${game.game_id}`} className="tile" id={game.game_id}>
+    <div className="tile" id={game.game_id}>
       <div className="tile-head">
-        <span>{showDate ? `${formatDate(game.date).replace(/^\w+, /, "")} · #${game.day_game_no}` : `Game ${game.day_game_no}`}</span>
+        {/* Covers the whole tile (see .tile-link), so anywhere but a deck name opens the game. */}
+        <Link href={`/games/${game.game_id}`} className="tile-link">{showDate ? `${formatDate(game.date).replace(/^\w+, /, "")} · #${game.day_game_no}` : `Game ${game.day_game_no}`}</Link>
         <span className="row" style={{ gap: 4 }}>
           {result && <span className="badge">{result}</span>}
           {showStatus && game.status !== "approved" && <span className={`badge ${game.status}`}>{game.status}</span>}
@@ -26,16 +27,16 @@ export function GameTile({ game, names, showStatus = false, showDate = false }: 
                 {s.is_winner && <span className="crown"> ♛</span>}
               </span>
               {deck && (
-                <span className="deck">
+                <Link href={`/decks/${s.deck_id}`} className="deck deck-link" title={`${deck.name}: deck page`}>
                   <Pips colors={deck.colors} /> {deck.name}
-                </span>
+                </Link>
               )}
               {!deck && s.guest_deck && <GuestDeck text={s.guest_deck} />}
             </li>
           );
         })}
       </ol>
-    </Link>
+    </div>
   );
 }
 
