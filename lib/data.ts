@@ -398,7 +398,6 @@ export const deckInputSchema = z.object({
     .max(300)
     .default("")
     .refine((u) => u === "" || /^https:\/\/(www\.)?(moxfield\.com|archidekt\.com)\//i.test(u), "Deck links must be a Moxfield or Archidekt page"),
-  power: z.union([z.enum(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]), z.literal("")]).default(""),
   precon: z.boolean().optional(),
   /** New decks only: just built, rather than an older deck newly tracked. */
   brand_new: z.boolean().default(false),
@@ -489,7 +488,6 @@ export async function createDeck(input: DeckInput, actor: Player, opts: { truste
     commander_status: commanderStatusFor(cmds),
     active: true,
     list_url: d.list_url,
-    power: d.power,
     precon: !!d.precon,
   };
   const store = getStore();
@@ -524,7 +522,6 @@ export async function updateDeck(id: string, input: DeckInput & { active?: boole
     commander_status: commanderStatusFor(cmds),
     active: input.active ?? before.active,
     list_url: d.list_url,
-    power: d.power,
     precon: d.precon ?? before.precon,
   };
   const beforeCmds = await listDeckCommanders(id);
@@ -611,7 +608,7 @@ export async function linkDeckCommanders(deckId: string, links: CommanderLink[],
   const main = cmds.filter((c) => c.role !== "companion");
   const allNew = main.length > 0 && main.every((c) => bySlot.has(c.slot));
   const colors = allNew ? normalizeColors(main.map((c) => bySlot.get(c.slot)!.identity).join("")) || "C" : deck.colors;
-  return updateDeck(deckId, { owner_player_id: deck.owner_player_id, name: deck.name, colors, bracket: deck.bracket as DeckInput["bracket"], notes: deck.notes, list_url: deck.list_url, power: deck.power as DeckInput["power"], commanders: next }, actor);
+  return updateDeck(deckId, { owner_player_id: deck.owner_player_id, name: deck.name, colors, bracket: deck.bracket as DeckInput["bracket"], notes: deck.notes, list_url: deck.list_url, commanders: next }, actor);
 }
 
 /**
@@ -659,14 +656,12 @@ async function addDeckChanges(changes: DeckChange[]) {
 
 const commanderLabel = (cmds: Pick<DeckCommander, "role" | "card_name" | "typed_name">[]) => defaultDeckName(cmds);
 
-/** What a deck edit changed that belongs in its history: bracket, power, commanders. */
+/** What a deck edit changed that belongs in its history: bracket, commanders. */
 export function changesBetween(before: Deck, after: Deck, beforeCmds: DeckCommander[], afterCmds: DeckCommander[], actor: Player): DeckChange[] {
   const out: DeckChange[] = [];
   const id = after.deck_id;
   if (before.bracket !== after.bracket)
     out.push(change(id, "bracket", `Bracket ${before.bracket || "not set"} → ${after.bracket || "not set"}`, before.bracket, after.bracket, actor));
-  if (before.power !== after.power)
-    out.push(change(id, "power", `Power ${before.power || "not set"} → ${after.power || "not set"}`, before.power, after.power, actor));
   // Linking a typed name to its card isn't a change of commander; a different card is.
   const key = (cmds: DeckCommander[]) =>
     cmds
@@ -773,7 +768,7 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
   await addDeckChanges(logs);
   if (remoteBracket && remoteBracket !== deck.bracket && (BRACKETS as readonly string[]).includes(remoteBracket)) {
     const cmds = await listDeckCommanders(deckId);
-    await updateDeck(deckId, { ...deck, bracket: remoteBracket as DeckInput["bracket"], power: deck.power as DeckInput["power"], commanders: cmds }, actor);
+    await updateDeck(deckId, { ...deck, bracket: remoteBracket as DeckInput["bracket"], commanders: cmds }, actor);
     summary += ` Bracket updated to ${remoteBracket} from Archidekt.`;
   }
   return { summary };

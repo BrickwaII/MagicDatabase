@@ -150,7 +150,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
       const c = colors.filter((x) => x !== "C").sort((a, b) => order.indexOf(a) - order.indexOf(b)).join("") || "C";
       setDecks((ds) => [
         ...ds,
-        { deck_id: res.id, owner_player_id: owner, name: name.trim(), colors: c, bracket: "", notes: "", commander_status: "unresolved", active: true, list_url: "", power: "" },
+        { deck_id: res.id, owner_player_id: owner, name: name.trim(), colors: c, bracket: "", notes: "", commander_status: "unresolved", active: true, list_url: "" },
       ]);
       setSeat(seat, { deck_id: res.id });
       setNewDeck(null);

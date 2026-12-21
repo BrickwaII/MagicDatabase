@@ -215,12 +215,12 @@ describe("decks and players", () => {
     ).rejects.toThrow(/Scryfall/);
   });
 
-  it("keeps a deck's history: added, bracket/power/commander changes, notes, pasted lists", async () => {
+  it("keeps a deck's history: added, bracket/commander changes, notes, pasted lists", async () => {
     const d = await createDeck({ owner_player_id: "sam", name: "Tifa", colors: "RGW", brand_new: true, commanders: [{ role: "commander", typed_name: "Tifa" }] }, sam);
     const base = { owner_player_id: "sam", name: "Tifa", colors: "RGW", notes: "" };
     // Linking the typed name to its card is not a commander change.
-    await updateDeck(d.deck_id, { ...base, bracket: "3", power: "6", commanders: [{ role: "commander", typed_name: "Tifa", scryfall_oracle_id: "o1", card_name: "Tifa Lockhart" }] }, sam);
-    await updateDeck(d.deck_id, { ...base, bracket: "4", power: "6", commanders: [{ role: "commander", typed_name: "Kalamax", scryfall_oracle_id: "o2", card_name: "Kalamax, the Stormsire" }] }, sam);
+    await updateDeck(d.deck_id, { ...base, bracket: "3", commanders: [{ role: "commander", typed_name: "Tifa", scryfall_oracle_id: "o1", card_name: "Tifa Lockhart" }] }, sam);
+    await updateDeck(d.deck_id, { ...base, bracket: "4", commanders: [{ role: "commander", typed_name: "Kalamax", scryfall_oracle_id: "o2", card_name: "Kalamax, the Stormsire" }] }, sam);
     await addDeckNote(d.deck_id, { date: "2026-01-05", summary: "Added more ramp" }, sam);
     await expect(addDeckNote(d.deck_id, { date: "2026-01-05", summary: "x" }, alex)).rejects.toThrow(/your own/);
     const first = await syncDeckList(d.deck_id, { pasted: "1 Sol Ring\n1 Arcane Signet" }, sam);
@@ -234,7 +234,6 @@ describe("decks and players", () => {
       ["note", "Added more ramp"],
       ["created", "Brand new deck, added to the tracker"],
       ["bracket", "Bracket not set → 3"],
-      ["power", "Power not set → 6"],
       ["bracket", "Bracket 3 → 4"],
       ["commander", "Commander Tifa Lockhart → Kalamax, the Stormsire"],
       ["list", "Decklist first saved (2 cards)"],

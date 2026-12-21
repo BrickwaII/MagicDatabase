@@ -358,7 +358,6 @@ export function migrate(old: OldSheet, opts: MigrateOptions = {}): MigrationResu
       commander_status: "unresolved",
       active: true,
       list_url: "",
-      power: "",
     };
     decks.push(deck);
     deckByKey.set(key, deck);

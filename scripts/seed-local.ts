@@ -30,7 +30,6 @@ async function main() {
     commander_status: "unresolved" as const,
     active: true,
     list_url: "",
-    power: "",
   }));
   const wcs = [
     ["combat", "Combat"],

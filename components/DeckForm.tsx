@@ -297,7 +297,6 @@ interface Props {
     notes: string;
     active: boolean;
     list_url?: string;
-    power?: string;
     precon?: boolean;
     commanders: DeckCommander[];
   };
@@ -312,8 +311,6 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   const [bracket, setBracket] = useState(initial?.bracket ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [listUrl, setListUrl] = useState(initial?.list_url ?? "");
-  // No longer edited here; an existing value is kept as it is on save.
-  const power = initial?.power ?? "";
   const [brandNew, setBrandNew] = useState(false);
   const [precon, setPrecon] = useState(!!initial?.precon);
   const [active, setActive] = useState(initial?.active ?? true);
@@ -391,7 +388,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
       const res = await saveDeck({
         id: deckId,
         active,
-        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, power: power as never, precon, brand_new: brandNew },
+        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, precon, brand_new: brandNew },
       });
       if (res.ok) {
         router.push(backTo);

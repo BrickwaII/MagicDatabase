@@ -14,7 +14,6 @@ export const TABS = {
     "commander_status",
     "active",
     "list_url",
-    "power",
     "precon",
   ],
   DeckCommanders: ["deck_id", "slot", "role", "scryfall_oracle_id", "card_name", "typed_name", "scryfall_id", "image"],
@@ -36,7 +35,7 @@ export const TABS = {
   GameSeats: ["game_id", "seat", "player_id", "deck_id", "is_winner", "guest_deck"],
   WinConditions: ["id", "name"],
   Rules: ["id", "name"],
-  /** A deck's history: bracket, power, commander and decklist changes, and notes. */
+  /** A deck's history: bracket, commander and decklist changes, and notes. */
   DeckChanges: ["change_id", "deck_id", "date", "kind", "summary", "before", "after", "by", "created_at"],
   /** Saved decklists (one row per snapshot), to see what changed between checks. */
   DeckLists: ["deck_id", "source", "fetched_at", "source_updated", "cards"],
@@ -89,13 +88,11 @@ export interface Deck {
   active: boolean;
   /** Moxfield / Archidekt page for the list ("" = none). */
   list_url: string;
-  /** Power level 1–10 ("" = not set). */
-  power: string;
   /** Played as it comes out of the box (an unaltered precon). */
   precon?: boolean;
 }
 
-export type DeckChangeKind = "created" | "bracket" | "power" | "commander" | "list" | "note";
+export type DeckChangeKind = "created" | "bracket" | "commander" | "list" | "note";
 
 export interface DeckChange {
   change_id: string;
@@ -264,7 +261,6 @@ export const parse = {
     commander_status: oneOf(r.commander_status, ["resolved", "unresolved", "none"] as const, "none"),
     active: r.active === undefined || r.active === "" ? true : bool(r.active),
     list_url: r.list_url ?? "",
-    power: r.power ?? "",
     precon: bool(r.precon ?? ""),
   }),
   joinRequest: (r: RawRow): JoinRequest => ({
@@ -303,7 +299,7 @@ export const parse = {
     change_id: r.change_id ?? "",
     deck_id: r.deck_id ?? "",
     date: r.date ?? "",
-    kind: oneOf(r.kind, ["created", "bracket", "power", "commander", "list", "note"] as const, "note"),
+    kind: oneOf(r.kind, ["created", "bracket", "commander", "list", "note"] as const, "note"),
     summary: r.summary ?? "",
     before: r.before ?? "",
     after: r.after ?? "",

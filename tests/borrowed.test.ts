@@ -3,7 +3,7 @@ import { borrowSuggestions, splitOwnerSuffix } from "../lib/borrowed";
 import type { Deck, GameWithSeats, Player } from "../lib/schema";
 
 const deck = (id: string, owner: string, name: string, colors = "UBG", precon = false) =>
-  ({ deck_id: id, owner_player_id: owner, name, colors, bracket: "", notes: "", commander_status: "resolved", active: true, list_url: "", power: "", precon }) as Deck;
+  ({ deck_id: id, owner_player_id: owner, name, colors, bracket: "", notes: "", commander_status: "resolved", active: true, list_url: "", precon }) as Deck;
 const player = (id: string, name: string) => ({ player_id: id, display_name: name }) as Player;
 const game = (id: string, deckIds: string[], day = 1) =>
   ({ game_id: id, date: "2026-12-19", day_game_no: day, status: "approved", seats: deckIds.map((d, i) => ({ game_id: id, seat: i + 1, player_id: d.split("_")[1], deck_id: d, is_winner: i === 0 })) }) as unknown as GameWithSeats;

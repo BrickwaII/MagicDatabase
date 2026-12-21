@@ -40,7 +40,7 @@ describe("history stretches", () => {
   });
 
   it("groups same-day changes into one stretch", () => {
-    const out = stretches("d", [ch("2026-03-01"), ch("2026-03-01", "power")], [game("2026-03-05", true)]);
+    const out = stretches("d", [ch("2026-03-01"), ch("2026-03-01", "commander")], [game("2026-03-05", true)]);
     expect(out).toHaveLength(1);
     expect(out[0].changes).toHaveLength(2);
   });
