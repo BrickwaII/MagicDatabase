@@ -88,6 +88,14 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
   // owner: who the deck belongs to (the pilot unless it's borrowed); NEW_OWNER = a player not in the tracker yet, named in ownerName.
   const [newDeck, setNewDeck] = useState<{ seat: number; name: string; colors: string[]; owner: string; ownerName: string } | null>(null);
   const [askResult, setAskResult] = useState(false);
+  // Cancel always asks "Are you sure?" first, so a stray tap never throws a game away.
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  function discard() {
+    if (!confirmDiscard) return setConfirmDiscard(true);
+    if (gameId) router.push(`/games/${gameId}`);
+    else if (window.history.length > 1 && document.referrer.startsWith(window.location.origin)) router.back();
+    else router.push("/");
+  }
 
   useEffect(() => {
     if (!date) setDate(localToday());
@@ -546,7 +554,15 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
         </div>
       ) : (
         <div className="save-bar">
-          <span className="small save-status">{saveStatus}</span>
+          <span className="small save-status">{confirmDiscard ? (gameId ? "Are you sure? Your changes won't be saved." : "Are you sure? This game won't be saved.") : saveStatus}</span>
+          {confirmDiscard && (
+            <button type="button" className="quiet" onClick={() => setConfirmDiscard(false)}>
+              Keep editing
+            </button>
+          )}
+          <button type="button" className="quiet" onClick={discard} disabled={pending}>
+            {confirmDiscard ? "Yes, cancel" : "Cancel"}
+          </button>
           <button className="primary" type="submit" disabled={pending}>
             {pending ? "Saving…" : gameId ? "Save changes" : "Save game"}
           </button>

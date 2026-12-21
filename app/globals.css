@@ -838,3 +838,5 @@ details.how > div { margin-top: 6px; max-width: 75ch; }
 .deck-banner.no-art, .tile-art:not(:has(img)) { background: var(--surface-2); }
 .deck-banner.no-art .db-art { background: var(--id); }
 .tile-art:not(:has(img))::before { content: ""; position: absolute; inset: 0; background: var(--id); opacity: 0.35; }
+button.quiet { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
+button.quiet:hover { color: var(--text); }
