@@ -57,6 +57,33 @@ function Cost({ cost }: { cost: string }) {
   );
 }
 
+/** A card's picture: sideways cards (battles, rooms, split cards) turned to read; double-faced cards can show their back. */
+function CardPic({ name, card, back = false, turn = true }: { name: string; card?: CardInfo; back?: boolean; turn?: boolean }) {
+  const src = back && card?.back ? card.back : card?.image;
+  if (!src) return <div className="card-missing small">{name}</div>;
+  // eslint-disable-next-line @next/next/no-img-element
+  const img = <img src={src} alt={name} loading="lazy" />;
+  return turn && card?.sideways && !back ? <div className="sideways">{img}</div> : img;
+}
+
+/** Turn a double-faced card over. */
+function FlipButton({ on, onClick }: { on: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="flip-btn"
+      title={on ? "Show the front" : "Show the back"}
+      aria-label={on ? "Show the front" : "Show the back"}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      ⟲
+    </button>
+  );
+}
+
 function Seg<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
     <div className="seg" role="group" aria-label={label}>
@@ -97,6 +124,13 @@ export function DeckBrowser({
   const [info, setInfo] = useState<Record<string, CardInfo> | null>(null);
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
+  const [flipped, setFlipped] = useState<Set<string>>(new Set());
+  const flip = (n: string) =>
+    setFlipped((old) => {
+      const next = new Set(old);
+      if (!next.delete(n)) next.add(n);
+      return next;
+    });
   // How many card columns fit, for splitting long piles evenly.
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
@@ -157,7 +191,9 @@ export function DeckBrowser({
     !g.count
       ? g.title
       : prefs.group === "type" ? `${PLURAL[g.title] ?? g.title + "s"} (${g.count})` : prefs.group === "mv" && g.title !== "Lands" ? `Mana value ${g.title} (${g.count})` : `${g.title} (${g.count})`;
-  const preview = hover ? info?.[hover]?.image : undefined;
+  // The preview shows the card pointed at, or the commander until then.
+  const previewName = hover ?? commanders[0] ?? null;
+  const previewCard = previewName ? info?.[previewName] : undefined;
 
   return (
     <div
@@ -226,8 +262,14 @@ export function DeckBrowser({
                 ))}
               </div>
               <div className="list-preview" aria-hidden>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {preview ? <img src={preview} alt="" /> : <div className="preview-empty small muted">Point at a card to see it</div>}
+                {previewCard?.image ? (
+                  <>
+                    <CardPic name={previewName!} card={previewCard} />
+                    {previewCard.back && <CardPic name={previewName!} card={previewCard} back />}
+                  </>
+                ) : (
+                  <div className="preview-empty small muted">Point at a card to see it</div>
+                )}
               </div>
             </div>
           )}
@@ -237,10 +279,10 @@ export function DeckBrowser({
                 <h4>{heading(g)}</h4>
                 <div className="card-grid">
                   {g.rows.map((r) => (
-                    <figure key={r.name} title={r.name}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {r.card?.image ? <img src={r.card.image} alt={r.name} loading="lazy" /> : <div className="card-missing small">{r.name}</div>}
+                    <figure key={r.name} title={r.name} className={r.card?.sideways && !flipped.has(r.name) ? "wide" : ""}>
+                      <CardPic name={r.name} card={r.card} back={flipped.has(r.name)} />
                       {r.qty > 1 && <span className="qty-badge">×{r.qty}</span>}
+                      {r.card?.back && <FlipButton on={flipped.has(r.name)} onClick={() => flip(r.name)} />}
                     </figure>
                   ))}
                 </div>
@@ -260,9 +302,9 @@ export function DeckBrowser({
                         <div key={i} className="pile">
                           {pile.map((r) => (
                             <figure key={r.name} title={r.name} tabIndex={0}>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              {r.card?.image ? <img src={r.card.image} alt={r.name} loading="lazy" /> : <div className="card-missing small">{r.name}</div>}
+                              <CardPic name={r.name} card={r.card} back={flipped.has(r.name)} turn={false} />
                               {r.qty > 1 && <span className="qty-badge">×{r.qty}</span>}
+                              {r.card?.back && <FlipButton on={flipped.has(r.name)} onClick={() => flip(r.name)} />}
                             </figure>
                           ))}
                         </div>

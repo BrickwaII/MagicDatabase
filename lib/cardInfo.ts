@@ -10,6 +10,10 @@ export interface CardInfo {
   /** "{2}{W}{U}" (front face for double-faced cards). */
   cost: string;
   image?: string;
+  /** Double-faced cards: the back face's picture. */
+  back?: string;
+  /** Printed to be read sideways (battles, rooms, split and fuse cards). */
+  sideways?: boolean;
 }
 
 export const TYPE_ORDER = ["Commander", "Creature", "Planeswalker", "Battle", "Artifact", "Enchantment", "Instant", "Sorcery", "Land", "Other"] as const;
@@ -26,6 +30,8 @@ interface Raw {
   type_line?: string;
   cmc?: number;
   mana_cost?: string;
+  layout?: string;
+  keywords?: string[];
   image_uris?: { normal?: string };
   card_faces?: { name?: string; type_line?: string; mana_cost?: string; image_uris?: { normal?: string } }[];
 }
@@ -41,6 +47,9 @@ function toInfo(c: Raw): CardInfo {
     mv: c.cmc ?? 0,
     cost: c.mana_cost || f?.mana_cost || "",
     image: c.image_uris?.normal ?? f?.image_uris?.normal,
+    back: c.image_uris ? undefined : c.card_faces?.[1]?.image_uris?.normal,
+    // Split cards (rooms, fuse…) read sideways, except Aftermath ones (top half upright).
+    sideways: (c.layout === "split" && !(c.keywords ?? []).includes("Aftermath")) || /\bBattle\b/.test(f?.type_line ?? c.type_line ?? ""),
   };
 }
 
