@@ -38,12 +38,14 @@ export interface DeckTileData {
   active: boolean;
   /** On a borrower's profile: whose deck it is ("Henry"). */
   ownerName?: string;
+  /** Where the tile goes, if not the plain deck page. */
+  href?: string;
 }
 
 /** A clickable picture tile for a deck: art, name, record. */
 export function DeckTile({ d }: { d: DeckTileData }) {
   return (
-    <Link href={`/decks/${d.deck_id}`} className="deck-tile" style={{ opacity: d.active ? 1 : 0.6 }}>
+    <Link href={d.href ?? `/decks/${d.deck_id}`} className="deck-tile" style={{ opacity: d.active ? 1 : 0.6 }}>
       <DeckArt images={d.images} colors={d.colors} name={d.name} />
       <div className="deck-tile-body">
         <div className="spread" style={{ gap: 6 }}>

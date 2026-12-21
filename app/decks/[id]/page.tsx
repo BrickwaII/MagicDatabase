@@ -30,8 +30,8 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   const canEdit = canEditDeck(me, deck);
   const played = games.filter((g) => g.seats.some((s) => s.deck_id === id));
   const all = deckRecords(played, new Map([[id, deck.owner_player_id]])).get(id) ?? { games: 0, wins: 0, last: "", lastKey: "", ownerGames: 0, ownerWins: 0 };
-  // "Everyone" counts borrowers' games too; "owner" only the owner's own.
-  const ownerOnly = sp.who === "owner";
+  // Owner's own games by default; "?who=all" (from a borrower's profile) counts everyone's.
+  const ownerOnly = sp.who !== "all";
   const rec = ownerOnly ? { ...all, games: all.ownerGames, wins: all.ownerWins } : all;
   // Play rate: how often the owner picks this deck, out of all the games they played.
   const ownerTotal = games.filter((g) => g.seats.some((s) => s.player_id === deck.owner_player_id)).length;
@@ -80,11 +80,11 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
           </div>
           {borrowed.length > 0 && (
             <div className="row small" role="group" aria-label="Whose games to count">
-              <Link href={`/decks/${id}`} className={ownerOnly ? "chip" : "chip on"} scroll={false}>
-                Everyone ({all.games})
-              </Link>
-              <Link href={`/decks/${id}?who=owner`} className={ownerOnly ? "chip on" : "chip"} scroll={false}>
+              <Link href={`/decks/${id}`} className={ownerOnly ? "chip on" : "chip"} scroll={false}>
                 {owner?.display_name ?? "Owner"} only ({all.ownerGames})
+              </Link>
+              <Link href={`/decks/${id}?who=all`} className={ownerOnly ? "chip" : "chip on"} scroll={false}>
+                Everyone ({all.games})
               </Link>
             </div>
           )}

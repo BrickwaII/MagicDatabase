@@ -73,6 +73,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
       lastAgo: ago(r.last),
       active: true,
       ownerName: names.players.get(d.owner_player_id)?.display_name ?? d.owner_player_id,
+      href: `/decks/${deckId}?who=all`,
     };
   });
   return (
