@@ -116,10 +116,12 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
               <div className="big">{ownerTotal ? `${Math.round((all.ownerGames / ownerTotal) * 100)}%` : "—"}</div>
               <div className="small muted">play rate</div>
             </div>
-            <div>
-              <div className="big">{deck.bracket || "—"}</div>
-              <div className="small muted">bracket</div>
-            </div>
+            {deck.bracket && (
+              <div>
+                <div className="big">{deck.bracket}</div>
+                <div className="small muted">bracket</div>
+              </div>
+            )}
           </div>
           <div className="small muted">
             Last played: {rec.last ? `${formatDate(rec.last)} (${ago(rec.last)})` : "never"}

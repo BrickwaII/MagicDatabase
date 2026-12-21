@@ -114,6 +114,15 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
 
   const takenIds = new Set(seats.map((s) => s.player_id).filter((id) => id && id !== GUEST_PLAYER_ID));
   const hasWinner = seats.some((s) => s.is_winner);
+  // One line next to Save: what's missing, or who won.
+  const winnerSeat = seats.find((s) => s.is_winner);
+  const saveStatus = (() => {
+    if (seats.filter((s) => s.player_id).length < 2) return "Add the players";
+    if (!winnerSeat) return "Pick a winner";
+    const who = winnerSeat.player_id === GUEST_PLAYER_ID ? "Guest" : players.find((p) => p.player_id === winnerSeat.player_id)?.display_name ?? "";
+    const deck = decks.find((d) => d.deck_id === winnerSeat.deck_id)?.name ?? winnerSeat.guest_deck ?? "";
+    return `${who} won${deck ? ` with ${deck}` : ""}`;
+  })();
 
   function addPlayer() {
     if (!newPlayer) return;
@@ -206,7 +215,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
             const guest = s.player_id === GUEST_PLAYER_ID;
             return (
               <div key={i}>
-                <div className="seat-edit">
+                <div className={`seat-edit${s.is_winner ? " won" : ""}`}>
                   <strong className="muted n">{i + 1}</strong>
                   <select
                     className="player"
@@ -473,9 +482,10 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
           </div>
         </div>
       ) : (
-        <div className="row">
+        <div className="save-bar">
+          <span className="small save-status">{saveStatus}</span>
           <button className="primary" type="submit" disabled={pending}>
-            {pending ? "Saving…" : gameId ? "Save changes" : "Submit game"}
+            {pending ? "Saving…" : gameId ? "Save changes" : "Save game"}
           </button>
         </div>
       )}

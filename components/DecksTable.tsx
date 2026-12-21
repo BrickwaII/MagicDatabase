@@ -122,6 +122,7 @@ export function DecksTable({
   const byWin = sort?.key === "winRate";
   // Sorting by win %: decks with fewer than minGames games go after the rest.
   const enough = (d: DeckRow) => !byWin || d.games >= minGames;
+  const anyBracket = rows.some((d) => d.bracket);
   const sorted = useMemo(() => {
     if (!sort) return rows;
     const dir = sort.desc ? -1 : 1;
@@ -179,11 +180,10 @@ export function DecksTable({
               {header("colors", "Colors")}
               {showOwner && header("owner", "Owner")}
               {header("commander", "Commander", false, "opt")}
-              {header("bracket", "Bracket", true, "opt")}
+              {anyBracket && header("bracket", "Bracket", true, "opt")}
               {header("games", <><span className="hide-phone"># of </span>Games</>, true)}
               {header("winRate", "Win %", true)}
               {header("last", "Last played", false, "opt")}
-              <th className="opt" />
             </tr>
           </thead>
           <tbody>
@@ -212,18 +212,13 @@ export function DecksTable({
                     <span className="badge pending"> unlinked</span>
                   )}
                 </td>
-                <td className="num opt">{d.bracket || "—"}</td>
+                {anyBracket && <td className="num opt">{d.bracket || "—"}</td>}
                 <td className="num">{d.games}</td>
                 <td className="num">
                   {d.games ? `${Math.round((d.wins / d.games) * 100)}%` : "—"}
                 </td>
                 <td className="small opt" title={d.last}>
                   {d.last ? d.lastAgo : <span className="muted">never</span>}
-                </td>
-                <td className="opt">
-                  {d.canEdit && (
-                    <Link href={`/decks/${d.deck_id}/edit`}>Edit</Link>
-                  )}
                 </td>
               </tr>
             ))}

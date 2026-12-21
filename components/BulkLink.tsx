@@ -115,9 +115,11 @@ export function BulkLink({ decks }: { decks: UnlinkedDeck[] }) {
   return (
     <div className="stack">
       <div className="row">
-        <button className="primary" type="button" disabled={pending || ready.length === 0} onClick={linkAll}>
-          {pending ? "Linking…" : `Link ${ready.length} ticked deck${ready.length === 1 ? "" : "s"}`}
-        </button>
+        {(pending || ready.length > 0) && (
+          <button className="primary" type="button" disabled={pending} onClick={linkAll}>
+            {pending ? "Linking…" : `Link ${ready.length} ticked deck${ready.length === 1 ? "" : "s"}`}
+          </button>
+        )}
         <span className="small muted">Ticked automatically when exactly one result fits the deck&apos;s colours. Click another picture to choose it instead.</span>
       </div>
       {message && <div className="notice">{message}</div>}

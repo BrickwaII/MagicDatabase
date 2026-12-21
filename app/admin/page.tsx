@@ -53,7 +53,7 @@ function PlayerRow({ p }: { p?: Player }) {
       <label className="row small" style={{ gap: 3 }}>
         <input type="checkbox" name="active" defaultChecked={p ? p.active : true} /> Active
       </label>
-      <button type="submit" className={p ? "small" : "small primary"}>
+      <button type="submit" className="small">
         {p ? "Save" : "Add player"}
       </button>
     </form>
@@ -140,7 +140,7 @@ function LookupList({ tab, title, items }: { tab: "WinConditions" | "Rules"; tit
       <form action={saveLookupAction} className="row" style={{ marginTop: 10 }}>
         <input type="hidden" name="tab" value={tab} />
         <input name="name" placeholder="New…" required style={{ flex: 1 }} />
-        <button type="submit" className="primary">
+        <button type="submit">
           Add
         </button>
       </form>

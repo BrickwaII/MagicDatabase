@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { approveGameAction, deleteGameAction, rejectGameAction } from "@/app/actions";
 import { Comments } from "@/components/Comments";
-import { GameCard } from "@/components/GameCard";
+import { GameCard, formatDate, resultLine } from "@/components/GameCard";
 import { GameForm } from "@/components/GameForm";
 import { deckImages } from "@/lib/deckView";
 import { commanderNames } from "@/lib/names";
@@ -63,14 +63,22 @@ export default async function GamePage({
   return (
     <div className="stack">
       <div className="spread">
-        <h1>Game</h1>
+        <div>
+          <h1 style={{ marginBottom: 2 }}>
+            {formatDate(game.date)} · Game {game.day_game_no}{" "}
+            <span className={`badge ${game.status}`} style={{ verticalAlign: "middle" }}>
+              {game.status}
+            </span>
+          </h1>
+          {resultLine(game, names) && <div className="muted">{resultLine(game, names)}</div>}
+        </div>
         {editable && (
           <a className="btn" href={`/games/${id}?edit=1`}>
             Edit
           </a>
         )}
       </div>
-      <GameCard game={game} names={names} images={deckImages(allCmds)} canEdit={editable} />
+      <GameCard game={game} names={names} images={deckImages(allCmds)} canEdit={editable} header={false} />
       <p className="small muted">
         Submitted by {names.players.get(game.submitted_by)?.display_name ?? game.submitted_by}
         {game.approved_by && <> · approved by {names.players.get(game.approved_by)?.display_name ?? game.approved_by}</>}

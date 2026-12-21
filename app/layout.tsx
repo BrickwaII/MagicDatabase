@@ -7,6 +7,7 @@ import { listFeedback, listJoinRequests, listGames } from "@/lib/data";
 import { isAdmin } from "@/lib/permissions";
 import { SignOutButton } from "@/components/AuthButtons";
 import { MobileMenu } from "@/components/MobileMenu";
+import { NavLink } from "@/components/NavLink";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Commander Tracker", description: "Our Commander games, decks and stats" };
@@ -40,29 +41,29 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {me && (
               <MobileMenu badge={pending + newFeedback + joining}>
                 <nav className="nav">
-                  <Link href="/games/new">Log game</Link>
-                  <Link href="/games">Games</Link>
-                  <Link href="/decks">Decks</Link>
-                  <Link href="/players">Players</Link>
-                  <Link href="/stats">Stats</Link>
+                  <NavLink href="/games/new">Log game</NavLink>
+                  <NavLink href="/games">Games</NavLink>
+                  <NavLink href="/decks">Decks</NavLink>
+                  <NavLink href="/players">Players</NavLink>
+                  <NavLink href="/stats">Stats</NavLink>
                   {reviewOpen() && (
-                    <Link href="/review" className="review-link">
+                    <NavLink href="/review" className="review-link">
                       {REVIEW_YEAR} in Review
-                    </Link>
+                    </NavLink>
                   )}
                   {admin && (
-                    <Link href="/queue">
+                    <NavLink href="/queue">
                       Queue{pending > 0 && <span className="badge count">{pending}</span>}
-                    </Link>
+                    </NavLink>
                   )}
-                  <Link href="/guests">Guests</Link>
-                  <Link href="/feedback">
+                  <NavLink href="/guests">Guests</NavLink>
+                  <NavLink href="/feedback">
                     Feedback{newFeedback > 0 && <span className="badge count">{newFeedback}</span>}
-                  </Link>
+                  </NavLink>
                   {admin && (
-                    <Link href="/admin#join-requests" title={joining ? `${joining} waiting to join` : undefined}>
+                    <NavLink href="/admin#join-requests" title={joining ? `${joining} waiting to join` : undefined}>
                       Admin{joining > 0 && <span className="badge count">{joining}</span>}
-                    </Link>
+                    </NavLink>
                   )}
                 </nav>
                 <div className="who">

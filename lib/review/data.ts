@@ -1,4 +1,5 @@
 // A player's year in review: the numbers lib/review/template.html draws from.
+import { splitOwnerSuffix } from "../borrowed";
 import fs from "node:fs";
 import path from "node:path";
 import { GUEST_PLAYER_ID, type Deck, type DeckCommander, type GameWithSeats, type Player } from "../schema";
@@ -18,7 +19,7 @@ export interface ReviewData {
   /** [date, index into decks, won 1/0], in play order. */
   games: [string, number, number][];
   /** n: name, k: colors, own: owner's name when borrowed. */
-  decks: { n: string; k: string; own: string }[];
+  decks: { n: string; k: string; own: string; none?: boolean }[];
   commanders: number;
   rivals: [string, number][];
   guestGames: number;
@@ -50,8 +51,11 @@ export function reviewData(
     if (!deckIdx.has(seat.deck_id)) {
       const d = deckById.get(seat.deck_id);
       deckIdx.set(seat.deck_id, deckList.length);
-      const owner = d && d.owner_player_id !== playerId ? (pname.get(d.owner_player_id) ?? "") : "";
-      deckList.push({ n: d?.name ?? seat.deck_id, k: key(d?.colors ?? ""), own: owner });
+      // Borrowed: someone else's deck, or one filed as the player's own with the owner in brackets ("Kosei (Steve)").
+      const named = splitOwnerSuffix(d?.name ?? "");
+      const lender = named.owner ? players.find((p) => p.display_name.toLowerCase() === named.owner.toLowerCase() && p.player_id !== playerId) : undefined;
+      const owner = d && d.owner_player_id !== playerId ? (pname.get(d.owner_player_id) ?? "") : (lender?.display_name ?? "");
+      deckList.push({ n: lender ? named.base : (d?.name ?? (seat.deck_id || "Deck not recorded")), ...(seat.deck_id ? {} : { none: true }), k: key(d?.colors ?? ""), own: owner });
     }
     return [g.date, deckIdx.get(seat.deck_id)!, seat.is_winner ? 1 : 0];
   });

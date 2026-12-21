@@ -12,11 +12,22 @@ export interface Names {
   rules: Map<string, Lookup>;
 }
 
-export function formatDate(iso: string) {
-  const d = new Date(`${iso}T12:00:00`);
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+/** "Sat, Dec 19" this year, "Sat, Dec 19, 2025" for other years. */
+export function formatDate(iso: string, today = new Date()) {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  const year = d.getFullYear() !== today.getFullYear();
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
+}
+
+/** "Jeff won with Yarok", "Draw", "Unfinished". */
+export function resultLine(game: GameWithSeats, names: Names) {
+  if (game.result === "draw") return "Draw";
+  if (game.result === "unfinished") return "Unfinished";
+  const w = game.seats.find((s) => s.is_winner);
+  if (!w) return "";
+  const deck = w.deck_id ? names.decks.get(w.deck_id)?.name : w.guest_deck;
+  return `${playerName(names, w.player_id)} won${deck ? ` with ${deck}` : ""}`;
 }
 
 export function playerName(names: Names, id: string) {
@@ -33,6 +44,7 @@ export function GameCard({
   showStatus = true,
   images,
   canEdit = false,
+  header = true,
 }: {
   game: GameWithSeats;
   names: Names;
@@ -40,10 +52,13 @@ export function GameCard({
   images?: Map<string, string[]>;
   /** Show an Edit link next to the notes. */
   canEdit?: boolean;
+  /** The date line (off on the game's own page, which has it as its title). */
+  header?: boolean;
 }) {
   const resultLabel = game.result === "draw" ? "Draw" : game.result === "unfinished" ? "Unfinished" : null;
   return (
     <div className="card game" id={game.game_id}>
+      {header && (
       <div className="spread">
         <Link href={`/games/${game.game_id}`}>
           <strong>{formatDate(game.date)}</strong> · Game {game.day_game_no}
@@ -53,6 +68,7 @@ export function GameCard({
           {showStatus && <span className={`badge ${game.status}`}>{game.status}</span>}
         </span>
       </div>
+      )}
       {images ? (
         <SeatCards game={game} names={names} images={images} />
       ) : (
@@ -86,36 +102,61 @@ export function GameCard({
       </div>
       )}
       {images ? (
+        <>
+        {(game.brackets.length > 0 || game.win_conditions.length > 0 || game.additional_rules.length > 0 || game.notes) && (
         <dl className="game-details">
-          <dt>Brackets</dt>
-          <dd>{game.brackets.length ? game.brackets.join(", ") : <span className="muted">not set</span>}</dd>
-          {game.result === "won" && (
+          {game.brackets.length > 0 && (
+            <>
+              <dt>Brackets</dt>
+              <dd>{game.brackets.join(", ")}</dd>
+            </>
+          )}
+          {game.result === "won" && game.win_conditions.length > 0 && (
             <>
               <dt>Win condition</dt>
-              <dd>
-                {game.win_conditions.length ? (
-                  game.win_conditions.map((w) => names.winConditions.get(w)?.name ?? w).join(", ")
-                ) : (
-                  <span className="muted">not recorded</span>
+              <dd>{game.win_conditions.map((w) => names.winConditions.get(w)?.name ?? w).join(", ")}</dd>
+            </>
+          )}
+          {game.additional_rules.length > 0 && (
+            <>
+              <dt>Additional rules</dt>
+              <dd>{game.additional_rules.map((r) => names.rules.get(r)?.name ?? r).join(", ")}</dd>
+            </>
+          )}
+          {game.notes && (
+            <>
+              <dt>Notes</dt>
+              <dd style={{ whiteSpace: "pre-wrap" }}>
+                {game.notes}
+                {canEdit && (
+                  <>
+                    {" "}
+                    <Link href={`/games/${game.game_id}?edit=1#notes`} className="small">
+                      Edit
+                    </Link>
+                  </>
                 )}
               </dd>
             </>
           )}
-          <dt>Additional rules</dt>
-          <dd>{game.additional_rules.length ? game.additional_rules.map((r) => names.rules.get(r)?.name ?? r).join(", ") : <span className="muted">none</span>}</dd>
-          <dt>Notes</dt>
-          <dd style={{ whiteSpace: "pre-wrap" }}>
-            {game.notes || <span className="muted">none</span>}
-            {canEdit && (
-              <>
-                {" "}
-                <Link href={`/games/${game.game_id}?edit=1#notes`} className="small">
-                  Edit
-                </Link>
-              </>
-            )}
-          </dd>
         </dl>
+        )}
+        {canEdit && (!game.brackets.length || (game.result === "won" && !game.win_conditions.length) || !game.notes) && (
+          <Link href={`/games/${game.game_id}?edit=1`} className="small">
+            + Add details
+            {[
+              !game.brackets.length && "brackets",
+              game.result === "won" && !game.win_conditions.length && "win condition",
+              !game.additional_rules.length && "rules",
+              !game.notes && "notes",
+            ]
+              .filter(Boolean)
+              .join(", ")
+              .replace(/^/, " (")
+              .replace(/$/, ")")}
+          </Link>
+        )}
+        </>
       ) : (
       <>
       <div className="small muted">

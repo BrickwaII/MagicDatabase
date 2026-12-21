@@ -60,7 +60,7 @@ export function Comments({
         <Target ctx={ctx} />
         <textarea name="body" rows={3} maxLength={2000} required placeholder={placeholder} />
         <div>
-          <button type="submit" className="primary">
+          <button type="submit">
             Post
           </button>
         </div>

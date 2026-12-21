@@ -114,8 +114,8 @@ footer p{opacity:.8}
    </div>
   </div>
   <div class="cols">
-   <div>
-    <h3>Newest decks</h3>
+   <div id="newBox">
+    <h3>New to the tracker</h3>
     <div class="rows" id="newDecks"></div>
    </div>
    <div id="benchBox">
@@ -223,6 +223,8 @@ const maxDay=Math.max(...Object.values(perDay));const busyDays=Object.keys(perDa
 const fun=[fact(`${WD[topWd]}s`,`Your game day: ${wd[topWd]} of your ${total} games were on a ${WD[topWd]}.`)];
 if(bestRun>1)fun.push(fact(`${bestRun} wins in a row`,`Your longest win streak, ${from===to?'on '+day(from):day(from)+' to '+day(to)}.`));
 fun.push(fact(`${maxDay} games in a day`,`Your busiest day${busyDays.length>1?'s':''}: ${busyDays.length>2?busyDays.length+' days, most recently '+day(busyDays.at(-1)):busyDays.map(day).join(' and ')}.`));
+const borrowed=deckStats.filter(d=>d.own&&d.g);
+if(borrowed.length){const lenders=[...new Set(borrowed.map(d=>d.own))];fun.push(fact(`${plural(borrowed.length,'deck')} borrowed`,`You played ${borrowed.length===1?'a deck':'decks'} from ${lenders.length>2?lenders.slice(0,-1).join(', ')+' and '+lenders.at(-1):lenders.join(' and ')}: ${borrowed.reduce((n,d)=>n+d.g,0)} games, ${borrowed.reduce((n,d)=>n+d.w,0)} wins.`))}
 $('fun').innerHTML=fun.join('');
 
 // decks
@@ -236,8 +238,9 @@ let min=total>=50?5:3,cand=[];
 while(min>=2){cand=deckStats.filter(d=>d.g>=min);if(cand.length>=3)break;min--}
 cand.sort((a,b)=>b.w/b.g-a.w/a.g||b.g-a.g);
 if(wins&&cand.length){$('hBest').textContent=`Best win rate (${min}+ games)`;$('bestDecks').innerHTML=cand.slice(0,4).map(d=>row(dname(d),[[d.w/d.g,'var(--hot)']],1,pct(d.w,d.g),`${rec(d)} in ${d.g} games`)).join('')}else $('bestBox').hidden=true;
-const newest=[...deckStats].sort((a,b)=>b.first.localeCompare(a.first)).slice(0,4);
-$('newDecks').innerHTML=newest.map(d=>row(dname(d),[[d.w,DK],[d.g-d.w,LT]],fav.g,rec(d),`first played ${day(d.first)}`)).join('');
+// Your own decks by their first tracked game. Tracking began this year, so these may be old decks.
+const newest=deckStats.filter(d=>!d.own&&!d.none&&d.first).sort((a,b)=>b.first.localeCompare(a.first)).slice(0,4);
+if(newest.length)$('newDecks').innerHTML=newest.map(d=>row(dname(d),[[d.w,DK],[d.g-d.w,LT]],fav.g,rec(d),`first tracked ${day(d.first)}`)).join('');else $('newBox').hidden=true;
 if(DATA.benched.length)$('bench').textContent=`${DATA.benched.length===1?'One of your decks':DATA.benched.length+' of your decks'} sat out the year: ${DATA.benched.join(', ')}.`;else $('benchBox').hidden=true;
 
 // colors
