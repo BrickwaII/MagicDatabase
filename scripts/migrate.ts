@@ -2,6 +2,8 @@
 //
 //   npm run migrate                      dry run: read, transform, write migration-report.md
 //   npm run migrate -- --write           also write the new spreadsheet (SPREADSHEET_ID / local store)
+//   npm run migrate -- --write --new-games-only --no-scryfall
+//                                        only add games the new sheet doesn't have yet (keeps all edits)
 //   npm run migrate -- --csv-dir ./old   read CSV exports (Games.csv, Decks.csv, ...) instead of the API
 //   npm run migrate -- --no-scryfall     skip commander lookups
 //   npm run migrate -- --carry-brackets  copy the last typed bracket into later games (as the old sheet's stats do)
@@ -264,6 +266,33 @@ async function main() {
     wcs: (await store.getRows("WinConditions")).map((r) => parse.lookup(r.data)),
     rules: (await store.getRows("Rules")).map((r) => parse.lookup(r.data)),
   };
+  if (flag("--new-games-only")) {
+    // Add only old-sheet games the new sheet doesn't have yet, plus any players,
+    // decks and commanders they need. Everything already there (edits, guest
+    // assignments, pictures, history) is left alone.
+    const have = new Set(current.games.map((g) => g.game_id));
+    const games = res.games.filter((g) => !have.has(g.game_id));
+    const ids = new Set(games.map((g) => g.game_id));
+    const seats = res.seats.filter((s) => ids.has(s.game_id));
+    const players = res.players.filter((p) => seats.some((s) => s.player_id === p.player_id) && !current.players.some((c) => c.player_id === p.player_id));
+    const decks = res.decks.filter((d) => seats.some((s) => s.deck_id === d.deck_id) && !current.decks.some((c) => c.deck_id === d.deck_id));
+    const cmds = res.deckCommanders.filter((c) => decks.some((d) => d.deck_id === c.deck_id));
+    if (decks.length) console.log(`Linking ${await resolveCommanders({ ...res, decks, deckCommanders: cmds })} of ${decks.length} new decks through Scryfall.`);
+    for (const g of games) console.log(`  + ${g.date} game ${g.day_game_no}`);
+    for (const p of players) console.log(`  + player ${p.display_name}`);
+    for (const d of decks) console.log(`  + deck ${d.name} (${d.owner_player_id}, ${d.commander_status})`);
+    if (games.length === 0) return console.log("No new games.");
+    await store.appendRows("Players", players.map(serialize.player));
+    await store.appendRows("Decks", decks.map(serialize.deck));
+    await store.appendRows("DeckCommanders", cmds.map(serialize.deckCommander));
+    await store.appendRows("Games", games.map(serialize.game));
+    await store.appendRows("GameSeats", seats.map(serialize.seat));
+    await store.appendRows("AuditLog", [
+      { timestamp: new Date().toISOString(), user: "import", entity: "migration", entity_id: "", action: "import-new", before: "", after: JSON.stringify({ games: games.length, players: players.length, decks: decks.length }) },
+    ]);
+    return console.log(`Added ${games.length} games, ${players.length} players, ${decks.length} decks.`);
+  }
+
   const appGames = current.games.filter((g) => !g.game_id.startsWith("m_"));
   if (appGames.length && !flag("--force")) {
     throw new Error(
