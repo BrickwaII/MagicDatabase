@@ -1,3 +1,4 @@
+import { colorName } from "@/lib/colors";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeckArt } from "@/components/DeckArt";
@@ -49,6 +50,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
           <div>
             <h1 style={{ marginBottom: 4 }}>
               {deck.name} <Pips colors={deck.colors} />
+              {colorName(deck.colors) && <span className="color-name">{colorName(deck.colors)}</span>}
             </h1>
             <div className="muted">
               <Link href={`/players/${deck.owner_player_id}`}>{owner?.display_name ?? deck.owner_player_id}</Link>&apos;s deck

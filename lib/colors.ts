@@ -27,3 +27,29 @@ export function colorRank(colors: string): number {
 export function colorSequence(colors: string): string {
   return byKey.get(key(colors))?.seq ?? key(colors);
 }
+
+const NAMES: Record<string, string> = {
+  C: "Colorless",
+  W: "White", U: "Blue", B: "Black", R: "Red", G: "Green",
+  WU: "Azorius", UB: "Dimir", BR: "Rakdos", RG: "Gruul", GW: "Selesnya",
+  WB: "Orzhov", UR: "Izzet", BG: "Golgari", RW: "Boros", GU: "Simic",
+  WUB: "Esper", UBR: "Grixis", BRG: "Jund", RGW: "Naya", GWU: "Bant",
+  WBG: "Abzan", URW: "Jeskai", BGU: "Sultai", RWB: "Mardu", GUR: "Temur",
+  WUBRG: "Five colors",
+};
+const FULL: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+
+/**
+ * The name players use: "Sultai", "Colorless", "Five colors". Four-colour decks
+ * have no name the group likes, so they get "" (see colorLabel for a description).
+ */
+export function colorName(colors: string): string {
+  return NAMES[colorSequence(colors)] ?? "";
+}
+
+/** For hover text and screen readers: the name, or "Four colors (no white)". */
+export function colorLabel(colors: string): string {
+  const k = key(colors);
+  if (k.length === 4) return `Four colors (no ${FULL["WUBRG".split("").find((c) => !k.includes(c))!]})`;
+  return colorName(colors) || k;
+}

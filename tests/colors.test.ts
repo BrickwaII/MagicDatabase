@@ -39,3 +39,20 @@ describe("profile picture framing", () => {
     expect(parseCrop(cropToString({ x: 30, y: 20, zoom: 1.5 }))).toEqual({ x: 30, y: 20, zoom: 1.5 });
   });
 });
+
+describe("colour names", () => {
+  it("names guilds, shards, wedges, colorless and five colours, in any letter order", async () => {
+    const { colorName, colorLabel } = await import("@/lib/colors");
+    expect(colorName("UBG")).toBe("Sultai");
+    expect(colorName("GBU")).toBe("Sultai");
+    expect(colorName("WU")).toBe("Azorius");
+    expect(colorName("RG")).toBe("Gruul");
+    expect(colorName("WUB")).toBe("Esper");
+    expect(colorName("")).toBe("Colorless");
+    expect(colorName("C")).toBe("Colorless");
+    expect(colorName("WUBRG")).toBe("Five colors");
+    expect(colorName("R")).toBe("Red");
+    expect(colorName("UBRG")).toBe("");
+    expect(colorLabel("UBRG")).toBe("Four colors (no white)");
+  });
+});
