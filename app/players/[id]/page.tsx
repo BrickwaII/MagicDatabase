@@ -35,7 +35,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   ).length;
 
   const tiles: DeckTileData[] = decks.map((d) => {
-    const r = records.get(d.deck_id) ?? { games: 0, wins: 0, last: "" };
+    const r = records.get(d.deck_id) ?? { games: 0, wins: 0, last: "", lastKey: "" };
     return {
       ...d,
       images: images.get(d.deck_id) ?? [],

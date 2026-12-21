@@ -70,6 +70,8 @@ export interface DeckStat {
   wins: number;
   winRate: number;
   lastPlayed: string;
+  /** Date and game number ("2026-12-19#008"), for sorting games on the same day. */
+  lastKey: string;
 }
 
 /** Per deck, per pilot (a borrowed deck shows up once per player). */
@@ -87,10 +89,15 @@ export function deckStats(games: GameWithSeats[], filter: StatsFilter = {}): Dec
         wins: 0,
         winRate: 0,
         lastPlayed: "",
+        lastKey: "",
       };
       st.games++;
       if (s.is_winner) st.wins++;
-      if (g.date > st.lastPlayed) st.lastPlayed = g.date;
+      const k = `${g.date}#${String(g.day_game_no).padStart(3, "0")}`;
+      if (k > st.lastKey) {
+        st.lastKey = k;
+        st.lastPlayed = g.date;
+      }
       map.set(key, st);
     }
   }

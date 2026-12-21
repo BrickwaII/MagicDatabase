@@ -8,7 +8,7 @@ type Key = "games" | "last" | "winRate" | "colors" | "name";
 const winRate = (d: DeckTileData) => (d.games ? d.wins / d.games : -1);
 const compare: Record<Key, (a: DeckTileData, b: DeckTileData) => number> = {
   games: (a, b) => a.games - b.games,
-  last: (a, b) => a.last.localeCompare(b.last), // "" (never played) first
+  last: (a, b) => a.lastKey.localeCompare(b.lastKey), // "" (never played) first; same day → game number
   winRate: (a, b) => winRate(a) - winRate(b),
   colors: (a, b) => colorRank(a.colors) - colorRank(b.colors),
   name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),

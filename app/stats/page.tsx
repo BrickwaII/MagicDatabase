@@ -241,7 +241,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
         pct(s.winRate),
         s.lastPlayed,
       ],
-      sort: [d?.name ?? s.deck_id, d ? colorRank(d.colors) : 99, name(s.player_id), s.games, s.wins, s.winRate, s.lastPlayed],
+      sort: [d?.name ?? s.deck_id, d ? colorRank(d.colors) : 99, name(s.player_id), s.games, s.wins, s.winRate, s.lastKey],
     };
   });
 

@@ -29,6 +29,8 @@ export interface DeckTileData {
   games: number;
   wins: number;
   last: string;
+  /** Date and game number, for sorting games on the same day. */
+  lastKey: string;
   lastAgo: string;
   active: boolean;
 }

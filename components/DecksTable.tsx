@@ -20,6 +20,8 @@ export interface DeckRow {
   /** ISO date last played ("" = never), and how long ago in words. */
   last: string;
   lastAgo: string;
+  /** Date and game number, for sorting games on the same day. */
+  lastKey: string;
   active: boolean;
   canEdit: boolean;
 }
@@ -47,7 +49,7 @@ const compare: Record<SortKey, (a: DeckRow, b: DeckRow) => number> = {
   games: (a, b) => a.games - b.games,
   winRate: (a, b) => winRate(a) - winRate(b),
   // "" (never played) sorts before every date, so the first click puts never-played, then longest-ago, on top.
-  last: (a, b) => a.last.localeCompare(b.last),
+  last: (a, b) => a.lastKey.localeCompare(b.lastKey),
 };
 // The first click on a number column shows the biggest first; on the others, A→Z / colour order.
 const descFirst: SortKey[] = ["games", "winRate"];

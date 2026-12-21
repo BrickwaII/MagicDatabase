@@ -41,6 +41,7 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     wins: totals.get(d.deck_id)?.wins ?? 0,
     last: records.get(d.deck_id)?.last ?? "",
     lastAgo: ago(records.get(d.deck_id)?.last ?? ""),
+    lastKey: records.get(d.deck_id)?.lastKey ?? "",
     active: d.active,
     canEdit: canEditDeck(me, d),
   }));
