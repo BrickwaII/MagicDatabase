@@ -207,6 +207,8 @@ So the old stats use the carried-forward brackets and rules.
 
 ## 7. Production setup checklist (Henry does these; it needs his logins)
 
+**See HOSTING.md for the full, current step-by-step guide** (it also copies the local data into the sheet with `scripts/copy-local-to-sheet.ts` instead of re-importing). The list below is the short version.
+
 1. Google Cloud: create a project and enable the **Google Sheets API**.
 2. Create a **service account** and download its JSON key. Never commit it (`service-account*.json` is gitignored).
 3. Create the **new, empty** spreadsheet and share it as **Editor** with the service account's email. The ID is the part of the URL between `/d/` and `/edit`.
