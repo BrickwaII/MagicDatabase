@@ -110,7 +110,19 @@ export function cleanDeckUrl(raw: string): string {
   return t;
 }
 
+export interface ArchidektCommander {
+  name: string;
+  oracle_id: string;
+  /** The printing on the deck (Scryfall card id) and its picture. */
+  scryfall_id: string;
+  image: string;
+  /** WUBRG letters. */
+  identity: string;
+}
+
 export interface ArchidektDeck {
+  name: string;
+  commanders: ArchidektCommander[];
   cards: CardCounts;
   maybe: CardCounts;
   bracket: string;
@@ -118,10 +130,16 @@ export interface ArchidektDeck {
 }
 
 interface RawArchidekt {
+  name?: string;
   edhBracket?: number | null;
   updatedAt?: string;
   categories?: { name: string; includedInDeck: boolean }[];
-  cards?: { quantity: number; categories?: string[] | null; deletedAt?: string | null; card?: { oracleCard?: { name?: string } } }[];
+  cards?: {
+    quantity: number;
+    categories?: string[] | null;
+    deletedAt?: string | null;
+    card?: { uid?: string; oracleCard?: { name?: string; uid?: string; colorIdentity?: string[] } };
+  }[];
 }
 
 /** Reads a public Archidekt deck (its public API): the deck, and its Maybeboard category apart. Other not-in-deck categories are left out. */
@@ -130,15 +148,30 @@ export async function fetchArchidekt(id: string): Promise<ArchidektDeck> {
   if (res.status === 404) throw new Error("Archidekt can't find that deck (is it private?)");
   if (!res.ok) throw new Error(`Archidekt error ${res.status}`);
   const body = (await res.json()) as RawArchidekt;
-  const excluded = new Set((body.categories ?? []).filter((c) => !c.includedInDeck).map((c) => c.name));
+  // Not in the deck: categories marked so, and any "Sideboard" (some players keep one inside the deck).
+  const excluded = new Set((body.categories ?? []).filter((c) => !c.includedInDeck || /sideboard/i.test(c.name)).map((c) => c.name));
   const cards: CardCounts = new Map();
   const maybe: CardCounts = new Map();
+  const commanders: ArchidektCommander[] = [];
+  const LETTER: Record<string, string> = { White: "W", Blue: "U", Black: "B", Red: "R", Green: "G" };
   for (const c of body.cards ?? []) {
+    const o = c.card?.oracleCard;
+    if (!c.deletedAt && o?.name && (c.categories ?? []).includes("Commander")) {
+      const id = c.card?.uid ?? "";
+      commanders.push({
+        name: o.name,
+        oracle_id: o.uid ?? "",
+        scryfall_id: id,
+        image: id ? `https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg` : "",
+        identity: (o.colorIdentity ?? []).map((x) => LETTER[x] ?? "").join(""),
+      });
+      continue;
+    }
     const name = c.card?.oracleCard?.name;
     if (!name || c.deletedAt) continue;
     const cats = c.categories ?? [];
     const into = cats.some((cat) => excluded.has(cat)) ? (cats.some((cat) => /maybe/i.test(cat)) ? maybe : null) : cards;
     if (into) into.set(name, (into.get(name) ?? 0) + (c.quantity || 1));
   }
-  return { cards, maybe, bracket: body.edhBracket ? String(body.edhBracket) : "", updatedAt: body.updatedAt ?? "" };
+  return { name: body.name ?? "", commanders, cards, maybe, bracket: body.edhBracket ? String(body.edhBracket) : "", updatedAt: body.updatedAt ?? "" };
 }

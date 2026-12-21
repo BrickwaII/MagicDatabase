@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { deleteDeckAction, saveDeck } from "@/app/actions";
+import { deleteDeckAction, previewDeckLinkAction, saveDeck } from "@/app/actions";
 import { BRACKETS, COLOR_ORDER, type DeckCommander, type Player } from "@/lib/schema";
 import {
   byOracleId,
@@ -312,6 +312,8 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [listUrl, setListUrl] = useState(initial?.list_url ?? "");
   const [brandNew, setBrandNew] = useState(false);
+  const [linkText, setLinkText] = useState("");
+  const [linkNote, setLinkNote] = useState("");
   const [precon, setPrecon] = useState(!!initial?.precon);
   const [active, setActive] = useState(initial?.active ?? true);
   const [manualColors, setManualColors] = useState(initial?.colors ?? "");
@@ -405,8 +407,65 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
     });
   }
 
+  async function fromLink() {
+    setLinkNote("");
+    const res = await previewDeckLinkAction(linkText);
+    if (!res.ok) return setLinkNote(res.error);
+    setListUrl(res.url);
+    if (res.source === "moxfield")
+      return setLinkNote("Moxfield doesn't let other sites read its decks, so pick the commander below. The link is saved with the deck.");
+    if ((BRACKETS as readonly string[]).includes(res.bracket)) setBracket(res.bracket);
+    const short = (n: string) => n.split(",")[0].split(" // ")[0].trim();
+    if (!name.trim() && res.commanders.length) setName(res.commanders.map((c) => short(c.name)).join("/"));
+    const slots = await Promise.all(
+      res.commanders.slice(0, 2).map(async (c) => {
+        const card = c.oracle_id ? await byOracleId(c.oracle_id).catch(() => null) : null;
+        return card ? { ...fromCard(card, ""), scryfall_id: c.scryfall_id || card.id, image: c.image || card.imageNormal || "" } : { ...emptySlot, typed: c.name };
+      }),
+    );
+    if (slots[0]) setFirst(slots[0]);
+    if (slots[1]) {
+      setSecond(slots[1]);
+      setShowSecond(true);
+    }
+    setLinkNote(
+      res.commanders.length
+        ? `Filled in from Archidekt: ${res.commanders.map((c) => c.name).join(" + ")}${res.bracket ? `, bracket ${res.bracket}` : ""}. Its list is saved when you add the deck.`
+        : "Archidekt has no Commander category on that deck, so pick the commander below.",
+    );
+  }
+
   return (
     <form className="stack" onSubmit={submit}>
+      {!deckId && (
+        <div className="card stack" style={{ gap: 6 }}>
+          <label>
+            <span className="lbl">Start from a deck link (optional)</span>
+            <div className="row">
+              <input
+                value={linkText}
+                onChange={(e) => setLinkText(e.target.value)}
+                placeholder="https://archidekt.com/decks/… or https://moxfield.com/decks/…"
+                style={{ flex: 1, minWidth: 240 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (linkText.trim()) start(fromLink);
+                  }
+                }}
+              />
+              <button type="button" disabled={!linkText.trim() || pending} onClick={() => start(fromLink)}>
+                Fill in
+              </button>
+            </div>
+          </label>
+          {linkNote ? (
+            <span className="small">{linkNote}</span>
+          ) : (
+            <span className="small muted">Archidekt fills in the commander, colors, bracket and list. Moxfield links are saved, but you pick the commander.</span>
+          )}
+        </div>
+      )}
       <div className="card stack">
         <div className="row deck-top">
           {admin && (

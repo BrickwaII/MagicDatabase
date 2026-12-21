@@ -1,6 +1,7 @@
 "use server";
 
 import type { Player } from "@/lib/schema";
+import { archidektId, cleanDeckUrl, fetchArchidekt, isMoxfield, type ArchidektCommander } from "@/lib/decklist";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -103,8 +104,30 @@ export async function saveDeck(payload: { id?: string; active?: boolean; input: 
       ? (await updateDeck(payload.id, { ...payload.input, active: payload.active }, actor)).deck_id
       : (await createDeck(payload.input, actor)).deck_id,
   );
+  // A new deck with an Archidekt link: save its list now (best effort).
+  if (res.ok && !payload.id && archidektId(payload.input.list_url ?? "")) await syncDeckList(res.id, {}, actor).catch(() => {});
   if (res.ok) revalidatePath("/", "layout");
   return res;
+}
+
+export type DeckLinkPreview =
+  | { ok: true; source: "archidekt"; url: string; name: string; bracket: string; commanders: ArchidektCommander[] }
+  | { ok: true; source: "moxfield"; url: string }
+  | { ok: false; error: string };
+
+/** New deck form: read a pasted Archidekt link (Moxfield doesn't allow it; its link is just kept). */
+export async function previewDeckLinkAction(raw: string): Promise<DeckLinkPreview> {
+  await requirePlayer();
+  const url = cleanDeckUrl(raw);
+  if (isMoxfield(url)) return { ok: true, source: "moxfield", url };
+  const id = archidektId(url);
+  if (!id) return { ok: false, error: "That isn't a Moxfield or Archidekt deck link" };
+  try {
+    const a = await fetchArchidekt(id);
+    return { ok: true, source: "archidekt", url, name: a.name, bracket: a.bracket, commanders: a.commanders };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }
 
 /** Deck editor: delete a deck that was never played. */
