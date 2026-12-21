@@ -41,6 +41,7 @@ import {
   editComment,
   setCommentHidden,
   setDeckListUrl,
+  swapPartners,
   createGroupInvite,
   decideJoinRequest,
   groupInviteOk,
@@ -151,6 +152,20 @@ export async function syncDeckListAction(formData: FormData) {
   const actor = await requirePlayer();
   const pasted = formData.get("list");
   await deckHistoryStep(formData, async (id) => (await syncDeckList(id, { pasted: pasted === null ? undefined : String(pasted) }, actor)).summary);
+}
+
+/** Deck page: make the second partner the first. */
+export async function swapPartnersAction(formData: FormData) {
+  const actor = await requirePlayer();
+  const deckId = String(formData.get("deck_id") ?? "");
+  try {
+    await swapPartners(deckId, actor);
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/decks/${deckId}?error=${encodeURIComponent(e.message)}`);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/decks/${deckId}`);
 }
 
 /** Deck page: add (or change) the deck's Moxfield/Archidekt link. */

@@ -469,6 +469,7 @@ async function replaceCommanders(deckId: string, cmds: DeckCommander[]) {
   const old = (await store.getRows("DeckCommanders")).filter((r) => r.data.deck_id === deckId).map((r) => r.index);
   await store.deleteRows("DeckCommanders", old);
   await store.appendRows("DeckCommanders", cmds.map(serialize.deckCommander));
+  invalidate("DeckCommanders");
 }
 
 export async function createDeck(input: DeckInput, actor: Player, opts: { trusted?: boolean } = {}): Promise<Deck> {
@@ -789,6 +790,36 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
     summary += ` Bracket updated to ${remoteBracket} from Archidekt.`;
   }
   return { summary };
+}
+
+/**
+ * Partner decks: make the second commander the first (it's listed and
+ * pictured first). A name like "Haldan/Pako" flips to "Pako/Haldan".
+ */
+export async function swapPartners(deckId: string, actor: Player): Promise<void> {
+  const deck = await getDeck(deckId);
+  if (!deck) throw new AppError("Deck not found");
+  if (!canEditDeck(actor, deck)) throw new AppError("You can only edit your own decks");
+  const cmds = await listDeckCommanders(deckId);
+  const first = cmds.find((c) => c.slot === 1);
+  const second = cmds.find((c) => c.slot === 2);
+  if (!first || !second) throw new AppError("This deck has only one commander");
+  const next = cmds.map((c) =>
+    c === first ? { ...second, slot: 1, role: "commander" as const } : c === second ? { ...first, slot: 2, role: "partner" as const } : c,
+  );
+  await replaceCommanders(deckId, next.sort((a, b) => a.slot - b.slot));
+  // Flip a two-part name whose parts follow the commanders' order.
+  const word = (c: DeckCommander) => (c.card_name || c.typed_name).split(/[ ,]/)[0].toLowerCase();
+  const m = deck.name.match(/^(.+?)(\s*(?:\/|\+|&| and )\s*)(.+)$/i);
+  if (m && m[1].toLowerCase().startsWith(word(first)) && m[3].toLowerCase().startsWith(word(second))) {
+    const store = getStore();
+    const row = (await store.getRows("Decks")).find((r) => r.data.deck_id === deckId);
+    if (row) {
+      await store.updateRow("Decks", row.index, serialize.deck({ ...deck, name: `${m[3]}${m[2]}${m[1]}` }));
+      invalidate("Decks");
+    }
+  }
+  await audit(actor, "deck", deckId, "swap partners", { first: first.card_name || first.typed_name }, { first: second.card_name || second.typed_name });
 }
 
 /** Set or clear a deck's Moxfield/Archidekt link (owner or admin). */

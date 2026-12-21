@@ -351,19 +351,27 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   function pickFirst(s: Slot) {
     setFirst(s);
     if (s.oracle_id !== first.oracle_id) setSecond(emptySlot);
-    // "Partner with X": bring X along as the second commander.
-    const pw = s.card && pairKinds(s.card).find((k) => k.kind === "partner-with");
-    if (s.card && pw && pw.kind === "partner-with") {
-      const firstCard = s.card;
-      named(pw.name, false)
-        .then((card) => {
-          if (card && canPair(firstCard, card)) {
-            setSecond(fromCard(card, ""));
-            setShowSecond(true);
-          }
-        })
-        .catch(() => {});
-    }
+    // "Partner with X", or a partner ability only one card shares (Kratos and
+    // Atreus's "Partner—Father & son"): bring that card along as the second commander.
+    if (!s.card || s.oracle_id === first.oracle_id) return;
+    const firstCard = s.card;
+    const kinds = pairKinds(firstCard);
+    const pw = kinds.find((k) => k.kind === "partner-with");
+    const onlyOne = kinds.length > 0 && kinds.every((k) => k.kind === "partner-with" || k.kind === "partner-variant");
+    if (!onlyOne) return;
+    const found =
+      pw && pw.kind === "partner-with"
+        ? named(pw.name, false).then((c) => (c ? [c] : []))
+        : search(partnerQuery(firstCard, "") ?? "", 10);
+    found
+      .then((cards) => {
+        const legal = cards.filter((c) => canPair(firstCard, c));
+        if (legal.length === 1) {
+          setSecond(fromCard(legal[0], ""));
+          setShowSecond(true);
+        }
+      })
+      .catch(() => {});
   }
 
   function submit(e: React.FormEvent) {

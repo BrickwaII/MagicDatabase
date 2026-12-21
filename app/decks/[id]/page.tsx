@@ -6,7 +6,7 @@ import { DeckArt } from "@/components/DeckArt";
 import { DeckListView } from "@/components/DeckListView";
 import { formatDate } from "@/components/GameCard";
 import { GameGrid } from "@/components/GameTiles";
-import { addDeckNoteAction, deleteDeckChangeAction } from "@/app/actions";
+import { addDeckNoteAction, deleteDeckChangeAction, swapPartnersAction } from "@/app/actions";
 import { Pips } from "@/components/Pips";
 import { requirePlayer } from "@/lib/auth";
 import { getDeck, getPlayer, latestDeckList, listComments, listDeckChanges, listDeckCommanders, listGames, todayIso } from "@/lib/data";
@@ -72,6 +72,14 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
                 <span className="small muted">{c.role === "partner" ? "Partner: " : "Commander: "}</span>
                 <strong>{c.card_name || c.typed_name}</strong>
                 {!c.scryfall_oracle_id && <span className="badge pending"> unlinked</span>}
+                {canEdit && c.slot === 2 && main.length === 2 && (
+                  <form action={swapPartnersAction} style={{ display: "inline" }}>
+                    <input type="hidden" name="deck_id" value={id} />
+                    <button className="link small" title="Make this the first commander (listed and pictured first)" style={{ marginLeft: 8 }}>
+                      ⇅ Make primary
+                    </button>
+                  </form>
+                )}
               </div>
             ))}
             {companion && (
