@@ -24,6 +24,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <DevSignIn />
         </div>
       )}
+      <p className="small muted">
+        <a href="/privacy">Privacy</a>
+      </p>
     </div>
   );
 }

@@ -25,12 +25,15 @@ Keep one **notes file** open, for example in Notepad, and paste each value into 
    - Click the new account, then **Keys → Add key → Create new key → JSON**. A `.json` file downloads.
    - Keep that file safe and outside the project folder.
    - Copy the account's email, the one ending in `iam.gserviceaccount.com`, into your notes.
-4. **Set up the sign-in consent screen.** Go to **APIs & Services → OAuth consent screen**, which may be called "Google Auth Platform".
-   - App name: `Commander Tracker`. User support email: yours. Audience: **External**. Contact email: yours.
-   - Save.
-   - Under **Audience**, click **Publish app**, so the status reads **In production**.
-     - In "Testing" mode, only people you list by hand can sign in.
-     - The app only asks for name and email, so Google doesn't need to review it.
+4. **Set up the sign-in consent screen.** Go to **Google Auth Platform**, open **Audience** and click **Get started**. The form has four pages:
+   - **App information:** App name `Commander Tracker`, with your Gmail as the support email.
+   - **Audience:** **External**.
+   - **Contact information:** your Gmail.
+   - **Finish:** tick the policy box, then click **Continue**, then **Create**.
+
+   Leave it in **Testing** for now. Under **Audience → Test users**, add your own Gmail.
+
+   Google won't publish until it has the site's address and privacy page, so that happens in step 13.
 5. **Create the sign-in client.** Go to **APIs & Services → Credentials → Create credentials → OAuth client ID**.
    - Application type: **Web application**. Name: `Commander Tracker`.
    - Under **Authorized redirect URIs**, add `http://localhost:3000/api/auth/callback/google`. You'll add the Vercel address in Part C.
@@ -67,6 +70,15 @@ Keep one **notes file** open, for example in Notepad, and paste each value into 
     - In Vercel, go to **Settings → Environment Variables** and add `NEXTAUTH_URL` = `https://<your-address>.vercel.app`.
     - Then go to **Deployments**, open the newest one's **⋯** menu, and choose **Redeploy**.
     - In Google Cloud, go to **Credentials** and open your OAuth client. Add the redirect URI `https://<your-address>.vercel.app/api/auth/callback/google`, then click **Save**.
+    - In **Google Auth Platform → Branding**, fill in:
+      - **Application home page:** `https://<your-address>.vercel.app`
+      - **Privacy policy link:** `https://<your-address>.vercel.app/privacy`
+      - **Authorized domains:** `<your-address>.vercel.app`
+
+      Save.
+    - Go to **Audience → Publish app**, so the status reads **In production**.
+      - The app only asks for name and email, so Google doesn't need to review it.
+      - At first sign-in, people may see "Google hasn't verified this app". They can click **Continue**.
 
 ## Part D: Put your data in (Claude can do this part)
 
