@@ -162,7 +162,7 @@ export function DeckBrowser({
   return (
     <div
       ref={box}
-      className={`deck-browser ${prefs.spacing}`}
+      className={`deck-browser space-${prefs.spacing}`}
       style={{ ["--cw" as string]: `${SIZES[prefs.size]}px` } as React.CSSProperties}
     >
       <div className="browser-bar">
