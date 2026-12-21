@@ -39,6 +39,12 @@ const PLURAL: Record<string, string> = { Sorcery: "Sorceries", Other: "Other" };
 const DEFAULT: Prefs = { view: "list", group: "type", sort: "name", cost: true, size: 2, spacing: "compact" };
 const PREFS_KEY = "deckBrowser";
 
+/** Scryfall's file for a symbol: {R/W/P} → RWP, {2/W} → 2W, {½} → HALF. */
+function symbolUrl(sym: string) {
+  const name = sym === "½" ? "HALF" : sym === "∞" ? "INFINITY" : sym.replaceAll("/", "").toUpperCase();
+  return `https://svgs.scryfall.io/card-symbols/${encodeURIComponent(name)}.svg`;
+}
+
 /** "{2}{W}{U/B}" as Scryfall's mana symbols. */
 function Cost({ cost }: { cost: string }) {
   if (!cost) return null;
@@ -49,7 +55,7 @@ function Cost({ cost }: { cost: string }) {
           {i > 0 && <span className="muted"> // </span>}
           {[...part.matchAll(/\{([^}]+)\}/g)].map((m, j) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={j} src={`https://svgs.scryfall.io/card-symbols/${m[1].replace("/", "")}.svg`} alt={`{${m[1]}}`} />
+            <img key={j} src={symbolUrl(m[1])} alt={`{${m[1]}}`} />
           ))}
         </span>
       ))}
