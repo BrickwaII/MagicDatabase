@@ -108,7 +108,7 @@ function TileArt({ game, names }: { game: GameWithSeats; names: Names }) {
   const art = deck ? (names.images?.get(deck.deck_id) ?? []) : [];
   const colors = deck?.colors ?? (win?.guest_deck ? splitDeckCell(win.guest_deck).colors : "");
   return (
-    <div className={`tile-art${art.length > 1 ? " pair" : ""}`} style={{ "--id": idStripe(colors) } as React.CSSProperties} aria-hidden="true">
+    <div className={`tile-art${art.length > 1 ? " pair" : ""}`} style={{ "--id": idStripe(colors), ...(deck?.art_y !== undefined ? { "--art-y": `${deck.art_y}%` } : {}) } as React.CSSProperties} aria-hidden="true">
       {art.map((src, i) => (
         // eslint-disable-next-line @next/next/no-img-element
         <img key={i} src={cardImage(src, "art_crop")} alt="" loading="lazy" />

@@ -840,3 +840,56 @@ details.how > div { margin-top: 6px; max-width: 75ch; }
 .tile-art:not(:has(img))::before { content: ""; position: absolute; inset: 0; background: var(--id); opacity: 0.35; }
 button.quiet { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
 button.quiet:hover { color: var(--text); }
+
+/* Art framing: saved per deck as --art-y */
+.db-art img, .tile-art img { object-position: center var(--art-y, 30%); }
+.art-pos { position: absolute; top: 10px; left: 10px; z-index: 2; display: flex; gap: 6px; align-items: center; }
+.art-pos-btn { font-size: 0.8rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text); backdrop-filter: blur(4px); }
+.art-pos.open { left: 10px; right: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(6px); }
+.art-pos.open label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; }
+.art-pos.open input[type=range] { flex: 1; }
+
+/* Desktop: Box score layout, the art as a card-shaped crop on the left and the name beside it.
+   The banner's pieces become cells of the deck header grid. */
+@media (min-width: 761px) {
+  .deck-hero {
+    position: relative;
+    grid-template-columns: 260px minmax(240px, 360px) minmax(0, 1fr);
+    grid-template-areas: "art title recent" "art info recent" "art stats recent" "art rest recent";
+    grid-template-rows: auto auto auto 1fr;
+  }
+  .deck-banner, .deck-banner.no-art { display: contents; }
+  .db-art { grid-area: art; position: relative; inset: auto; align-self: start; aspect-ratio: 4 / 3; border-radius: var(--radius); overflow: hidden; background: var(--id, var(--surface-2)); }
+  .db-art::after { display: none; }
+  .deck-banner.no-art .db-art { opacity: 0.35; }
+  .db-text { grid-area: title; padding: 0; }
+  .db-text h1 { font-size: 2.4rem; text-shadow: none; }
+  .card-peek, .art-pos { grid-area: art; position: relative; top: 8px; align-self: start; }
+  .card-peek { justify-self: end; right: 8px; }
+  .art-pos { justify-self: start; left: 8px; }
+  .art-pos.open { left: 8px; right: auto; width: calc(100% - 16px); }
+  .art-pos.open label { min-width: 0; }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .deck-hero { grid-template-columns: 220px minmax(0, 1fr); grid-template-areas: "art title" "art info" "art stats" "rest rest" "recent recent"; }
+}
+
+/* Deck page, lower part: Decklist (List / History) and All games as folding sections; phones put All games first. */
+.deck-lower { display: flex; flex-direction: column; gap: 14px; }
+.deck-lower > .history-section { border-top: 2px solid var(--text); padding-top: 10px; }
+.subtabs { margin-bottom: 12px; }
+@media (max-width: 760px) { .deck-sec-games { order: -1; } }
+.subtabs button { white-space: nowrap; }
+/* Recent games: as many columns as fit, at most three */
+.dh-recent .tiles { grid-template-columns: repeat(auto-fill, minmax(max(190px, calc((100% - 20px) / 3)), 1fr)); }
+@media (min-width: 761px) { .art-pos { display: none; } }
+/* Medium screens: Recent games drops under the header, full width */
+@media (min-width: 761px) and (max-width: 1200px) {
+  .deck-hero { grid-template-columns: 240px minmax(0, 1fr); grid-template-areas: "art title" "art info" "art stats" "art rest" "recent recent"; grid-template-rows: auto auto auto 1fr auto; }
+}
+@media (max-width: 760px) { .art-pos.open { right: 70px; } .art-pos.open label { min-width: 0; flex-basis: 100%; } .art-pos.open label span { font-size: 0.75rem; } }
+@media (max-width: 760px) {
+  .art-pos.open { top: auto; bottom: 10px; right: 10px; }
+  .deck-banner:has(.art-pos.open) .db-text, .deck-banner:has(.art-pos.open) .card-peek { visibility: hidden; }
+  .deck-banner:has(.art-pos.open) .db-art::after { opacity: 0; }
+}

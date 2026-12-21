@@ -1,6 +1,7 @@
+import { OpenOnDesktop, SubTabs } from "@/components/DeckSections";
+import { ArtPosition } from "@/components/ArtPosition";
 import { cardImage } from "@/lib/cardImage";
 import { idStripe } from "@/lib/idStripe";
-import { Fold } from "@/components/Fold";
 import { isMoxfield } from "@/lib/decklist";
 import { GUEST_PLAYER_ID } from "@/lib/schema";
 import { colorName } from "@/lib/colors";
@@ -44,6 +45,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   const shown = who === "all" ? played : played.filter((g) => pilotOf(g).player_id === who);
   const shownRec = deckRecords(shown, new Map([[id, deck.owner_player_id]])).get(id) ?? { games: 0, wins: 0, last: "", lastKey: "", ownerGames: 0, ownerWins: 0 };
   const art = deckImages(cmds).get(id) ?? [];
+  const changeCount = changes.filter((c) => c.kind !== "created").length;
   // Recent games: the latest 4, or everything from the last two game days if that's more.
   const newest = [...shown].sort((a, b) => b.date.localeCompare(a.date) || b.day_game_no - a.day_game_no);
   const lastDays = [...new Set(newest.map((g) => g.date))].slice(0, 2);
@@ -69,13 +71,14 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   return (
     <div className="stack">
       <div className="deck-hero">
-        <div className={art.length ? "deck-banner" : "deck-banner no-art"} style={{ "--id": idStripe(deck.colors) } as React.CSSProperties}>
+        <div className={art.length ? "deck-banner" : "deck-banner no-art"} style={{ "--id": idStripe(deck.colors), ...(deck.art_y !== undefined ? { "--art-y": `${deck.art_y}%` } : {}) } as React.CSSProperties}>
           <div className={`db-art${art.length > 1 ? " pair" : ""}`} aria-hidden="true">
             {art.map((src, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={i} src={cardImage(src, "art_crop")} alt="" />
             ))}
           </div>
+          {art.length > 0 && canEdit && <ArtPosition deckId={id} value={deck.art_y ?? 30} />}
           {art.length > 0 && (
             <details className="card-peek">
               <summary>Card{art.length > 1 ? "s" : ""}</summary>
@@ -191,40 +194,56 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
       </div>
       {sp.done && <div className="notice">{sp.done}</div>}
       {sp.error && <div className="error">{sp.error}</div>}
-      <Fold id="decklist" label="Decklist">
-      <DeckListView
-        deckId={id}
-        listUrl={deck.list_url}
-        list={deckList}
-        canEdit={canEdit}
-        commanders={main.filter((c) => c.card_name).map((c) => c.card_name)}
-        companion={companion?.card_name ?? ""}
-        hideLink
-      />
-      </Fold>
-      <details className="history-section" id="history">
-        <summary>
-          <h2>History</h2>
-          <span className="small muted">
-            {changes.filter((c) => c.kind !== "created").length
-              ? `${changes.filter((c) => c.kind !== "created").length} change${changes.filter((c) => c.kind !== "created").length === 1 ? "" : "s"}`
-              : "No changes yet"}
-          </span>
-        </summary>
-        <History deckId={id} changes={changes} played={played} canEdit={canEdit} />
-      </details>
-      {shown.length > Math.min(recent.length, phoneCount) && (
-        <details className="history-section" id="all-games">
-          <summary>
-            <h2>All games</h2>
-            <span className="small muted">
-              {shown.length} game{shown.length === 1 ? "" : "s"}
-              {who !== "all" && borrowed.length > 0 && <> with {who === GUEST_PLAYER_ID ? "guests" : (names.players.get(who)?.display_name ?? who)} piloting</>}
-            </span>
-          </summary>
-          <GameGrid games={shown} names={names} />
-        </details>
-      )}
+      <div className="deck-lower">
+        <OpenOnDesktop
+          id="decklist"
+          className="history-section deck-sec-list"
+          summary={
+            <>
+              <h2>Decklist</h2>
+              <span className="small muted">{deckList ? "List and history" : "No list saved yet"}</span>
+            </>
+          }
+        >
+          <SubTabs
+            tabs={[
+              {
+                key: "list",
+                label: "List",
+                content: (
+                  <DeckListView
+                    deckId={id}
+                    listUrl={deck.list_url}
+                    list={deckList}
+                    canEdit={canEdit}
+                    commanders={main.filter((c) => c.card_name).map((c) => c.card_name)}
+                    companion={companion?.card_name ?? ""}
+                    hideLink
+                    bare
+                  />
+                ),
+              },
+              {
+                key: "history",
+                label: <>History{changeCount ? ` (${changeCount})` : ""}</>,
+                content: <History deckId={id} changes={changes} played={played} canEdit={canEdit} />,
+              },
+            ]}
+          />
+        </OpenOnDesktop>
+        {shown.length > Math.min(recent.length, phoneCount) && (
+          <details className="history-section deck-sec-games" id="all-games">
+            <summary>
+              <h2>All games</h2>
+              <span className="small muted">
+                {shown.length} game{shown.length === 1 ? "" : "s"}
+                {who !== "all" && borrowed.length > 0 && <> with {who === GUEST_PLAYER_ID ? "guests" : (names.players.get(who)?.display_name ?? who)} piloting</>}
+              </span>
+            </summary>
+            <GameGrid games={shown} names={names} />
+          </details>
+        )}
+      </div>
       {shown.length === 0 && <p className="muted">Not played yet.</p>}
       <Comments
         type="deck"

@@ -43,6 +43,7 @@ import {
   editComment,
   setCommentHidden,
   setDeckListUrl,
+  setDeckArtPosition,
   swapPartners,
   createGroupInvite,
   decideJoinRequest,
@@ -561,4 +562,15 @@ export async function markDrawAction(formData: FormData) {
     actor,
   );
   revalidatePath("/", "layout");
+}
+
+/** Deck page: save where the commander art sits in wide crops. */
+export async function setDeckArtPositionAction(deckId: string, y: number): Promise<ActionResult> {
+  const actor = await requirePlayer();
+  const res = await attempt(async () => {
+    await setDeckArtPosition(deckId, y, actor);
+    return deckId;
+  });
+  if (res.ok) revalidatePath("/", "layout");
+  return res;
 }

@@ -17,6 +17,7 @@ export function DeckListView({
   commanders = [],
   companion = "",
   hideLink = false,
+  bare = false,
 }: {
   deckId: string;
   listUrl: string;
@@ -26,11 +27,14 @@ export function DeckListView({
   companion?: string;
   /** The page shows the link elsewhere (deck page: under the commander). */
   hideLink?: boolean;
+  /** Inside another section that already has the "Decklist" heading: no card or heading of its own. */
+  bare?: boolean;
 }) {
   if (!list && !canEdit && !listUrl) return null;
   const when = list ? new Date(list.source_updated || list.fetched_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" }) : "";
   return (
-    <section className="card stack" id="decklist">
+    <section className={bare ? "stack" : "card stack"} id={bare ? undefined : "decklist"}>
+      {!bare && (
       <div className="spread">
         <h2 style={{ margin: 0 }}>Decklist</h2>
         {listUrl && !hideLink && (
@@ -39,6 +43,7 @@ export function DeckListView({
           </a>
         )}
       </div>
+      )}
       {list ? (
         <>
           <div className="small muted">

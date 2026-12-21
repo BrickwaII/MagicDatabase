@@ -829,6 +829,18 @@ export async function swapPartners(deckId: string, actor: Player): Promise<void>
   await audit(actor, "deck", deckId, "swap partners", { first: first.card_name || first.typed_name }, { first: second.card_name || second.typed_name });
 }
 
+/** Frame the commander art in wide crops (deck banner, game tiles): 0 = top, 100 = bottom. Owner or admin. */
+export async function setDeckArtPosition(deckId: string, y: number, actor: Player): Promise<void> {
+  const deck = await getDeck(deckId);
+  if (!deck) throw new AppError("Deck not found");
+  if (!canEditDeck(actor, deck)) throw new AppError("You can only edit your own decks");
+  const store = getStore();
+  const row = (await store.getRows("Decks")).find((r) => r.data.deck_id === deckId);
+  if (!row) throw new AppError("Deck not found");
+  await store.updateRow("Decks", row.index, serialize.deck({ ...deck, art_y: Math.max(0, Math.min(100, Math.round(y))) }));
+  invalidate("Decks");
+}
+
 /** Set or clear a deck's Moxfield/Archidekt link (owner or admin). */
 export async function setDeckListUrl(deckId: string, url: string, actor: Player): Promise<Deck> {
   const deck = await getDeck(deckId);

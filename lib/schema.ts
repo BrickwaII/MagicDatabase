@@ -15,6 +15,7 @@ export const TABS = {
     "active",
     "list_url",
     "precon",
+    "art_y",
   ],
   DeckCommanders: ["deck_id", "slot", "role", "scryfall_oracle_id", "card_name", "typed_name", "scryfall_id", "image"],
   Games: [
@@ -91,6 +92,8 @@ export interface Deck {
   list_url: string;
   /** Played as it comes out of the box (an unaltered precon). */
   precon?: boolean;
+  /** Where the commander art is framed in wide crops: 0 = top, 100 = bottom ("" / undefined = default). */
+  art_y?: number;
 }
 
 export type DeckChangeKind = "created" | "bracket" | "commander" | "list" | "note";
@@ -285,6 +288,7 @@ export const parse = {
     active: r.active === undefined || r.active === "" ? true : bool(r.active),
     list_url: r.list_url ?? "",
     precon: bool(r.precon ?? ""),
+    ...(r.art_y !== undefined && r.art_y !== "" && !isNaN(Number(r.art_y)) ? { art_y: Math.max(0, Math.min(100, Number(r.art_y))) } : {}),
   }),
   comment: (r: RawRow): Comment => ({
     comment_id: r.comment_id ?? "",
@@ -390,7 +394,7 @@ const s = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 
 export const serialize = {
   player: (p: Player): RawRow => ({ ...p, active: s(p.active) }),
-  deck: (d: Deck): RawRow => ({ ...d, active: s(d.active), precon: d.precon ? "true" : "" }),
+  deck: (d: Deck): RawRow => ({ ...d, active: s(d.active), precon: d.precon ? "true" : "", art_y: d.art_y === undefined ? "" : String(Math.round(d.art_y)) }),
   deckCommander: (c: DeckCommander): RawRow => ({ ...c, slot: s(c.slot) }),
   deckChange: (c: DeckChange): RawRow => ({ ...c }),
   feedback: (f: Feedback): RawRow => ({ ...f }),
