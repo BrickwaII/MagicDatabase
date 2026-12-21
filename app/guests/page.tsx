@@ -1,3 +1,4 @@
+import { HowItWorks } from "@/components/HowItWorks";
 import Link from "next/link";
 import { assignGuestAction, assignGuestPersonAction } from "@/app/actions";
 import { formatDate } from "@/components/GameCard";
@@ -24,20 +25,17 @@ export default async function Guests({ searchParams }: { searchParams: Promise<{
   return (
     <div className="stack">
       <h1>Guests</h1>
-      <p className="muted">
-        Games where someone played as a guest. If you know who it was, pick them (or add them as a new player) and assign: the ticked
-        games move onto their record and their decks are added to their list. Nothing moves until you press Assign, and you can untick
-        any game that was someone else.
-        {!admin && " You see the games you played in."}
-      </p>
+      <p className="muted lede">Know who a guest was? Pick them and assign their games.{!admin && " You see the games you played in."}</p>
+      <HowItWorks>
+        The ticked games move onto that player&apos;s record and their decks are added to their list. Nothing moves until you press Assign,
+        and you can untick any game that was someone else. Guests named with their deck are written like &ldquo;Kefka - David&rdquo;; games
+        with the same deck but no name are added unticked under &ldquo;probably also them&rdquo;. Two people can share a first name, so check
+        the decks and days before assigning.
+      </HowItWorks>
       {sp.done && <div className="notice">{sp.done}</div>}
       {sp.error && <div className="error">{sp.error}</div>}
 
       <h2>Guests named with their deck</h2>
-      <p className="small muted">
-        Written like &ldquo;Kefka - David&rdquo;. Games with the same deck but no name are added unticked under &ldquo;probably also
-        them&rdquo;. Two people can share a first name, so check the decks and days before assigning.
-      </p>
       {people.length === 0 ? (
         <p className="muted small">No named guests left.</p>
       ) : (

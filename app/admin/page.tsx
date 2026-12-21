@@ -1,3 +1,4 @@
+import { HowItWorks } from "@/components/HowItWorks";
 import Link from "next/link";
 import { headers } from "next/headers";
 import {
@@ -178,10 +179,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <GroupInvite invite={invites.find((i) => i.player_id === GROUP_INVITE)} base={base} fresh={invited === GROUP_INVITE} />
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Players and invite list</h3>
-        <p className="small muted">
-          A player&apos;s own invite link skips the OK step: whoever opens it and signs in with Google becomes that player. You can
-          also type their Google email in. Admins skip the approval queue and can approve others&apos; games.
-        </p>
+        <HowItWorks>
+          A player&apos;s own invite link skips the OK step: whoever opens it and signs in with Google becomes that player. You can also
+          type their Google email in. Admins can approve and edit anyone&apos;s games.
+        </HowItWorks>
         {players.map((p) => (
           <div key={p.player_id} id={`p-${p.player_id}`} className="player-admin">
             <PlayerRow p={p} />

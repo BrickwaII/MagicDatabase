@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { addPlayerAction, saveDeck, saveGame } from "@/app/actions";
 import { BRACKETS, GUEST_PLAYER_ID, MAX_SEATS, MIN_SEATS, type Deck, type GameResult, type Lookup, type Player } from "@/lib/schema";
 import { DeckPicker } from "./DeckPicker";
+import { idStripe } from "@/lib/idStripe";
 
 interface SeatState {
   player_id: string;
@@ -37,6 +38,12 @@ interface Props {
   initial?: GameFormInitial;
   /** Shown above the save button, e.g. "this will go back to the approval queue". */
   saveNote?: string;
+  /** The last game you played or logged, for "Same table as last game". */
+  lastTable?: { date: string; game: number; seats: { player_id: string; deck_id: string; guest_deck: string }[] };
+  /** player_id → the deck they played most recently, picked when they're chosen. */
+  lastDeck?: Record<string, string>;
+  /** Players from the last few weeks, listed first. */
+  recentPlayers?: string[];
 }
 
 const NEW_PLAYER = "__new__";
@@ -60,7 +67,7 @@ function bracketsOf(seats: SeatState[], decks: Deck[]) {
 
 const NEW_OWNER = "__new_owner";
 
-export function GameForm({ players: initialPlayers, decks: initialDecks, commanders = {}, images = {}, winConditions, rules, meId, gameId, rev, initial, saveNote }: Props) {
+export function GameForm({ players: initialPlayers, decks: initialDecks, commanders = {}, images = {}, winConditions, rules, meId, gameId, rev, initial, saveNote, lastTable, lastDeck = {}, recentPlayers = [] }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -101,6 +108,18 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
 
   const setSeat = (i: number, patch: Partial<SeatState>) =>
     setSeats((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const recentSet = new Set(recentPlayers);
+  const recentList = players.filter((p) => recentSet.has(p.player_id));
+  const otherList = players.filter((p) => !recentSet.has(p.player_id));
+  const copyLastTable = () => {
+    if (!lastTable) return;
+    setSeats(lastTable.seats.map((x) => ({ ...x, is_winner: false })));
+    setNewPlayer(null);
+    setNewDeck(null);
+  };
+  // Who went first: rotate the order so they're seat 1, the rest following round the table.
+  const goesFirst = (i: number) => setSeats((s) => [...s.slice(i), ...s.slice(0, i)]);
+  const seated = seats.filter((x) => x.player_id).length;
   const setWinner = (i: number) => setSeats((s) => s.map((x, j) => ({ ...x, is_winner: j === i ? !x.is_winner : false })));
 
   const move = (i: number, dir: -1 | 1) =>
@@ -208,14 +227,47 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
         </label>
       </div>
 
+      {!gameId && lastTable && (
+        <button type="button" className="same-table" onClick={copyLastTable}>
+          <span>
+            <b>Same table as last game</b>
+            <small>
+              {lastTable.seats.map((x) => (x.player_id === GUEST_PLAYER_ID ? "Guest" : playerName(x.player_id))).join(", ")} ·{" "}
+              {new Date(`${lastTable.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}, game {lastTable.game}
+            </small>
+          </span>
+          <i>Copy</i>
+        </button>
+      )}
+
       <fieldset className="card">
-        <legend>Seats, in turn order · tap the crown for the winner</legend>
+        <legend>Seats, in turn order · tap a seat for the winner</legend>
+        {seated >= 2 && (
+          <div className="first-row" role="group" aria-label="Who went first?">
+            <span className="small muted">Who went first?</span>
+            {seats.map((x, i) =>
+              x.player_id ? (
+                <button type="button" key={i} className={i === 0 ? "chip on" : "chip"} aria-pressed={i === 0} onClick={() => goesFirst(i)}>
+                  {x.player_id === GUEST_PLAYER_ID ? "Guest" : playerName(x.player_id)}
+                </button>
+              ) : null,
+            )}
+          </div>
+        )}
         <div className="stack">
           {seats.map((s, i) => {
             const guest = s.player_id === GUEST_PLAYER_ID;
             return (
               <div key={i}>
-                <div className={`seat-edit${s.is_winner ? " won" : ""}`}>
+                <div
+                  className={`seat-edit${s.is_winner ? " won" : ""}${s.player_id ? " tappable" : ""}`}
+                  style={{ "--id": idStripe(decks.find((d) => d.deck_id === s.deck_id)?.colors ?? "") } as React.CSSProperties}
+                  onClick={(e) => {
+                    // Tapping the seat itself (not a field or button in it) picks the winner.
+                    if (!s.player_id || (e.target as HTMLElement).closest("select, input, button, a, label, .picker, textarea")) return;
+                    setWinner(i);
+                  }}
+                >
                   <strong className="muted n">{i + 1}</strong>
                   <select
                     className="player"
@@ -227,16 +279,27 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
                         return;
                       }
                       if (newPlayer?.seat === i) setNewPlayer(null);
-                      setSeat(i, { player_id: e.target.value, deck_id: "", guest_deck: "" });
+                      setSeat(i, { player_id: e.target.value, deck_id: lastDeck[e.target.value] ?? "", guest_deck: "" });
                     }}
                     required
                   >
                     <option value="">Player…</option>
-                    {players.map((p) => (
-                      <option key={p.player_id} value={p.player_id} disabled={takenIds.has(p.player_id) && p.player_id !== s.player_id}>
-                        {p.display_name}
-                      </option>
-                    ))}
+                    {recentList.length > 0 && (
+                      <optgroup label="Lately">
+                        {recentList.map((p) => (
+                          <option key={p.player_id} value={p.player_id} disabled={takenIds.has(p.player_id) && p.player_id !== s.player_id}>
+                            {p.display_name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <optgroup label={recentList.length ? "Everyone else" : "Players"}>
+                      {otherList.map((p) => (
+                        <option key={p.player_id} value={p.player_id} disabled={takenIds.has(p.player_id) && p.player_id !== s.player_id}>
+                          {p.display_name}
+                        </option>
+                      ))}
+                    </optgroup>
                     <option value={GUEST_PLAYER_ID}>Guest (untracked)</option>
                     <option value={NEW_PLAYER}>+ New player…</option>
                   </select>

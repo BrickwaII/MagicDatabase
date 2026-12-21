@@ -277,7 +277,8 @@ export async function createGame(input: GameInput, actor: Player): Promise<GameW
     game_id: newId("g"),
     day_game_no: nextDayGameNo(existing, v.date),
     date: v.date,
-    status: admin ? "approved" : "pending",
+    // Everyone who can sign in was approved as a player, so their games count straight away.
+    status: "approved",
     result: v.result,
     brackets: v.brackets,
     win_conditions: v.win_conditions,
@@ -321,8 +322,8 @@ export async function updateGame(id: string, input: GameInput, expectedRev: numb
 
   const admin = isAdmin(actor);
   const existing = (await rows("Games")).map((r) => parse.game(r.data)).filter((g) => g.game_id !== id);
-  // A player's edit sends the game back to the queue; an admin's keeps its state.
-  const status = admin ? current.status : "pending";
+  // Edits keep the game's state; a player's fix to a rejected game goes back to the queue for another look.
+  const status = !admin && current.status === "rejected" ? "pending" : current.status;
   const next: Game = {
     ...current,
     date: v.date,

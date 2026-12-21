@@ -3,6 +3,7 @@ import type { GameWithSeats } from "@/lib/schema";
 import { formatDate, playerName, type Names } from "./GameCard";
 import { splitDeckCell } from "@/lib/migrate";
 import { Pips } from "./Pips";
+import { idStripe } from "@/lib/idStripe";
 
 /** A small box per game: seats in turn order, the winner marked, details on the game page. */
 export function GameTile({ game, names, showStatus = false, showDate = false }: { game: GameWithSeats; names: Names; showStatus?: boolean; showDate?: boolean }) {
@@ -21,14 +22,18 @@ export function GameTile({ game, names, showStatus = false, showDate = false }: 
         {game.seats.map((s) => {
           const deck = s.deck_id ? names.decks.get(s.deck_id) : undefined;
           return (
-            <li key={s.seat} className={s.is_winner ? "win" : undefined}>
+            <li
+              key={s.seat}
+              className={s.is_winner ? "win" : undefined}
+              style={{ "--id": idStripe(deck?.colors ?? (s.guest_deck ? splitDeckCell(s.guest_deck).colors : "")) } as React.CSSProperties}
+            >
               <span className="who-name">
                 {playerName(names, s.player_id)}
                 {s.is_winner && <span className="crown"> ♛</span>}
               </span>
               {deck && (
                 <Link href={`/decks/${s.deck_id}`} className="deck deck-link" title={`${deck.name}: deck page`}>
-                  <Pips colors={deck.colors} /> {deck.name}
+                  {deck.name}
                 </Link>
               )}
               {!deck && s.guest_deck && <GuestDeck text={s.guest_deck} />}
@@ -60,7 +65,7 @@ export function GamesByDate({ games, names, showStatus = false }: { games: GameW
       {ordered.map(([date, list]) => (
         <section key={date}>
           <h3 className="day">
-            {formatDate(date)} <span className="muted small">· {list.length} game{list.length === 1 ? "" : "s"}</span>
+            {formatDate(date)} <span className="day-count">{list.length} game{list.length === 1 ? "" : "s"}</span>
           </h3>
           <div className="tiles">
             {[...list]

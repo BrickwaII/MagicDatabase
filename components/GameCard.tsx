@@ -4,6 +4,7 @@ import { splitDeckCell } from "@/lib/migrate";
 import { DeckArt } from "./DeckArt";
 import { GuestDeck } from "./GameTiles";
 import { Pips } from "./Pips";
+import { idStripe } from "@/lib/idStripe";
 
 export interface Names {
   players: Map<string, Player>;
@@ -188,18 +189,22 @@ function SeatCards({ game, names, images }: { game: GameWithSeats; names: Names;
         const pics = deck ? (images.get(deck.deck_id) ?? []) : [];
         const owner = deck && deck.owner_player_id !== s.player_id ? names.players.get(deck.owner_player_id)?.display_name : undefined;
         return (
-          <div key={s.seat} className={`seat-card${s.is_winner ? " win" : ""}`}>
+          <div
+            key={s.seat}
+            className={`seat-card${s.is_winner ? " win" : ""}`}
+            style={{ "--id": idStripe(deck?.colors ?? (s.guest_deck ? splitDeckCell(s.guest_deck).colors : "")) } as React.CSSProperties}
+          >
             <div className="seat-card-head small">
-              <span className="muted">Seat {s.seat}</span>
+              <span className="seat-no">{s.seat}</span>
               {s.is_winner && <span className="crown">♛ Winner</span>}
             </div>
             {deck ? (
               <Link href={`/decks/${deck.deck_id}`} className="seat-card-art" title={`${deck.name}: deck page`}>
-                <DeckArt images={pics} colors={deck.colors} name={deck.name} size="normal" />
+                <DeckArt images={pics} colors={deck.colors} name={deck.name} size="art_crop" />
               </Link>
             ) : (
               <div className="seat-card-art">
-                <DeckArt images={[]} colors={s.guest_deck ? splitDeckCell(s.guest_deck).colors : ""} name="" size="normal" />
+                <DeckArt images={[]} colors={s.guest_deck ? splitDeckCell(s.guest_deck).colors : ""} name="" size="art_crop" />
               </div>
             )}
             <div className="seat-card-body">

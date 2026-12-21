@@ -62,17 +62,20 @@ const descFirst: SortKey[] = ["games", "winRate"];
 export function DeckFilters({
   owner,
   retired,
+  view = "grid",
   players,
 }: {
   owner: string;
   retired: boolean;
+  view?: "grid" | "table";
   players: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const go = (next: { owner?: string; retired?: boolean }) => {
+  const go = (next: { owner?: string; retired?: boolean; view?: "grid" | "table" }) => {
     const q = new URLSearchParams({ owner: next.owner ?? owner });
     if (next.retired ?? retired) q.set("retired", "1");
+    if ((next.view ?? view) === "table") q.set("view", "table");
     start(() => router.push(`/decks?${q.toString()}`));
   };
   return (
@@ -97,6 +100,13 @@ export function DeckFilters({
         />{" "}
         Show retired
       </label>
+      <div className="seg" role="radiogroup" aria-label="Show as">
+        {(["grid", "table"] as const).map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? "on" : ""} onClick={() => go({ view: v })}>
+            {v === "grid" ? "Grid" : "Table"}
+          </button>
+        ))}
+      </div>
       {pending && <span className="small muted">Loading…</span>}
     </div>
   );

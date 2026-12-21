@@ -51,9 +51,7 @@ export default async function GamePage({
           rev={game.rev}
           initial={game}
           saveNote={
-            !admin && game.status !== "pending"
-              ? "Saving sends this game back to the approval queue until Henry approves the change."
-              : undefined
+            !admin && game.status === "rejected" ? "Saving sends this game back to Henry to look at again." : undefined
           }
         />
       </div>

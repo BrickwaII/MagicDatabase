@@ -26,6 +26,7 @@ import {
   rejectGame,
   updateDeck,
   updateGame,
+  getGame,
   upsertLookup,
   upsertPlayer,
   type DeckInput,
@@ -530,4 +531,34 @@ export async function deleteCommentAction(formData: FormData) {
 /** Deck owner or admin: hide a comment, or show it again. */
 export async function hideCommentAction(formData: FormData) {
   await commentStep(formData, (actor) => setCommentHidden(String(formData.get("comment_id") ?? ""), formData.get("hide") === "1", actor));
+}
+
+/** The site theme for this device: System, Light or Dark. */
+export async function setThemeAction(theme: string) {
+  const jar = await cookies();
+  if (theme === "light" || theme === "dark") jar.set("theme", theme, { path: "/", maxAge: 60 * 60 * 24 * 400, sameSite: "lax" });
+  else jar.delete("theme");
+}
+
+/** "Still to finish" on home: an unfinished game was a draw after all. */
+export async function markDrawAction(formData: FormData) {
+  const actor = await requirePlayer();
+  const id = String(formData.get("game_id") ?? "");
+  const g = await getGame(id);
+  if (!g || g.result !== "unfinished") return;
+  await updateGame(
+    id,
+    {
+      date: g.date,
+      result: "draw",
+      brackets: g.brackets as GameInput["brackets"],
+      win_conditions: [],
+      additional_rules: g.additional_rules,
+      notes: g.notes,
+      seats: g.seats.map((s) => ({ player_id: s.player_id, deck_id: s.deck_id, is_winner: false, guest_deck: s.guest_deck ?? "" })),
+    },
+    g.rev,
+    actor,
+  );
+  revalidatePath("/", "layout");
 }

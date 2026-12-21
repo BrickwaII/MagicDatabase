@@ -254,7 +254,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
         ))}
       </div>
 
-      <Fold id="stats" label="Filters">
+      <Fold id="stats" always label={<>Filters{filtersOn ? <span className="badge count">on</span> : null}</>}>
       <AutoForm className="card stats-filters">
         <input type="hidden" name="view" value={view} />
         {seatPlayer && view !== "seats" && <input type="hidden" name="player" value={seatPlayer} />}
@@ -341,7 +341,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
 
       {view === "players" && (
         <SortTable
-          columns={[{ label: "Player" }, { label: "Games", num: true, descFirst: true }, { label: "Wins", num: true, descFirst: true }, { label: "Win %", num: true, descFirst: true }]}
+          columns={[{ label: "Player" }, { label: "Games", num: true, descFirst: true, bar: "max" }, { label: "Wins", num: true, descFirst: true }, { label: "Win %", num: true, descFirst: true, bar: "ratio" }]}
           rows={playerRows}
           initial={{ col: 1, desc: true }}
           empty="No games match these filters."
@@ -354,9 +354,9 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
             { label: "Deck" },
             { label: "Colors" },
             { label: "Pilot" },
-            { label: "Games", num: true, descFirst: true },
+            { label: "Games", num: true, descFirst: true, bar: "max" },
             { label: "Wins", num: true, descFirst: true },
-            { label: "Win %", num: true, descFirst: true },
+            { label: "Win %", num: true, descFirst: true, bar: "ratio" },
             { label: "Last played", descFirst: true },
           ]}
           rows={deckRows}

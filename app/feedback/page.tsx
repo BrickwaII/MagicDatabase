@@ -35,10 +35,7 @@ export default async function FeedbackPage({
   return (
     <div className="stack">
       <h1>Feedback</h1>
-      <p className="muted">
-        Found something broken, or have an idea for the site? Send it here. Everyone can see the list, so check whether it&apos;s
-        already on it.
-      </p>
+      <p className="muted lede">Something broken, or an idea? Send it here. Everyone sees the list, so check it first.</p>
       {sp.done && <div className="notice">{sp.done}</div>}
       {sp.error && <div className="error">{sp.error}</div>}
 

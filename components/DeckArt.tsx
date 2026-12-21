@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cardImage } from "@/lib/cardImage";
 import { Pips } from "./Pips";
+import { idStripe } from "@/lib/idStripe";
 
 /** A deck's commander art (both halves for a partner pair), or its colours if not linked yet. */
 export function DeckArt({ images, colors, name, size = "art_crop" }: { images: string[]; colors: string; name: string; size?: "art_crop" | "normal" }) {
@@ -45,19 +46,40 @@ export interface DeckTileData {
 /** A clickable picture tile for a deck: art, name, record. */
 export function DeckTile({ d }: { d: DeckTileData }) {
   return (
-    <Link href={d.href ?? `/decks/${d.deck_id}`} className="deck-tile" style={{ opacity: d.active ? 1 : 0.6 }}>
+    <Link
+      href={d.href ?? `/decks/${d.deck_id}`}
+      className="deck-tile"
+      style={{ opacity: d.active ? 1 : 0.6, "--id": idStripe(d.colors) } as React.CSSProperties}
+    >
       <DeckArt images={d.images} colors={d.colors} name={d.name} />
       <div className="deck-tile-body">
-        <div className="spread" style={{ gap: 6 }}>
+        <div className="deck-tile-name">
           <strong>{d.name}</strong>
           <Pips colors={d.colors} />
         </div>
-        {d.ownerName && <div className="small">{d.ownerName}&apos;s deck</div>}
-        {d.commander && d.commander !== d.name && <div className="small muted">{d.commander}</div>}
-        <div className="small muted">
-          {d.games ? `${d.games} games · ${Math.round((d.wins / d.games) * 100)}%` : "No games yet"}
-          {d.last && <> · {d.lastAgo}</>}
+        {(d.ownerName || (d.commander && d.commander !== d.name)) && (
+          <div className="small muted deck-tile-sub">
+            {[d.ownerName && `${d.ownerName}'s`, d.commander && d.commander !== d.name && d.commander].filter(Boolean).join(" · ")}
+          </div>
+        )}
+        <div className="deck-tile-nums">
+          {d.games ? (
+            <>
+              <b>{Math.round((d.wins / d.games) * 100)}%</b>
+              <span>
+                {d.wins}–{d.games - d.wins}
+                {d.last && <> · {d.lastAgo}</>}
+              </span>
+            </>
+          ) : (
+            <span>No games yet</span>
+          )}
         </div>
+        {d.games > 0 && (
+          <span className="bar-track thin">
+            <i style={{ width: `${(d.wins / d.games) * 100}%` }} />
+          </span>
+        )}
       </div>
     </Link>
   );

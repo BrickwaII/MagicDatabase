@@ -75,7 +75,7 @@ export function DeckGrid({ decks: allDecks, defaultMin = 5 }: { decks: DeckTileD
   const retired = sorted.filter((d) => !d.active);
   return (
     <>
-      <div className="row small" role="group" aria-label="Sort decks">
+      <div className="row small sort-row" role="group" aria-label="Sort decks">
         <span className="muted">Sort decks:</span>
         {BUTTONS.map((b) => {
           const on = sort.key === b.key;

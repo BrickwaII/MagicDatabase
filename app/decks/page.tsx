@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { DeckFilters, DecksTable, type DeckRow } from "@/components/DecksTable";
+import { DeckGrid } from "@/components/DeckGrid";
+import type { DeckTileData } from "@/components/DeckArt";
+import { deckImages } from "@/lib/deckView";
 import { requirePlayer } from "@/lib/auth";
 import { listDeckCommanders, listDecks, listGames, listPlayers } from "@/lib/data";
 import { canEditDeck } from "@/lib/permissions";
 import { ago, deckRecords, defaultMinGames } from "@/lib/deckView";
 import { deckStats } from "@/lib/stats";
 
-export default async function Decks({ searchParams }: { searchParams: Promise<{ owner?: string; retired?: string }> }) {
+export default async function Decks({ searchParams }: { searchParams: Promise<{ owner?: string; retired?: string; view?: string }> }) {
   const me = await requirePlayer();
   const sp = await searchParams;
   const owner = sp.owner ?? me.player_id;
+  const view = sp.view === "table" ? "table" : "grid";
   const [players, decks, cmds, games] = await Promise.all([
     listPlayers(),
     listDecks({ owner: owner === "all" ? undefined : owner, includeInactive: !!sp.retired }),
@@ -48,6 +52,25 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     canEdit: canEditDeck(me, d),
   }));
 
+  const defaultMin = owner === "all" ? 5 : defaultMinGames(games.filter((g) => g.seats.some((s) => s.player_id === owner)).length);
+  const images = deckImages(cmds);
+  const tiles: DeckTileData[] = rows.map((r) => ({
+    deck_id: r.deck_id,
+    name: r.name,
+    colors: r.colors,
+    images: images.get(r.deck_id) ?? [],
+    commander: r.commander,
+    games: r.games,
+    wins: r.wins,
+    last: r.last,
+    lastKey: r.lastKey,
+    lastAgo: r.lastAgo,
+    ownerGames: r.ownerGames,
+    ownerWins: r.ownerWins,
+    active: r.active,
+    ownerName: owner === "all" ? r.owner : undefined,
+  }));
+
   return (
     <div className="stack">
       <div className="spread">
@@ -59,14 +82,14 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
       <DeckFilters
         owner={owner}
         retired={!!sp.retired}
+        view={view}
         players={players.map((p) => ({ id: p.player_id, name: p.display_name }))}
       />
-      <DecksTable
-        key={owner}
-        rows={rows}
-        showOwner={owner === "all"}
-        defaultMin={owner === "all" ? 5 : defaultMinGames(games.filter((g) => g.seats.some((s) => s.player_id === owner)).length)}
-      />
+      {view === "table" ? (
+        <DecksTable key={owner} rows={rows} showOwner={owner === "all"} defaultMin={defaultMin} />
+      ) : (
+        <DeckGrid key={owner} decks={tiles} defaultMin={defaultMin} />
+      )}
     </div>
   );
 }

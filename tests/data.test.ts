@@ -92,9 +92,9 @@ async function input(over: Partial<GameInput> = {}): Promise<GameInput> {
 }
 
 describe("games", () => {
-  it("queues a player's submission and auto-approves an admin's", async () => {
+  it("counts every signed-in player's game straight away", async () => {
     const g1 = await createGame(await input(), sam);
-    expect(g1.status).toBe("pending");
+    expect(g1).toMatchObject({ status: "approved", approved_by: "" });
     expect(g1.seats[2]).toMatchObject({ player_id: "RANDOM", deck_id: "" });
     const g2 = await createGame(await input(), henry);
     expect(g2).toMatchObject({ status: "approved", approved_by: "henry" });
@@ -118,11 +118,11 @@ describe("games", () => {
     expect(draw.win_conditions).toEqual([]);
   });
 
-  it("lets seated players edit, sends approved games back to the queue, and rejects stale saves", async () => {
+  it("lets seated players edit, keeps approved games approved, and rejects stale saves", async () => {
     const g = await createGame(await input(), henry);
     await expect(updateGame(g.game_id, await input(), g.rev, kim)).rejects.toThrow(/games you played in/);
     const edited = await updateGame(g.game_id, await input({ notes: "fixed" }), g.rev, alex);
-    expect(edited).toMatchObject({ status: "pending", notes: "fixed", rev: 2 });
+    expect(edited).toMatchObject({ status: "approved", notes: "fixed", rev: 2 });
     await expect(updateGame(g.game_id, await input(), g.rev, alex)).rejects.toBeInstanceOf(StaleError);
     expect((await getGame(g.game_id))!.seats).toHaveLength(3);
   });

@@ -1,3 +1,4 @@
+import { HowItWorks } from "@/components/HowItWorks";
 import Link from "next/link";
 import { moveBorrowedAction } from "@/app/actions";
 import { formatDate } from "@/components/GameCard";
@@ -17,18 +18,15 @@ export default async function Borrowed({ searchParams }: { searchParams: Promise
   return (
     <div className="stack">
       <h1>Borrowed decks</h1>
-      <p className="muted">
-        Games where someone played another player&apos;s deck but the game was filed as the pilot&apos;s own deck. Moving them puts the
-        games on the owner&apos;s deck; the pilot still gets the win or loss. Nothing moves until you press Move.
-      </p>
+      <p className="muted lede">Games played with someone else&apos;s deck but filed as the pilot&apos;s own. Move them onto the owner&apos;s deck.</p>
+      <HowItWorks>
+        The pilot still gets the win or loss. Nothing moves until you press Move. Only decks with the owner written in brackets, like
+        &ldquo;Sokka (Steve)&rdquo;, are listed: lots of people own the same deck, so a matching name alone doesn&apos;t mean it was
+        borrowed. For a borrowed game with no name written, edit the game and pick the owner&apos;s deck.
+      </HowItWorks>
       {sp.done && <div className="notice">{sp.done}</div>}
       {sp.error && <div className="error">{sp.error}</div>}
 
-      <p className="small muted">
-        Only decks with the owner written in brackets, like &ldquo;Sokka (Steve)&rdquo;, are listed: lots of people own the same deck
-        (Kefka, Bumbleflower…), so a matching name alone doesn&apos;t mean it was borrowed. For a borrowed game with no name written, edit
-        the game and pick the owner&apos;s deck.
-      </p>
       {all.length === 0 ? <p className="muted small">None left.</p> : all.map((s) => <Suggestion key={s.from.deck_id + s.owner.player_id} s={s} pilot={name(s.from.owner_player_id)} ticked />)}
     </div>
   );

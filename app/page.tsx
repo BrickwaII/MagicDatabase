@@ -1,18 +1,17 @@
 import Link from "next/link";
+import { markDrawAction } from "@/app/actions";
 import { GamesByDate } from "@/components/GameTiles";
+import { formatDate, playerName } from "@/components/GameCard";
+import { GUEST_PLAYER_ID } from "@/lib/schema";
 import { requirePlayer } from "@/lib/auth";
-import { listDecks, listGames } from "@/lib/data";
+import { listGames } from "@/lib/data";
 import { loadNames } from "@/lib/names";
 import { isAdmin } from "@/lib/permissions";
 import { playerStats, summary } from "@/lib/stats";
 
 export default async function Home() {
   const me = await requirePlayer();
-  const [games, names, unresolved] = await Promise.all([
-    listGames(),
-    loadNames(),
-    isAdmin(me) ? listDecks().then((d) => d.filter((x) => x.commander_status === "unresolved").length) : 0,
-  ]);
+  const [games, names] = await Promise.all([listGames(), loadNames()]);
   const mine = playerStats(games, { ignoredPlayers: [] }).find((s) => s.player_id === me.player_id);
   const sum = summary(games);
   const myOpen = games.filter(
@@ -24,47 +23,108 @@ export default async function Home() {
   let recent = approved.filter((g) => g.date >= since);
   if (recent.length === 0 && approved.length) recent = approved.filter((g) => g.date === approved[0].date);
 
+  // Game night: games logged today or yesterday (any status), so the evening carries past midnight UTC.
+  const latest = [...games].sort((a, b) => b.date.localeCompare(a.date))[0]?.date ?? "";
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const tonight = latest >= yesterday ? games.filter((g) => g.date === latest && g.status !== "rejected") : [];
+  const tally = new Map<string, { games: number; wins: number }>();
+  for (const g of tonight)
+    for (const s of g.seats) {
+      if (s.player_id === GUEST_PLAYER_ID) continue;
+      const t = tally.get(s.player_id) ?? { games: 0, wins: 0 };
+      t.games++;
+      if (s.is_winner) t.wins++;
+      tally.set(s.player_id, t);
+    }
+  // Games logged before they ended, that you're in: finish them here.
+  const unfinished = games
+    .filter((g) => g.result === "unfinished" && g.status !== "rejected" && (g.submitted_by === me.player_id || g.seats.some((s) => s.player_id === me.player_id)))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.day_game_no - a.day_game_no)
+    .slice(0, 8);
+  const board = [...tally].sort((a, b) => b[1].wins - a[1].wins || a[1].games - b[1].games);
+  const topWins = Math.max(1, ...board.map(([, t]) => t.wins));
+  const nextNo = Math.max(0, ...tonight.map((g) => g.day_game_no)) + 1;
+
   return (
-    <div className="stack">
-      <div className="spread">
+    <div className="stack home">
+      <div className="home-head">
         <h1>Hi, {me.display_name}</h1>
-        <Link className="btn primary hide-phone" href="/games/new">
-          + Log a game
-        </Link>
-      </div>
-      <div className="grid home-stats">
-        <div className="card">
-          <div className="muted small">Your record</div>
-          <div className="stat-big">
-            {mine ? `${mine.wins}–${mine.games - mine.wins}` : "0–0"}
+        <div className="scoreline">
+          <div>
+            <b>{mine ? `${mine.wins}–${mine.games - mine.wins}` : "0–0"}</b>
+            <span>record</span>
           </div>
-          <div className="small muted">{mine ? `${Math.round(mine.winRate * 100)}% win rate` : "No games yet"}</div>
+          <div>
+            <b>{mine ? `${Math.round(mine.winRate * 100)}%` : "—"}</b>
+            <span>win rate</span>
+          </div>
+          <div title={`You played in ${sum.counted ? Math.round(((mine?.games ?? 0) / sum.counted) * 100) : 0}% of all ${sum.counted} counted games`}>
+            <b>{mine?.games ?? 0}</b>
+            <span>games</span>
+          </div>
+          {isAdmin(me) && sum.pending > 0 && (
+            <Link href="/queue" className="alert">
+              <b>{sum.pending}</b>
+              <span>to approve</span>
+            </Link>
+          )}
         </div>
-        <div className="card">
-          <div className="muted small">Your games</div>
-          <div className="stat-big">
-            {mine?.games ?? 0} <span className="muted of" style={{ fontSize: "1rem", fontWeight: 400 }}>of {sum.counted} counted</span>
-          </div>
-          <div className="small muted detail">
-            You played in {sum.counted ? Math.round(((mine?.games ?? 0) / sum.counted) * 100) : 0}% of all counted games
-            {sum.draws + sum.unfinished > 0 && <> · {sum.draws} draws and {sum.unfinished} unfinished aren&apos;t counted</>}
-          </div>
-        </div>
-        {isAdmin(me) && (
-          <div className="card">
-            <div className="muted small">Waiting on you</div>
-            <div className="stat-big">{sum.pending}</div>
-            <div className="small">
-              <Link href="/queue">Approval queue</Link>
-              {unresolved > 0 && <> · {unresolved} decks to link</>}
-            </div>
-          </div>
-        )}
       </div>
+
+      {tonight.length > 0 && (
+        <section className="card tonight">
+          <div className="spread">
+            <h2 style={{ margin: 0 }}>
+              {latest === new Date().toISOString().slice(0, 10) || latest === yesterday ? "Tonight" : formatDate(latest)}{" "}
+              <span className="day-count">
+                {formatDate(latest)} · {tonight.length} game{tonight.length === 1 ? "" : "s"}
+              </span>
+            </h2>
+            <Link href="/games/new" className="btn primary">
+              + Log game {nextNo}
+            </Link>
+          </div>
+          <div className="bars">
+            {board.map(([id, t]) => (
+              <div key={id} className="bar-row">
+                <span className="bar-label">{playerName(names, id)}</span>
+                <span className="bar-track">
+                  <i style={{ width: `${(t.wins / topWins) * 100}%` }} />
+                </span>
+                <span className="bar-num">
+                  {t.wins}–{t.games - t.wins}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {unfinished.length > 0 && (
+        <section className="card unfinished">
+          <h2 style={{ marginTop: 0 }}>Still to finish</h2>
+          <p className="small muted" style={{ marginTop: 0 }}>
+            Logged without a winner yet. Open one to add the winner, or mark it a draw.
+          </p>
+          <div className="row">
+            {unfinished.map((g) => (
+              <form key={g.game_id} action={markDrawAction} className="finish-item">
+                <input type="hidden" name="game_id" value={g.game_id} />
+                <Link href={`/games/${g.game_id}?edit=1`}>
+                  {formatDate(g.date)} · Game {g.day_game_no}
+                </Link>
+                <button type="submit" className="small">
+                  Mark as draw
+                </button>
+              </form>
+            ))}
+          </div>
+        </section>
+      )}
 
       {myOpen.length > 0 && (
         <>
-          <h2>Your games awaiting approval</h2>
+          <h2>Waiting for approval</h2>
           <GamesByDate games={myOpen} names={names} showStatus />
         </>
       )}

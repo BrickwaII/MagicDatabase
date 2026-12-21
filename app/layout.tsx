@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { Barlow_Condensed, Inter } from "next/font/google";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { REVIEW_YEAR, reviewOpen } from "@/lib/review/data";
 import { stopViewAsPlayerAction } from "@/app/actions";
@@ -6,12 +8,16 @@ import { getCurrentPlayer, getRealPlayer, viewingAsPlayer } from "@/lib/auth";
 import { listFeedback, listJoinRequests, listGames } from "@/lib/data";
 import { isAdmin } from "@/lib/permissions";
 import { SignOutButton } from "@/components/AuthButtons";
-import { MobileMenu } from "@/components/MobileMenu";
+import { Dropdown } from "@/components/Dropdown";
+import { ThemePicker } from "@/components/ThemePicker";
 import { NavLink } from "@/components/NavLink";
 import "./globals.css";
 
+const barlow = Barlow_Condensed({ subsets: ["latin"], weight: ["500", "600", "700", "800"], variable: "--font-barlow", display: "swap" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+
 export const metadata: Metadata = { title: "Commander Tracker", description: "Our Commander games, decks and stats" };
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const me = await getCurrentPlayer();
@@ -25,52 +31,80 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         listJoinRequests().then((j) => j.length),
       ])
     : [0, 0, 0];
+  const theme = (await cookies()).get("theme")?.value;
+  const themeAttr = theme === "light" || theme === "dark" ? theme : undefined;
+  const adminBadge = pending + newFeedback + joining;
+  const review = reviewOpen();
   return (
-    <html lang="en">
-      <body>
+    <html lang="en" data-theme={themeAttr} className={`${barlow.variable} ${inter.variable}`}>
+      <body className={me ? "signed-in" : undefined}>
         <header className="topbar">
           <div className="wrap">
             <Link href="/" className="brand">
-              ⚔ Commander Tracker
+              <span aria-hidden>⚔</span> Commander Tracker
             </Link>
             {me && (
-              <Link href="/games/new" className="btn primary log-quick">
-                + Log
-              </Link>
-            )}
-            {me && (
-              <MobileMenu badge={pending + newFeedback + joining}>
-                <nav className="nav">
-                  <NavLink href="/games/new">Log game</NavLink>
+              <>
+                <nav className="nav" aria-label="Main">
                   <NavLink href="/games">Games</NavLink>
                   <NavLink href="/decks">Decks</NavLink>
                   <NavLink href="/players">Players</NavLink>
                   <NavLink href="/stats">Stats</NavLink>
-                  {reviewOpen() && (
+                  {review && (
                     <NavLink href="/review" className="review-link">
                       {REVIEW_YEAR} in Review
                     </NavLink>
                   )}
-                  {admin && (
-                    <NavLink href="/queue">
-                      Queue{pending > 0 && <span className="badge count">{pending}</span>}
-                    </NavLink>
-                  )}
-                  <NavLink href="/guests">Guests</NavLink>
-                  <NavLink href="/feedback">
-                    Feedback{newFeedback > 0 && <span className="badge count">{newFeedback}</span>}
-                  </NavLink>
-                  {admin && (
-                    <NavLink href="/admin#join-requests" title={joining ? `${joining} waiting to join` : undefined}>
-                      Admin{joining > 0 && <span className="badge count">{joining}</span>}
-                    </NavLink>
-                  )}
                 </nav>
-                <div className="who">
-                  <Link href={`/players/${me.player_id}`}>{me.display_name}</Link>
-                  <SignOutButton />
+                <div className="bar-end">
+                  {admin && (
+                    <Dropdown
+                      align="right"
+                      className="admin-menu"
+                      label={
+                        <>
+                          Admin{adminBadge > 0 && <span className="badge count">{adminBadge}</span>}
+                        </>
+                      }
+                    >
+                      <NavLink href="/queue">
+                        Queue{pending > 0 && <span className="badge count">{pending}</span>}
+                      </NavLink>
+                      <NavLink href="/admin#join-requests">
+                        Players &amp; invites{joining > 0 && <span className="badge count">{joining}</span>}
+                      </NavLink>
+                      <NavLink href="/feedback">
+                        Feedback{newFeedback > 0 && <span className="badge count">{newFeedback}</span>}
+                      </NavLink>
+                      <NavLink href="/guests">Guests</NavLink>
+                      <NavLink href="/borrowed">Borrowed decks</NavLink>
+                    </Dropdown>
+                  )}
+                  <Link href="/games/new" className="btn primary log-btn">
+                    + Log game
+                  </Link>
+                  <Dropdown align="right" className="me-menu" label={<span className="me-name">{me.display_name}</span>}>
+                    <NavLink href={`/players/${me.player_id}`}>Your profile</NavLink>
+                    <NavLink href="/players" className="phone-only">
+                      Players
+                    </NavLink>
+                    {review && (
+                      <NavLink href="/review" className="phone-only">
+                        {REVIEW_YEAR} in Review
+                      </NavLink>
+                    )}
+                    {!admin && <NavLink href="/guests">Guests</NavLink>}
+                    {!admin && <NavLink href="/feedback">Feedback &amp; ideas</NavLink>}
+                    <div className="menu-sep">
+                      <span className="small muted">Theme</span>
+                      <ThemePicker initial={themeAttr ?? "system"} />
+                    </div>
+                    <div className="menu-sep">
+                      <SignOutButton />
+                    </div>
+                  </Dropdown>
                 </div>
-              </MobileMenu>
+              </>
             )}
           </div>
         </header>
@@ -88,6 +122,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="wrap site-footer small muted">
           <Link href="/privacy">Privacy</Link>
         </footer>
+        {me && (
+          <nav className="tabbar" aria-label="Main">
+            <NavLink href="/">Home</NavLink>
+            <NavLink href="/games">Games</NavLink>
+            <NavLink href="/games/new" className="tab-log">
+              <span>+</span>Log
+            </NavLink>
+            <NavLink href="/decks">Decks</NavLink>
+            <NavLink href="/stats">Stats</NavLink>
+          </nav>
+        )}
       </body>
     </html>
   );

@@ -7,6 +7,8 @@ export interface SortColumn {
   num?: boolean;
   /** Numbers sort biggest-first on the first click; text and colour sort ascending first. */
   descFirst?: boolean;
+  /** Draw a bar beside the number: "ratio" for 0–1 values (win %), "max" scaled to the biggest value in the column. */
+  bar?: "ratio" | "max";
 }
 
 export interface SortRow {
@@ -30,6 +32,10 @@ export function SortTable({
   empty?: string;
 }) {
   const [sort, setSort] = useState(initial ?? null);
+  const maxOf = useMemo(
+    () => columns.map((c, i) => (c.bar === "max" ? Math.max(1, ...rows.map((r) => (typeof r.sort[i] === "number" ? (r.sort[i] as number) : 0))) : 1)),
+    [columns, rows],
+  );
   const sorted = useMemo(() => {
     if (!sort) return rows;
     const dir = sort.desc ? -1 : 1;
@@ -75,8 +81,17 @@ export function SortTable({
           {sorted.map((r) => (
             <tr key={r.key}>
               {r.cells.map((cell, i) => (
-                <td key={i} className={columns[i]?.num ? "num" : undefined}>
-                  {cell}
+                <td key={i} className={[columns[i]?.num && "num", columns[i]?.bar && `bar-${columns[i]!.bar}`].filter(Boolean).join(" ") || undefined}>
+                  {columns[i]?.bar && typeof r.sort[i] === "number" ? (
+                    <span className="bar-cell">
+                      <span className="bar-track">
+                        <i style={{ width: `${Math.max(0, Math.min(1, (r.sort[i] as number) / maxOf[i])) * 100}%` }} />
+                      </span>
+                      <span className="bar-cell-num">{cell}</span>
+                    </span>
+                  ) : (
+                    cell
+                  )}
                 </td>
               ))}
             </tr>
