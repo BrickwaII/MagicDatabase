@@ -29,7 +29,7 @@ import {
   type RawRow,
   type TabName,
 } from "./schema";
-import { archidektId, cardTotal, describeDiff, diffLists, fetchArchidekt, listToText, parseListText, type CardCounts } from "./decklist";
+import { archidektId, cardTotal, cleanDeckUrl, parseDeckText, describeDiff, diffLists, fetchArchidekt, listToText, parseListText, type CardCounts } from "./decklist";
 import { splitOwnerSuffix } from "./borrowed";
 import { guestDeckKey, splitGuestName } from "./guests";
 import { splitDeckCell } from "./migrate";
@@ -399,6 +399,7 @@ export const deckInputSchema = z.object({
     .trim()
     .max(300)
     .default("")
+    .transform(cleanDeckUrl)
     .refine((u) => u === "" || /^https:\/\/(www\.)?(moxfield\.com|archidekt\.com)\//i.test(u), "Deck links must be a Moxfield or Archidekt page"),
   precon: z.boolean().optional(),
   /** New decks only: just built, rather than an older deck newly tracked. */
@@ -717,9 +718,14 @@ export async function deleteDeckChange(changeId: string, actor: Player) {
   await audit(actor, "deck-change", changeId, "delete", c, undefined);
 }
 
+/** The deck's most recently saved list (main deck and maybeboard), if any. */
+export async function latestDeckList(deckId: string): Promise<DeckList | null> {
+  const lists = (await getStore().getRows("DeckLists").catch(() => [])).map((r) => parse.deckList(r.data)).filter((l) => l.deck_id === deckId);
+  return lists.sort((a, b) => a.fetched_at.localeCompare(b.fetched_at)).at(-1) ?? null;
+}
+
 async function latestList(deckId: string): Promise<CardCounts | null> {
-  const lists = (await getStore().getRows("DeckLists")).map((r) => parse.deckList(r.data)).filter((l) => l.deck_id === deckId);
-  const last = lists.sort((a, b) => a.fetched_at.localeCompare(b.fetched_at)).at(-1);
+  const last = await latestDeckList(deckId);
   return last ? parseListText(last.cards) : null;
 }
 
@@ -733,11 +739,12 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
   if (!deck) throw new AppError("Deck not found");
   if (!canEditDeck(actor, deck)) throw new AppError("You can only edit your own decks");
   let cards: CardCounts;
+  let maybe: CardCounts = new Map();
   let source: DeckList["source"] = "paste";
   let sourceUpdated = "";
   let remoteBracket = "";
   if (input.pasted !== undefined) {
-    cards = parseListText(input.pasted);
+    ({ main: cards, maybe } = parseDeckText(input.pasted));
     if (cards.size === 0) throw new AppError("Paste a decklist: one card per line, like “1 Sol Ring”");
   } else {
     const id = archidektId(deck.list_url);
@@ -745,6 +752,7 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
     try {
       const a = await fetchArchidekt(id);
       cards = a.cards;
+      maybe = a.maybe;
       sourceUpdated = a.updatedAt;
       remoteBracket = a.bracket;
     } catch (e) {
@@ -752,6 +760,9 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
     }
     source = "archidekt";
   }
+  // Commanders aren't part of the 99: a pasted export that lists them doesn't count them as added.
+  const cmdNames = new Set((await listDeckCommanders(deckId)).map((c) => c.card_name).filter(Boolean));
+  for (const n of cmdNames) cards.delete(n);
   const prev = await latestList(deckId);
   // The day it changed: Archidekt's last edit if it's known, else today.
   const date = sourceUpdated && /^\d{4}-\d{2}-\d{2}/.test(sourceUpdated) ? sourceUpdated.slice(0, 10) : todayIso();
@@ -765,8 +776,12 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
     summary = diff ? `Changes found: ${diff}` : "No changes since the last check.";
     if (diff) logs.push(change(deckId, "list", diff, String(cardTotal(prev)), String(cardTotal(cards)), actor, date > todayIso() ? todayIso() : date));
   }
-  if (!prev || logs.length)
-    await getStore().appendRows("DeckLists", [serialize.deckList({ deck_id: deckId, source, fetched_at: new Date().toISOString(), source_updated: sourceUpdated, cards: listToText(cards) })]);
+  // Save a new snapshot when the deck changed, or only the maybeboard did.
+  const prevMaybe = (await latestDeckList(deckId))?.maybe ?? "";
+  if (!prev || logs.length || listToText(maybe) !== prevMaybe)
+    await getStore().appendRows("DeckLists", [
+      serialize.deckList({ deck_id: deckId, source, fetched_at: new Date().toISOString(), source_updated: sourceUpdated, cards: listToText(cards), maybe: listToText(maybe) }),
+    ]);
   await addDeckChanges(logs);
   if (remoteBracket && remoteBracket !== deck.bracket && (BRACKETS as readonly string[]).includes(remoteBracket)) {
     const cmds = await listDeckCommanders(deckId);
@@ -774,6 +789,15 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
     summary += ` Bracket updated to ${remoteBracket} from Archidekt.`;
   }
   return { summary };
+}
+
+/** Set or clear a deck's Moxfield/Archidekt link (owner or admin). */
+export async function setDeckListUrl(deckId: string, url: string, actor: Player): Promise<Deck> {
+  const deck = await getDeck(deckId);
+  if (!deck) throw new AppError("Deck not found");
+  if (!canEditDeck(actor, deck)) throw new AppError("You can only edit your own decks");
+  const cmds = await listDeckCommanders(deckId);
+  return updateDeck(deckId, { ...deck, bracket: deck.bracket as DeckInput["bracket"], commanders: cmds, list_url: url }, actor);
 }
 
 /** A player picks their own profile picture (admins can set anyone's). Scryfall images only. */

@@ -427,3 +427,5 @@ a.chip { color: inherit; text-decoration: none; }
 .comment-actions details form { display: flex; }
 .comment:target > .comment-body { background: rgba(201, 162, 39, 0.15); border-radius: 6px; }
 .hidden-comment > .comment-head, .hidden-comment > .comment-body { opacity: 0.55; }
+.card-list { columns: 3 220px; list-style: none; padding: 0; margin: 8px 0 0; }
+.card-list li { break-inside: avoid; padding: 1px 0; }

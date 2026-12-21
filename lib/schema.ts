@@ -38,7 +38,7 @@ export const TABS = {
   /** A deck's history: bracket, commander and decklist changes, and notes. */
   DeckChanges: ["change_id", "deck_id", "date", "kind", "summary", "before", "after", "by", "created_at"],
   /** Saved decklists (one row per snapshot), to see what changed between checks. */
-  DeckLists: ["deck_id", "source", "fetched_at", "source_updated", "cards"],
+  DeckLists: ["deck_id", "source", "fetched_at", "source_updated", "cards", "maybe"],
   /** Bug reports and feature requests from players; the admin sets status and replies. */
   Feedback: ["feedback_id", "kind", "title", "details", "page", "status", "reply", "submitted_by", "created_at", "updated_at"],
   /** One-time sign-in links: whoever opens one and signs in with Google becomes that player. */
@@ -173,12 +173,14 @@ export interface Feedback {
 
 export interface DeckList {
   deck_id: string;
-  source: "archidekt" | "paste";
+  source: "archidekt" | "moxfield" | "paste";
   fetched_at: string;
   /** When the source says the list last changed (Archidekt's updatedAt), if known. */
   source_updated: string;
   /** One "qty name" per line, sorted. */
   cards: string;
+  /** The maybeboard, same format ("" if none or unknown). */
+  maybe: string;
 }
 
 export interface DeckCommander {
@@ -339,10 +341,11 @@ export const parse = {
   }),
   deckList: (r: RawRow): DeckList => ({
     deck_id: r.deck_id ?? "",
-    source: oneOf(r.source, ["archidekt", "paste"] as const, "paste"),
+    source: oneOf(r.source, ["archidekt", "moxfield", "paste"] as const, "paste"),
     fetched_at: r.fetched_at ?? "",
     source_updated: r.source_updated ?? "",
     cards: r.cards ?? "",
+    maybe: r.maybe ?? "",
   }),
   deckCommander: (r: RawRow): DeckCommander => ({
     deck_id: r.deck_id ?? "",

@@ -3,13 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/Comments";
 import { DeckArt } from "@/components/DeckArt";
+import { DeckListView } from "@/components/DeckListView";
 import { formatDate } from "@/components/GameCard";
 import { GameGrid } from "@/components/GameTiles";
-import { addDeckNoteAction, deleteDeckChangeAction, syncDeckListAction } from "@/app/actions";
+import { addDeckNoteAction, deleteDeckChangeAction } from "@/app/actions";
 import { Pips } from "@/components/Pips";
 import { requirePlayer } from "@/lib/auth";
-import { getDeck, getPlayer, listComments, listDeckChanges, listDeckCommanders, listGames, todayIso } from "@/lib/data";
-import { archidektId, isMoxfield } from "@/lib/decklist";
+import { getDeck, getPlayer, latestDeckList, listComments, listDeckChanges, listDeckCommanders, listGames, todayIso } from "@/lib/data";
 import { stretches } from "@/lib/deckHistory";
 import { ago, deckImages, deckRecords } from "@/lib/deckView";
 import { loadNames } from "@/lib/names";
@@ -21,13 +21,14 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   const { id } = await params;
   const deck = await getDeck(id);
   if (!deck) notFound();
-  const [owner, cmds, games, names, changes, comments] = await Promise.all([
+  const [owner, cmds, games, names, changes, comments, deckList] = await Promise.all([
     getPlayer(deck.owner_player_id),
     listDeckCommanders(id),
     listGames({ status: "approved" }),
     loadNames(),
     listDeckChanges(id),
     listComments("deck", id),
+    latestDeckList(id),
   ]);
   const canEdit = canEditDeck(me, deck);
   const played = games.filter((g) => g.seats.some((s) => s.deck_id === id));
@@ -124,13 +125,6 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
             </div>
           )}
           {deck.notes && <p className="small">{deck.notes}</p>}
-          {deck.list_url && (
-            <div className="small">
-              <a href={deck.list_url} target="_blank" rel="noopener noreferrer">
-                {isMoxfield(deck.list_url) ? "Decklist on Moxfield ↗" : "Decklist on Archidekt ↗"}
-              </a>
-            </div>
-          )}
           {canEdit && (
             <div>
               <Link className="btn" href={`/decks/${id}/edit?back=deck`}>
@@ -140,10 +134,11 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
           )}
         </div>
       </div>
-      <h2 id="history">History</h2>
       {sp.done && <div className="notice">{sp.done}</div>}
       {sp.error && <div className="error">{sp.error}</div>}
-      <History deckId={id} changes={changes} played={played} canEdit={canEdit} listUrl={deck.list_url} />
+      <DeckListView deckId={id} listUrl={deck.list_url} list={deckList} canEdit={canEdit} />
+      <h2 id="history">History</h2>
+      <History deckId={id} changes={changes} played={played} canEdit={canEdit} />
       <h2>Games</h2>
       {played.length ? <GameGrid games={played} names={names} /> : <p className="muted">Not played yet.</p>}
       <Comments
@@ -167,13 +162,11 @@ function History({
   changes,
   played,
   canEdit,
-  listUrl,
 }: {
   deckId: string;
   changes: Awaited<ReturnType<typeof listDeckChanges>>;
   played: Awaited<ReturnType<typeof listGames>>;
   canEdit: boolean;
-  listUrl: string;
 }) {
   const firstGame = played.map((g) => g.date).sort()[0];
   const created = changes.find((c) => c.kind === "created");
@@ -226,12 +219,6 @@ function History({
       )}
       {canEdit && (
         <div className="history-tools">
-          {archidektId(listUrl) && (
-            <form action={syncDeckListAction}>
-              <input type="hidden" name="deck_id" value={deckId} />
-              <button>Check Archidekt for changes</button>
-            </form>
-          )}
           <details>
             <summary className="small">Log a change</summary>
             <form action={addDeckNoteAction} className="row" style={{ marginTop: 8 }}>
@@ -239,16 +226,6 @@ function History({
               <input type="date" name="date" defaultValue={todayIso()} max={todayIso()} required />
               <input name="summary" placeholder="e.g. Cut the slow ramp, added three wraths" required style={{ flex: 1, minWidth: 220 }} />
               <button className="primary">Add</button>
-            </form>
-          </details>
-          <details>
-            <summary className="small">Paste the current decklist to compare</summary>
-            <form action={syncDeckListAction} className="stack" style={{ marginTop: 8 }}>
-              <input type="hidden" name="deck_id" value={deckId} />
-              <textarea name="list" rows={8} placeholder={"1 Sol Ring\n1 Command Tower\n…  (Moxfield: More → Export → Copy plain text)"} required />
-              <div>
-                <button className="primary">Compare and save</button>
-              </div>
             </form>
           </details>
         </div>

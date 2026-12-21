@@ -45,3 +45,17 @@ describe("history stretches", () => {
     expect(out[0].changes).toHaveLength(2);
   });
 });
+
+describe("pasted exports with a maybeboard", () => {
+  it("splits Moxfield and Archidekt exports into the deck and the maybeboard", async () => {
+    const { parseDeckText, cleanDeckUrl } = await import("@/lib/decklist");
+    const mox = parseDeckText("1 Sol Ring\n1 Arcane Signet\n\nSIDEBOARD:\n1 Duress\n\nMAYBEBOARD:\n1 Mana Crypt\n2 Island");
+    expect([...mox.main.keys()]).toEqual(["Sol Ring", "Arcane Signet"]);
+    expect([...mox.maybe]).toEqual([["Mana Crypt", 1], ["Island", 2]]);
+    const arch = parseDeckText("1x Sol Ring (cmm) 400 [Ramp]\n1x Mana Crypt (2xm) 1 [Maybeboard{noDeck}{noPrice}]\n1x Token Thing (t) 1 [Tokens{noDeck}]");
+    expect([...arch.main.keys()]).toEqual(["Sol Ring"]);
+    expect([...arch.maybe.keys()]).toEqual(["Mana Crypt"]);
+    expect(cleanDeckUrl("moxfield.com/decks/N3BTtwkvrkKVbqzevPskhw/history?x=1")).toBe("https://moxfield.com/decks/N3BTtwkvrkKVbqzevPskhw");
+    expect(cleanDeckUrl("https://archidekt.com/decks/123/my_deck#top")).toBe("https://archidekt.com/decks/123/my_deck");
+  });
+});

@@ -4,23 +4,47 @@ export type CardCounts = Map<string, number>;
 
 /** "1 Sol Ring", "1x Sol Ring (CMM) 400 *F*", "Sol Ring" → name and count. Stops at a sideboard/maybeboard. */
 export function parseListText(text: string): CardCounts {
-  const out: CardCounts = new Map();
+  return parseDeckText(text).main;
+}
+
+const MAYBE_HEADER = /^(?:\/\/\s*)?(maybeboard|maybe|considering)\b:?\s*(?:\(\d+\))?$/i;
+const OTHER_HEADER = /^(?:\/\/\s*)?(sideboard|tokens?|attractions|stickers|contraptions)\b:?\s*(?:\(\d+\))?$/i;
+
+/**
+ * A pasted export (Moxfield, Archidekt, plain text) → the main deck and the
+ * maybeboard. A sideboard or tokens section is skipped.
+ */
+export function parseDeckText(text: string): { main: CardCounts; maybe: CardCounts } {
+  const main: CardCounts = new Map();
+  const maybe: CardCounts = new Map();
+  let into: CardCounts | null = main;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
+    if (MAYBE_HEADER.test(line)) {
+      into = maybe;
+      continue;
+    }
+    if (OTHER_HEADER.test(line)) {
+      into = null;
+      continue;
+    }
     if (!line || line.startsWith("//") || line.startsWith("#")) continue;
-    if (/^(sideboard|maybeboard|considering|tokens?)\b:?/i.test(line)) break;
-    if (/^(commanders?|deck|mainboard|companion)\b:?$/i.test(line)) continue;
+    if (/^(commanders?|deck|mainboard|main|companion)\b:?\s*(?:\(\d+\))?$/i.test(line)) continue;
+    // Archidekt's text export tags cards: "1x Card (set) 1 [Maybeboard{noDeck}{noPrice}]".
+    const tag = line.match(/\[([^\]]*)\]\s*$/)?.[1] ?? "";
+    const out = /maybe/i.test(tag) ? maybe : /\{noDeck\}/i.test(tag) ? null : into;
+    if (!out) continue;
     const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
     const qty = m ? Number(m[1]) : 1;
     const name = (m ? m[2] : line)
-      .replace(/\s+\*[^*]+\*/g, "") // *F*, *E*
-      .replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[\w-]+)?\s*$/, "") // (SET) 123
       .replace(/\s+\[[^\]]*\]\s*$/, "") // [Category]
       .replace(/\s+\^[^^]*\^\s*$/, "") // ^tag^
+      .replace(/\s+\*[^*]+\*/g, "") // *F*, *E*
+      .replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[\w-]+)?\s*$/, "") // (SET) 123
       .trim();
     if (name) out.set(name, (out.get(name) ?? 0) + qty);
   }
-  return out;
+  return { main, maybe };
 }
 
 export const listToText = (cards: CardCounts) =>
@@ -70,8 +94,25 @@ export function archidektId(url: string): string | null {
 
 export const isMoxfield = (url: string) => /^https?:\/\/(?:www\.)?moxfield\.com\/decks\//i.test(url);
 
+/**
+ * Tidy a pasted deck link: Moxfield and Archidekt links lose tracking bits and
+ * sub-pages (…/history, ?tab=…), and a bare Moxfield/Archidekt link without
+ * https:// still works.
+ */
+export function cleanDeckUrl(raw: string): string {
+  const t = raw.trim();
+  if (!t) return "";
+  const withProto = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  const mox = withProto.match(/^https?:\/\/(?:www\.)?moxfield\.com\/decks\/([\w-]{10,})/i);
+  if (mox) return `https://moxfield.com/decks/${mox[1]}`;
+  const arch = withProto.match(/^https?:\/\/(?:www\.)?archidekt\.com\/(?:api\/)?decks\/(\d+)(\/[\w-]*)?/i);
+  if (arch) return `https://archidekt.com/decks/${arch[1]}${arch[2] && arch[2] !== "/" ? arch[2] : ""}`;
+  return t;
+}
+
 export interface ArchidektDeck {
   cards: CardCounts;
+  maybe: CardCounts;
   bracket: string;
   updatedAt: string;
 }
@@ -83,7 +124,7 @@ interface RawArchidekt {
   cards?: { quantity: number; categories?: string[] | null; deletedAt?: string | null; card?: { oracleCard?: { name?: string } } }[];
 }
 
-/** Reads a public Archidekt deck (its public API). Maybeboard and other not-in-deck categories are left out. */
+/** Reads a public Archidekt deck (its public API): the deck, and its Maybeboard category apart. Other not-in-deck categories are left out. */
 export async function fetchArchidekt(id: string): Promise<ArchidektDeck> {
   const res = await fetch(`https://archidekt.com/api/decks/${id}/`, { headers: { Accept: "application/json" }, cache: "no-store" });
   if (res.status === 404) throw new Error("Archidekt can't find that deck (is it private?)");
@@ -91,11 +132,13 @@ export async function fetchArchidekt(id: string): Promise<ArchidektDeck> {
   const body = (await res.json()) as RawArchidekt;
   const excluded = new Set((body.categories ?? []).filter((c) => !c.includedInDeck).map((c) => c.name));
   const cards: CardCounts = new Map();
+  const maybe: CardCounts = new Map();
   for (const c of body.cards ?? []) {
     const name = c.card?.oracleCard?.name;
     if (!name || c.deletedAt) continue;
-    if ((c.categories ?? []).some((cat) => excluded.has(cat))) continue;
-    cards.set(name, (cards.get(name) ?? 0) + (c.quantity || 1));
+    const cats = c.categories ?? [];
+    const into = cats.some((cat) => excluded.has(cat)) ? (cats.some((cat) => /maybe/i.test(cat)) ? maybe : null) : cards;
+    if (into) into.set(name, (into.get(name) ?? 0) + (c.quantity || 1));
   }
-  return { cards, bracket: body.edhBracket ? String(body.edhBracket) : "", updatedAt: body.updatedAt ?? "" };
+  return { cards, maybe, bracket: body.edhBracket ? String(body.edhBracket) : "", updatedAt: body.updatedAt ?? "" };
 }

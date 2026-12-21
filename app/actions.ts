@@ -40,6 +40,7 @@ import {
   deleteComment,
   editComment,
   setCommentHidden,
+  setDeckListUrl,
   createGroupInvite,
   decideJoinRequest,
   groupInviteOk,
@@ -150,6 +151,20 @@ export async function syncDeckListAction(formData: FormData) {
   const actor = await requirePlayer();
   const pasted = formData.get("list");
   await deckHistoryStep(formData, async (id) => (await syncDeckList(id, { pasted: pasted === null ? undefined : String(pasted) }, actor)).summary);
+}
+
+/** Deck page: add (or change) the deck's Moxfield/Archidekt link. */
+export async function setDeckListUrlAction(formData: FormData) {
+  const actor = await requirePlayer();
+  const deckId = String(formData.get("deck_id") ?? "");
+  try {
+    await setDeckListUrl(deckId, String(formData.get("url") ?? ""), actor);
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/decks/${deckId}?error=${encodeURIComponent(e.message)}#decklist`);
+  }
+  revalidatePath(`/decks/${deckId}`);
+  redirect(`/decks/${deckId}?done=${encodeURIComponent("Deck link saved.")}#decklist`);
 }
 
 export async function deleteDeckChangeAction(formData: FormData) {
