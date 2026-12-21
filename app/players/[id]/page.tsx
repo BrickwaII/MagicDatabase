@@ -11,7 +11,7 @@ import {
   listDecks,
   listGames,
 } from "@/lib/data";
-import { ago, deckImages, deckRecords, defaultMinGames } from "@/lib/deckView";
+import { ago, deckImages, deckRecords, defaultMinGames, gameKey } from "@/lib/deckView";
 import { commanderNames, loadNames } from "@/lib/names";
 import { canAddDeckFor, isAdmin } from "@/lib/permissions";
 
@@ -20,12 +20,13 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const player = await getPlayer(id);
   if (!player) notFound();
-  const [decks, cmds, games, names] = await Promise.all([
-    listDecks({ owner: id, includeInactive: true }),
+  const [allDecks, cmds, games, names] = await Promise.all([
+    listDecks({ includeInactive: true }),
     listDeckCommanders(),
     listGames({ status: "approved" }),
     loadNames(),
   ]);
+  const decks = allDecks.filter((d) => d.owner_player_id === id);
   const records = deckRecords(games, new Map(decks.map((d) => [d.deck_id, d.owner_player_id])));
   const images = deckImages(cmds);
   const cmdNames = commanderNames(cmds);
@@ -45,6 +46,35 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     };
   });
   const active = tiles.filter((t) => t.active);
+
+  // Other players' decks this player has piloted: their record with each one.
+  const lent = new Map<string, { games: number; wins: number; last: string; lastKey: string }>();
+  for (const g of mine)
+    for (const s of g.seats) {
+      if (s.player_id !== id || !s.deck_id) continue;
+      const d = allDecks.find((x) => x.deck_id === s.deck_id);
+      if (!d || d.owner_player_id === id) continue;
+      const r = lent.get(d.deck_id) ?? { games: 0, wins: 0, last: "", lastKey: "" };
+      r.games++;
+      if (s.is_winner) r.wins++;
+      const k = gameKey(g);
+      if (k > r.lastKey) Object.assign(r, { lastKey: k, last: g.date });
+      lent.set(d.deck_id, r);
+    }
+  const borrowedTiles: DeckTileData[] = [...lent.entries()].map(([deckId, r]) => {
+    const d = allDecks.find((x) => x.deck_id === deckId)!;
+    return {
+      ...d,
+      images: images.get(deckId) ?? [],
+      commander: cmdNames[deckId] ?? "",
+      ...r,
+      ownerGames: r.games,
+      ownerWins: r.wins,
+      lastAgo: ago(r.last),
+      active: true,
+      ownerName: names.players.get(d.owner_player_id)?.display_name ?? d.owner_player_id,
+    };
+  });
   return (
     <div className="stack">
       <div className="spread">
@@ -83,6 +113,15 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         </div>
       </div>
       <DeckGrid decks={tiles} defaultMin={defaultMinGames(mine.length)} />
+      {borrowedTiles.length > 0 && (
+        <>
+          <h2>Borrowed decks</h2>
+          <p className="small muted" style={{ marginTop: -8 }}>
+            Other players&apos; decks {player.display_name} has played, and how {player.display_name} did with them.
+          </p>
+          <DeckGrid decks={borrowedTiles} defaultMin={defaultMinGames(mine.length)} />
+        </>
+      )}
       <h2>Recent games</h2>
       {mine.length ? (
         <GamesByDate games={mine.slice(0, 12)} names={names} />

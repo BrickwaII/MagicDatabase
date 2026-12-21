@@ -36,6 +36,8 @@ export interface DeckTileData {
   ownerGames: number;
   ownerWins: number;
   active: boolean;
+  /** On a borrower's profile: whose deck it is ("Henry"). */
+  ownerName?: string;
 }
 
 /** A clickable picture tile for a deck: art, name, record. */
@@ -48,6 +50,7 @@ export function DeckTile({ d }: { d: DeckTileData }) {
           <strong>{d.name}</strong>
           <Pips colors={d.colors} />
         </div>
+        {d.ownerName && <div className="small">{d.ownerName}&apos;s deck</div>}
         {d.commander && d.commander !== d.name && <div className="small muted">{d.commander}</div>}
         <div className="small muted">
           {d.games ? `${d.games} games · ${Math.round((d.wins / d.games) * 100)}%` : "No games yet"}
