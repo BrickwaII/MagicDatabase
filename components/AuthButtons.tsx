@@ -11,21 +11,32 @@ export function SignOutButton() {
   );
 }
 
-export function GoogleSignIn() {
+/** `before` runs first (the invite page uses it to remember the invite link). */
+export function GoogleSignIn({ before, label = "Sign in with Google" }: { before?: () => Promise<void>; label?: string }) {
+  const [busy, setBusy] = useState(false);
   return (
-    <button className="primary" onClick={() => signIn("google", { callbackUrl: "/" })}>
-      Sign in with Google
+    <button
+      className="primary"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        if (before) await before();
+        signIn("google", { callbackUrl: "/" });
+      }}
+    >
+      {busy ? "Opening Google…" : label}
     </button>
   );
 }
 
-export function DevSignIn() {
+export function DevSignIn({ before }: { before?: () => Promise<void> } = {}) {
   const [email, setEmail] = useState("");
   return (
     <form
       className="row"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
+        if (before) await before();
         signIn("dev", { email, callbackUrl: "/" });
       }}
     >

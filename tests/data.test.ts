@@ -8,6 +8,10 @@ import {
   assignGuestSeats,
   assignGuestSeatList,
   createDeck,
+  createInvite,
+  claimInvite,
+  inviteInfo,
+  openInvites,
   addFeedback,
   updateFeedback,
   deleteFeedback,
@@ -289,6 +293,21 @@ describe("decks and players", () => {
     await expect(deleteFeedback(f.feedback_id, sam)).rejects.toThrow(/before an admin/);
     await deleteFeedback(f.feedback_id, henry);
     expect(await listFeedback()).toEqual([]);
+  });
+
+  it("invite links: admin-only, one use, attach the Google email, refuse an email in use", async () => {
+    await expect(createInvite("sam", alex)).rejects.toThrow(/admins/);
+    const first = await createInvite("sam", henry);
+    const inv = await createInvite("sam", henry); // remaking replaces the first link
+    expect("error" in (await inviteInfo(first.token))).toBe(true);
+    expect(await openInvites()).toHaveLength(1);
+    const alexEmail = (await getPlayer("alex"))!.email;
+    if (alexEmail) await expect(claimInvite(inv.token, alexEmail)).rejects.toThrow(/already/);
+    const p = await claimInvite(inv.token, "Sam.New@Gmail.com");
+    expect(p).toMatchObject({ player_id: "sam", email: "sam.new@gmail.com" });
+    invalidate();
+    expect((await getPlayer("sam"))!.email).toBe("sam.new@gmail.com");
+    await expect(claimInvite(inv.token, "someone@else.com")).rejects.toThrow(/already been used/);
   });
 
   it("keeps a player's picture when an admin edits them", async () => {

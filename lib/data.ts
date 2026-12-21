@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { canAddDeckFor, canApprove, canEditDeck, canEditGame, canManageLookups, canManagePlayers, isAdmin } from "./permissions";
 import {
@@ -16,6 +16,7 @@ import {
   type DeckCommander,
   type DeckList,
   type Feedback,
+  type Invite,
   type FeedbackStatus,
   type Game,
   type GameSeat,
@@ -1001,4 +1002,85 @@ export async function deleteFeedback(id: string, actor: Player) {
     throw new AppError("You can only delete your own reports, before an admin has looked at them");
   await store.deleteRows("Feedback", [row.index]);
   await audit(actor, "feedback", id, "delete", f, undefined);
+}
+
+// ---------------------------------------------------------------------------
+// Invite links
+
+const INVITE_DAYS = 14;
+
+/** A player's open invite (unused, not expired), if any. */
+export async function openInvites(): Promise<Invite[]> {
+  const now = new Date().toISOString();
+  const all = await getStore().getRows("Invites").catch(() => []);
+  return all.map((r) => parse.invite(r.data)).filter((i) => !i.used_at && i.expires_at > now);
+}
+
+/**
+ * Admin: a fresh one-time link for a player. Any earlier open link for them
+ * stops working. Whoever opens it and signs in with Google becomes that player.
+ */
+export async function createInvite(playerId: string, actor: Player): Promise<Invite> {
+  if (!canManagePlayers(actor)) throw new AppError("Only admins can invite players");
+  const player = await getPlayer(playerId);
+  if (!player) throw new AppError("Player not found");
+  if (!player.active) throw new AppError(`${player.display_name} is retired: tick Active first`);
+  await cancelInvites(playerId, actor, { quiet: true });
+  const now = new Date();
+  const inv: Invite = {
+    token: randomBytes(18).toString("base64url"),
+    player_id: playerId,
+    created_by: actor.player_id,
+    created_at: now.toISOString(),
+    expires_at: new Date(now.getTime() + INVITE_DAYS * 86_400_000).toISOString(),
+    used_at: "",
+    used_email: "",
+  };
+  await getStore().appendRows("Invites", [serialize.invite(inv)]);
+  await audit(actor, "invite", playerId, "create", undefined, { player_id: playerId, expires_at: inv.expires_at });
+  return inv;
+}
+
+/** Admin: stop a player's open links working. */
+export async function cancelInvites(playerId: string, actor: Player, opts: { quiet?: boolean } = {}) {
+  if (!canManagePlayers(actor)) throw new AppError("Only admins can invite players");
+  const store = getStore();
+  const rows = (await store.getRows("Invites").catch(() => [])).filter((r) => r.data.player_id === playerId && !r.data.used_at);
+  if (rows.length) await store.deleteRows("Invites", rows.map((r) => r.index));
+  if (!opts.quiet && rows.length) await audit(actor, "invite", playerId, "cancel", undefined, undefined);
+}
+
+/** The player an open link is for, or why it can't be used. */
+export async function inviteInfo(token: string): Promise<{ player: Player } | { error: string }> {
+  const row = (await getStore().getRows("Invites").catch(() => [])).find((r) => r.data.token === token && token);
+  if (!row) return { error: "This invite link isn't valid. Ask for a new one." };
+  const inv = parse.invite(row.data);
+  if (inv.used_at) return { error: "This invite link has already been used. Ask for a new one if that wasn't you." };
+  if (inv.expires_at <= new Date().toISOString()) return { error: "This invite link has expired. Ask for a new one." };
+  const player = await getPlayer(inv.player_id);
+  if (!player || !player.active) return { error: "This invite link isn't valid any more. Ask for a new one." };
+  return { player };
+}
+
+/**
+ * At sign-in: attach this Google email to the invite's player and use up the
+ * link. Refused if the email already belongs to another player.
+ */
+export async function claimInvite(token: string, email: string): Promise<Player> {
+  const e = email.trim().toLowerCase();
+  const info = await inviteInfo(token);
+  if ("error" in info) throw new AppError(info.error);
+  const store = getStore();
+  const players = await store.getRows("Players");
+  const other = players.map((r) => parse.player(r.data)).find((p) => p.email === e && p.player_id !== info.player.player_id);
+  if (other) throw new AppError(`That Google account is already ${other.display_name}'s.`);
+  const prow = players.find((r) => r.data.player_id === info.player.player_id)!;
+  const before = parse.player(prow.data);
+  const after: Player = { ...before, email: e };
+  await store.updateRow("Players", prow.index, serialize.player(after));
+  invalidate("Players");
+  const irow = (await store.getRows("Invites")).find((r) => r.data.token === token)!;
+  await store.updateRow("Invites", irow.index, serialize.invite({ ...parse.invite(irow.data), used_at: new Date().toISOString(), used_email: e }));
+  await audit(after.display_name, "invite", after.player_id, "claim", { email: before.email }, { email: e });
+  return after;
 }

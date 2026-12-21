@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { getRealPlayer, requireAdmin, requirePlayer, VIEW_AS_PLAYER_COOKIE } from "@/lib/auth";
+import { getRealPlayer, INVITE_COOKIE, requireAdmin, requirePlayer, VIEW_AS_PLAYER_COOKIE } from "@/lib/auth";
 import { isAdmin } from "@/lib/permissions";
 import {
   AppError,
@@ -31,6 +31,9 @@ import {
   addFeedback,
   updateFeedback,
   deleteFeedback,
+  createInvite,
+  cancelInvites,
+  inviteInfo,
 } from "@/lib/data";
 
 export type ActionResult = { ok: true; id: string } | { ok: false; error: string };
@@ -334,4 +337,32 @@ export async function stopViewAsPlayerAction() {
   (await cookies()).delete(VIEW_AS_PLAYER_COOKIE);
   revalidatePath("/", "layout");
   redirect("/admin");
+}
+
+/** Admin page: make (or remake) a player's invite link. */
+export async function createInviteAction(formData: FormData) {
+  const actor = await requireAdmin();
+  const id = String(formData.get("player_id") ?? "");
+  try {
+    await createInvite(id, actor);
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e.message)}#p-${id}`);
+  }
+  revalidatePath("/admin");
+  redirect(`/admin?invited=${encodeURIComponent(id)}#p-${id}`);
+}
+
+export async function cancelInviteAction(formData: FormData) {
+  const actor = await requireAdmin();
+  const id = String(formData.get("player_id") ?? "");
+  await cancelInvites(id, actor);
+  revalidatePath("/admin");
+  redirect(`/admin#p-${id}`);
+}
+
+/** Invite page, just before Google sign-in: remember which link this is (for 30 minutes). */
+export async function rememberInviteAction(token: string) {
+  if ("error" in (await inviteInfo(token))) return;
+  (await cookies()).set(INVITE_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 30 * 60 });
 }

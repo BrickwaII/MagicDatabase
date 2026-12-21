@@ -3,9 +3,31 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getPlayerByEmail } from "./data";
+import { AppError, claimInvite, getPlayerByEmail } from "./data";
 import { isAdmin } from "./permissions";
 import type { Player } from "./schema";
+
+/** Set by the invite page just before Google sign-in, so sign-in knows which player to become. */
+export const INVITE_COOKIE = "invite_token";
+
+/**
+ * The player for this email: the one it's already on, or, coming from an invite
+ * link, the invited player (the email is attached and the link used up).
+ */
+async function playerForSignIn(email: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (await getPlayerByEmail(email)) return { ok: true };
+  const jar = await cookies();
+  const token = jar.get(INVITE_COOKIE)?.value;
+  if (!token) return { ok: false, error: "NotInvited" };
+  try {
+    await claimInvite(token, email);
+    jar.delete(INVITE_COOKIE);
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof AppError) return { ok: false, error: `Invite:${e.message}` };
+    throw e;
+  }
+}
 
 export const devLoginEnabled = () => process.env.DEV_LOGIN === "true" && process.env.NODE_ENV !== "production";
 
@@ -22,7 +44,8 @@ if (devLoginEnabled()) {
       name: "Dev login",
       credentials: { email: { label: "Players email", type: "email" } },
       async authorize(creds) {
-        const p = creds?.email ? await getPlayerByEmail(creds.email) : null;
+        if (!creds?.email || !(await playerForSignIn(creds.email)).ok) return null;
+        const p = await getPlayerByEmail(creds.email);
         return p ? { id: p.player_id, email: p.email, name: p.display_name } : null;
       },
     }),
@@ -37,7 +60,9 @@ export const authOptions: NextAuthOptions = {
     // The invite list is the Players tab: only active players with a matching email get in.
     async signIn({ user }) {
       if (!user.email) return false;
-      return (await getPlayerByEmail(user.email)) ? true : "/login?error=NotInvited";
+      const r = await playerForSignIn(user.email);
+      if (r.ok) return true;
+      return r.error === "NotInvited" ? "/login?error=NotInvited" : `/login?error=Invite&why=${encodeURIComponent(r.error.slice(7))}`;
     },
   },
 };

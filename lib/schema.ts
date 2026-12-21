@@ -41,6 +41,8 @@ export const TABS = {
   DeckLists: ["deck_id", "source", "fetched_at", "source_updated", "cards"],
   /** Bug reports and feature requests from players; the admin sets status and replies. */
   Feedback: ["feedback_id", "kind", "title", "details", "page", "status", "reply", "submitted_by", "created_at", "updated_at"],
+  /** One-time sign-in links: whoever opens one and signs in with Google becomes that player. */
+  Invites: ["token", "player_id", "created_by", "created_at", "expires_at", "used_at", "used_email"],
   AuditLog: ["timestamp", "user", "entity", "entity_id", "action", "before", "after"],
 } as const;
 
@@ -102,6 +104,17 @@ export interface DeckChange {
   after: string;
   by: string;
   created_at: string;
+}
+
+export interface Invite {
+  token: string;
+  player_id: string;
+  created_by: string;
+  created_at: string;
+  expires_at: string;
+  /** Set once claimed; a used link can't be used again. */
+  used_at: string;
+  used_email: string;
 }
 
 export type FeedbackKind = "bug" | "feature";
@@ -234,6 +247,15 @@ export const parse = {
     list_url: r.list_url ?? "",
     power: r.power ?? "",
   }),
+  invite: (r: RawRow): Invite => ({
+    token: r.token ?? "",
+    player_id: r.player_id ?? "",
+    created_by: r.created_by ?? "",
+    created_at: r.created_at ?? "",
+    expires_at: r.expires_at ?? "",
+    used_at: r.used_at ?? "",
+    used_email: r.used_email ?? "",
+  }),
   feedback: (r: RawRow): Feedback => ({
     feedback_id: r.feedback_id ?? "",
     kind: oneOf(r.kind, ["bug", "feature"] as const, "bug"),
@@ -308,6 +330,7 @@ export const serialize = {
   deckCommander: (c: DeckCommander): RawRow => ({ ...c, slot: s(c.slot) }),
   deckChange: (c: DeckChange): RawRow => ({ ...c }),
   feedback: (f: Feedback): RawRow => ({ ...f }),
+  invite: (i: Invite): RawRow => ({ ...i }),
   deckList: (l: DeckList): RawRow => ({ ...l }),
   game: (g: Game): RawRow => ({
     ...g,
