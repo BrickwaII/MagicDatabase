@@ -1,3 +1,4 @@
+import { Fold } from "@/components/Fold";
 import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
 import { Pips } from "@/components/Pips";
@@ -255,6 +256,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
         ))}
       </div>
 
+      <Fold id="stats" label="Filters">
       <AutoForm className="card stats-filters">
         <input type="hidden" name="view" value={view} />
         {seatPlayer && view !== "seats" && <input type="hidden" name="player" value={seatPlayer} />}
@@ -330,6 +332,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
           </Link>
         )}
       </AutoForm>
+      </Fold>
 
       <p className="small muted">
         {sum.counted} approved games counted. Draws ({sum.draws}), unfinished ({sum.unfinished}) and pending games ({sum.pending}) are never

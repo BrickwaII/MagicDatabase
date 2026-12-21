@@ -127,7 +127,7 @@ export function DecksTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, sort, minGames]);
 
-  const header = (key: SortKey, label: string, num = false) => {
+  const header = (key: SortKey, label: React.ReactNode, num = false, extra = "") => {
     const active = sort?.key === key;
     const click = () =>
       setSort((s) =>
@@ -137,7 +137,7 @@ export function DecksTable({
       );
     return (
       <th
-        className={num ? "num" : undefined}
+        className={[num ? "num" : "", extra].filter(Boolean).join(" ") || undefined}
         aria-sort={active ? (sort!.desc ? "descending" : "ascending") : "none"}
       >
         <button
@@ -168,12 +168,12 @@ export function DecksTable({
               {header("name", "Deck")}
               {header("colors", "Colors")}
               {showOwner && header("owner", "Owner")}
-              {header("commander", "Commander")}
-              {header("bracket", "Bracket", true)}
-              {header("games", "# of Games", true)}
+              {header("commander", "Commander", false, "opt")}
+              {header("bracket", "Bracket", true, "opt")}
+              {header("games", <><span className="hide-phone"># of </span>Games</>, true)}
               {header("winRate", "Win %", true)}
-              {header("last", "Last played")}
-              <th />
+              {header("last", "Last played", false, "opt")}
+              <th className="opt" />
             </tr>
           </thead>
           <tbody>
@@ -196,21 +196,21 @@ export function DecksTable({
                   <Pips colors={d.colors} />
                 </td>
                 {showOwner && <td>{d.owner}</td>}
-                <td>
+                <td className="opt">
                   {d.commander || <span className="muted">—</span>}
                   {d.unresolved && (
                     <span className="badge pending"> unlinked</span>
                   )}
                 </td>
-                <td className="num">{d.bracket || "—"}</td>
+                <td className="num opt">{d.bracket || "—"}</td>
                 <td className="num">{d.games}</td>
                 <td className="num">
                   {d.games ? `${Math.round((d.wins / d.games) * 100)}%` : "—"}
                 </td>
-                <td className="small" title={d.last}>
+                <td className="small opt" title={d.last}>
                   {d.last ? d.lastAgo : <span className="muted">never</span>}
                 </td>
-                <td>
+                <td className="opt">
                   {d.canEdit && (
                     <Link href={`/decks/${d.deck_id}/edit`}>Edit</Link>
                   )}

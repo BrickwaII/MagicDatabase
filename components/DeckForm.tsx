@@ -20,7 +20,7 @@ import {
   type ScryCard,
 } from "@/lib/scryfall";
 import { cardImage } from "@/lib/cardImage";
-import { colorSequence } from "@/lib/colors";
+import { colorLabel } from "@/lib/colors";
 import { Pips } from "./Pips";
 
 /** A commander slot is either a real Scryfall card or a typed, unresolved name. */
@@ -400,7 +400,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   return (
     <form className="stack" onSubmit={submit}>
       <div className="card stack">
-        <div className="row">
+        <div className="row deck-top">
           {admin && (
             <label>
               <span className="lbl">Owner</span>
@@ -413,7 +413,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
               </select>
             </label>
           )}
-          <label style={{ flex: 1 }}>
+          <label style={{ flex: 1 }} className="nick">
             <span className="lbl">Deck nickname (optional)</span>
             <input
               value={name}
@@ -513,7 +513,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
         <legend>Colors</legend>
         {derivedColors ? (
           <span>
-            <Pips colors={derivedColors} /> {colorSequence(derivedColors)}
+            <Pips colors={derivedColors} /> {colorLabel(derivedColors)}
           </span>
         ) : (
           <div className="stack">

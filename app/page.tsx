@@ -28,11 +28,11 @@ export default async function Home() {
     <div className="stack">
       <div className="spread">
         <h1>Hi, {me.display_name}</h1>
-        <Link className="btn primary" href="/games/new">
+        <Link className="btn primary hide-phone" href="/games/new">
           + Log a game
         </Link>
       </div>
-      <div className="grid">
+      <div className="grid home-stats">
         <div className="card">
           <div className="muted small">Your record</div>
           <div className="stat-big">
@@ -43,9 +43,9 @@ export default async function Home() {
         <div className="card">
           <div className="muted small">Your games</div>
           <div className="stat-big">
-            {mine?.games ?? 0} <span className="muted" style={{ fontSize: "1rem", fontWeight: 400 }}>of {sum.counted} counted</span>
+            {mine?.games ?? 0} <span className="muted of" style={{ fontSize: "1rem", fontWeight: 400 }}>of {sum.counted} counted</span>
           </div>
-          <div className="small muted">
+          <div className="small muted detail">
             You played in {sum.counted ? Math.round(((mine?.games ?? 0) / sum.counted) * 100) : 0}% of all counted games
             {sum.draws + sum.unfinished > 0 && <> · {sum.draws} draws and {sum.unfinished} unfinished aren&apos;t counted</>}
           </div>

@@ -1,3 +1,4 @@
+import { Fold } from "@/components/Fold";
 import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
 import { GamesByDate } from "@/components/GameTiles";
@@ -43,10 +44,11 @@ export default async function Games({ searchParams }: { searchParams: Promise<SP
     <div className="stack">
       <div className="spread">
         <h1>Games</h1>
-        <Link className="btn primary" href="/games/new">
+        <Link className="btn primary hide-phone" href="/games/new">
           + Log a game
         </Link>
       </div>
+      <Fold id="games" label={<>Filters{filtered && <span className="badge count">on</span>}</>}>
       <AutoForm className="card filters">
         <label>
           <span className="lbl">When</span>
@@ -99,6 +101,7 @@ export default async function Games({ searchParams }: { searchParams: Promise<SP
           </Link>
         )}
       </AutoForm>
+      </Fold>
       <p className="muted small">
         {games.length} game{games.length === 1 ? "" : "s"}
         {games.length > shown.length && `, showing the latest ${shown.length}`}

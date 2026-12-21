@@ -4,6 +4,7 @@ import { getCurrentPlayer } from "@/lib/auth";
 import { listFeedback, listGames } from "@/lib/data";
 import { isAdmin } from "@/lib/permissions";
 import { SignOutButton } from "@/components/AuthButtons";
+import { MobileMenu } from "@/components/MobileMenu";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Commander Tracker", description: "Our Commander games, decks and stats" };
@@ -23,29 +24,34 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               ⚔ Commander Tracker
             </Link>
             {me && (
-              <nav className="nav">
-                <Link href="/games/new">Log game</Link>
-                <Link href="/games">Games</Link>
-                <Link href="/decks">Decks</Link>
-                <Link href="/players">Players</Link>
-                <Link href="/stats">Stats</Link>
-                {admin && (
-                  <Link href="/queue">
-                    Queue{pending > 0 && <span className="badge count">{pending}</span>}
-                  </Link>
-                )}
-                <Link href="/guests">Guests</Link>
-                <Link href="/feedback">
-                  Feedback{newFeedback > 0 && <span className="badge count">{newFeedback}</span>}
-                </Link>
-                {admin && <Link href="/admin">Admin</Link>}
-              </nav>
+              <Link href="/games/new" className="btn primary log-quick">
+                + Log
+              </Link>
             )}
             {me && (
-              <div className="who">
-                <Link href={`/players/${me.player_id}`}>{me.display_name}</Link>
-                <SignOutButton />
-              </div>
+              <MobileMenu badge={pending + newFeedback}>
+                <nav className="nav">
+                  <Link href="/games/new">Log game</Link>
+                  <Link href="/games">Games</Link>
+                  <Link href="/decks">Decks</Link>
+                  <Link href="/players">Players</Link>
+                  <Link href="/stats">Stats</Link>
+                  {admin && (
+                    <Link href="/queue">
+                      Queue{pending > 0 && <span className="badge count">{pending}</span>}
+                    </Link>
+                  )}
+                  <Link href="/guests">Guests</Link>
+                  <Link href="/feedback">
+                    Feedback{newFeedback > 0 && <span className="badge count">{newFeedback}</span>}
+                  </Link>
+                  {admin && <Link href="/admin">Admin</Link>}
+                </nav>
+                <div className="who">
+                  <Link href={`/players/${me.player_id}`}>{me.display_name}</Link>
+                  <SignOutButton />
+                </div>
+              </MobileMenu>
             )}
           </div>
         </header>
