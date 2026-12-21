@@ -1,6 +1,7 @@
 import { getServerSession, type NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getPlayerByEmail } from "./data";
 import { isAdmin } from "./permissions";
@@ -41,11 +42,30 @@ export const authOptions: NextAuthOptions = {
   },
 };
 
-/** The signed-in player, looked up fresh so role changes apply immediately. */
-export async function getCurrentPlayer(): Promise<Player | null> {
+/** Cookie an admin sets to see (and be limited to) what a regular player gets. */
+export const VIEW_AS_PLAYER_COOKIE = "view_as_player";
+
+/** The signed-in player as they really are, ignoring "view as player". */
+export async function getRealPlayer(): Promise<Player | null> {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   return email ? getPlayerByEmail(email) : null;
+}
+
+/** True while an admin is viewing the site as a regular player. */
+export async function viewingAsPlayer(): Promise<boolean> {
+  return (await cookies()).get(VIEW_AS_PLAYER_COOKIE)?.value === "1";
+}
+
+/**
+ * The signed-in player, looked up fresh so role changes apply immediately.
+ * An admin viewing as a player gets role "player" here, so every page, action
+ * and permission check treats them exactly like one.
+ */
+export async function getCurrentPlayer(): Promise<Player | null> {
+  const p = await getRealPlayer();
+  if (p && isAdmin(p) && (await viewingAsPlayer())) return { ...p, role: "player" };
+  return p;
 }
 
 export async function requirePlayer(): Promise<Player> {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { saveLookupAction, savePlayerAction } from "@/app/actions";
+import { saveLookupAction, savePlayerAction, viewAsPlayerAction } from "@/app/actions";
 import { requireAdmin } from "@/lib/auth";
 import { listPlayers, listRules, listWinConditions } from "@/lib/data";
 import type { Lookup, Player } from "@/lib/schema";
@@ -55,7 +55,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     <div className="stack">
       <div className="spread">
         <h1>Admin</h1>
-        <Link href="/admin/audit">Audit log →</Link>
+        <div className="row">
+          <form action={viewAsPlayerAction}>
+            <button type="submit">👁 View as a regular player</button>
+          </form>
+          <Link href="/admin/audit">Audit log →</Link>
+        </div>
       </div>
       {error && <div className="error">{error}</div>}
       <div className="card">

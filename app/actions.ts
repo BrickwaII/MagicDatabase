@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin, requirePlayer } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { getRealPlayer, requireAdmin, requirePlayer, VIEW_AS_PLAYER_COOKIE } from "@/lib/auth";
+import { isAdmin } from "@/lib/permissions";
 import {
   AppError,
   addPlayerQuick,
@@ -316,4 +318,20 @@ export async function deleteFeedbackAction(formData: FormData) {
     await deleteFeedback(String(formData.get("id") ?? ""), actor);
     return "Deleted.";
   });
+}
+
+/** Admin: see the site as a regular player sees it (menus, pages, permissions). */
+export async function viewAsPlayerAction() {
+  const real = await getRealPlayer();
+  if (!real || !isAdmin(real)) redirect("/");
+  (await cookies()).set(VIEW_AS_PLAYER_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
+  revalidatePath("/", "layout");
+  redirect("/");
+}
+
+/** Back to the admin view. Checks the real role, so it only works for real admins. */
+export async function stopViewAsPlayerAction() {
+  (await cookies()).delete(VIEW_AS_PLAYER_COOKIE);
+  revalidatePath("/", "layout");
+  redirect("/admin");
 }
