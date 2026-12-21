@@ -1,3 +1,5 @@
+import { revalidateTag, unstable_cache } from "next/cache";
+import { TABS } from "./schema";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { canAddDeckFor, canApprove, canEditDeck, canEditGame, canManageLookups, canManagePlayers, isAdmin } from "./permissions";
@@ -52,24 +54,39 @@ export { slugify };
 // Reference-data cache. Players, decks and lookups change rarely and are read
 // on every page; games are always read fresh.
 
+// Two layers:
+// 1. Vercel's shared data cache (unstable_cache, one entry per tab, tagged "tab:<name>"). Every copy of the
+//    site reads it, and a save clears it for all of them at once (revalidateTag), so a game logged on one
+//    phone shows up everywhere straight away. Edits made directly in the Google Sheet show within SHARED_S.
+// 2. A short in-memory copy per server, so one page's many reads of a tab cost one fetch.
 // Kept on globalThis: Next.js can load this module more than once in one server
 // (server actions and pages in separate bundles), and each copy would otherwise
-// hold its own cache, so a save cleared one copy while pages kept showing the old
-// rows. The TTL is short because separate serverless instances can't clear each other.
+// hold its own cache, so a save cleared one copy while pages kept showing the old rows.
 const CACHE_MS = 15_000;
-type CacheMap = Map<TabName, { at: number; rows: Promise<{ index: number; data: RawRow }[]> }>;
+const SHARED_S = 300;
+type Rows = { index: number; data: RawRow }[];
+type CacheMap = Map<TabName, { at: number; rows: Promise<Rows> }>;
 const g = globalThis as unknown as { __commanderTrackerCache?: CacheMap };
 const cache: CacheMap = (g.__commanderTrackerCache ??= new Map());
 // Every tab but the audit log is cached for reading; any write to a tab clears
-// it here (see onWrite). Saves still read fresh rows before writing, so a row's
-// position is never taken from the cache.
+// it (see onWrite). Saves still read fresh rows before writing, so a row's
+// position is never taken from the cache. Saved lists can be large, so they skip the shared cache.
 const UNCACHED: TabName[] = ["AuditLog"];
+const NOT_SHARED: TabName[] = ["DeckLists"];
+// The shared cache only exists inside the Next.js server with the Sheets backend (not in tests or scripts).
+const shared = () =>
+  !!process.env.NEXT_RUNTIME && (process.env.STORAGE_BACKEND ?? (process.env.SPREADSHEET_ID ? "sheets" : "local")) === "sheets";
+
+function fetchRows(tab: TabName): Promise<Rows> {
+  if (!shared() || NOT_SHARED.includes(tab)) return getStore().getRows(tab);
+  return unstable_cache(() => getStore().getRows(tab), ["tab-rows", tab], { revalidate: SHARED_S, tags: [`tab:${tab}`] })();
+}
 
 async function rows(tab: TabName) {
   if (UNCACHED.includes(tab)) return getStore().getRows(tab);
   const hit = cache.get(tab);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.rows;
-  const p = getStore().getRows(tab);
+  const p = fetchRows(tab);
   cache.set(tab, { at: Date.now(), rows: p });
   p.catch(() => cache.delete(tab));
   return p;
@@ -78,6 +95,14 @@ async function rows(tab: TabName) {
 export function invalidate(...tabs: TabName[]) {
   if (tabs.length === 0) cache.clear();
   for (const t of tabs) cache.delete(t);
+  if (shared())
+    for (const t of tabs.length ? tabs : (Object.keys(TABS) as TabName[])) {
+      try {
+        revalidateTag(`tab:${t}`);
+      } catch {
+        // Outside a request (a script): nothing shared to clear.
+      }
+    }
 }
 onWrite((tab) => invalidate(tab));
 
