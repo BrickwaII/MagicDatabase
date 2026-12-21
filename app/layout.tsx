@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { REVIEW_YEAR, reviewOpen } from "@/lib/review/data";
 import { stopViewAsPlayerAction } from "@/app/actions";
 import { getCurrentPlayer, getRealPlayer, viewingAsPlayer } from "@/lib/auth";
 import { listFeedback, listJoinRequests, listGames } from "@/lib/data";
@@ -39,6 +40,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Link href="/decks">Decks</Link>
                   <Link href="/players">Players</Link>
                   <Link href="/stats">Stats</Link>
+                  {reviewOpen() && (
+                    <Link href="/review" className="review-link">
+                      {REVIEW_YEAR} in Review
+                    </Link>
+                  )}
                   {admin && (
                     <Link href="/queue">
                       Queue{pending > 0 && <span className="badge count">{pending}</span>}

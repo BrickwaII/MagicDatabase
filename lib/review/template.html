@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}}'s {{YEAR}} Commander year in review</title>
+<meta name="claude:search" content="A Wrapped-style year in review of one player's Commander (Magic: The Gathering) games, built from a playgroup's game tracker. Full-width bands in the five mana colors show games played, wins, days played, games per month, win streak, most-played and best decks, favorite colors and the people played with most. A grid of circles, one per game, opens the page.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--night:#15120f;--nightInk:#f4efe6;
+--ink:light-dark(#1a1714,#f1ece4);
+--w:light-dark(#f4ecd0,#2a2619);--u:light-dark(#c4dbee,#14243a);--r:light-dark(#f3bea6,#3a1a10);
+--bar:light-dark(rgba(26,23,20,.14),rgba(255,255,255,.14));--fill:light-dark(#1a1714,#f1ece4);--hot:light-dark(#c0391b,#ff8a65);
+--pW:#f6efc8;--pU:#7fb4e0;--pB:#b8aca6;--pR:#ec7d55;--pG:#86b878;--pC:#cfcac3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip;background:var(--night)}
+section{padding:64px 0}
+.in{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2{font-stretch:118%;font-weight:850;line-height:1.05;margin:0 0 14px;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5.5vw,54px)}h2{font-size:clamp(28px,4.4vw,44px)}
+h3{font-size:18px;margin:0 0 12px;font-weight:750}
+p{margin:0 0 12px;max-width:66ch}
+.dark{background:var(--night);color:var(--nightInk);--bar:rgba(255,255,255,.14);--fill:#f4efe6;--hot:#ff8a65}
+.hero{padding-top:44px}
+.kick{font-size:15px;opacity:.75;margin-bottom:10px}
+.heroGrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;align-items:center}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px;margin-top:26px}
+.big b{display:block;font-size:clamp(38px,5.5vw,58px);font-stretch:112%;font-weight:850;line-height:1}
+.big span{font-size:14px;opacity:.8}
+.waf{display:grid;grid-template-columns:repeat(var(--c,15),minmax(0,1fr));gap:4px}
+.waf i{aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(255,255,255,.2);display:block}
+.waf i.win{border:0}
+.wafKey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;opacity:.85;margin-top:14px;align-items:center}
+.wafKey i{width:12px;height:12px;border-radius:50%;display:inline-block;vertical-align:-1px;margin-right:6px}
+.tip{min-height:22px;font-size:14px;margin-top:8px;opacity:.9}
+.bW{background:var(--w)}.bU{background:var(--u)}.bR{background:var(--r)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px;margin-top:28px}
+.stat{font-size:clamp(26px,3.4vw,36px);font-weight:850;font-stretch:112%;line-height:1.05;display:block}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:24px;margin-top:30px}
+.facts div{border-top:2px solid currentColor;padding-top:10px}
+.facts small{display:block;font-size:14px;margin-top:6px}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:220px;margin-top:8px}
+.mo{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:13px}
+.mo .col{background:var(--bar);border-radius:6px 6px 0 0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.mo .col i{display:block;background:var(--fill)}
+.mo.top .col{outline:2px solid var(--hot);outline-offset:-2px}
+.mo em{font-style:normal;font-weight:700;font-size:13px}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.6em;gap:12px;align-items:center;font-size:15px}
+.row .t{height:22px;background:var(--bar);border-radius:4px;overflow:hidden;display:flex}
+.row .t i{display:block;height:100%}
+.row .n{text-align:end;font-variant-numeric:tabular-nums;font-weight:650}
+.row .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{display:block;font-size:12px;opacity:.75;font-weight:400}
+.note{font-size:14px;opacity:.8;margin-top:12px}
+.pip{width:16px;height:16px;border-radius:50%;display:inline-block;vertical-align:-3px;margin-right:8px;border:1px solid rgba(0,0,0,.25)}
+footer{padding:40px 0;font-size:14px}
+footer p{opacity:.8}
+[hidden]{display:none!important}
+@media(max-width:820px){.heroGrid{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.4em;font-size:14px}section{padding:48px 0}}
+@media(max-width:480px){.months{gap:3px}.mo em,.mo span{font-size:11px}}
+</style>
+</head>
+<body>
+
+<section class="dark hero">
+ <div class="in">
+  <div class="kick">Commander Tracker · {{YEAR}} year in review</div>
+  <div class="heroGrid">
+   <div>
+    <h1 id="h1"></h1>
+    <div class="big">
+     <div><b id="sGames"></b><span>games played</span></div>
+     <div><b id="sWins"></b><span id="sRate">wins</span></div>
+     <div><b id="sDays"></b><span>different days played</span></div>
+     <div><b id="sDecks"></b><span>different decks</span></div>
+    </div>
+   </div>
+   <div>
+    <div class="waf" id="waf" aria-label="Every game of the year in order, one circle each. Filled circles are wins, colored by the deck's color identity."></div>
+    <div class="tip" id="tip">Every game of the year, January to December. Filled circles are wins. Hover over or tap one.</div>
+    <div class="wafKey" id="wafKey"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="bW">
+ <div class="in">
+  <h2 id="hMonth"></h2>
+  <p id="pMonth"></p>
+  <div class="months" id="months"></div>
+  <p class="note">Bar height is games played, and the dark part is wins. The outlined month had your best win rate.</p>
+  <div class="facts" id="fun"></div>
+ </div>
+</section>
+
+<section class="bU">
+ <div class="in">
+  <h2 id="hDeck"></h2>
+  <p id="pDeck"></p>
+  <div class="cols">
+   <div>
+    <h3>Most played</h3>
+    <div class="rows" id="topDecks"></div>
+    <p class="note">Dark part is wins, light part is losses. Records are wins–losses.</p>
+   </div>
+   <div id="bestBox">
+    <h3 id="hBest"></h3>
+    <div class="rows" id="bestDecks"></div>
+   </div>
+  </div>
+  <div class="cols">
+   <div>
+    <h3>Newest decks</h3>
+    <div class="rows" id="newDecks"></div>
+   </div>
+   <div id="benchBox">
+    <h3>Didn't make it to the table</h3>
+    <p id="bench"></p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="dark">
+ <div class="in">
+  <h2 id="hColor"></h2>
+  <p id="pColor"></p>
+  <div class="cols">
+   <div>
+    <h3>Games with each color in the deck</h3>
+    <div class="rows" id="pipRows"></div>
+   </div>
+   <div>
+    <h3>Most-played color identities</h3>
+    <div class="rows" id="idRows"></div>
+   </div>
+  </div>
+  <div class="facts" id="colorFacts"></div>
+ </div>
+</section>
+
+<section class="bR">
+ <div class="in">
+  <h2 id="hPal"></h2>
+  <p id="pPal"></p>
+  <div class="cols">
+   <div>
+    <h3>Games together</h3>
+    <div class="rows" id="pals"></div>
+   </div>
+   <div class="facts" id="palFacts" style="margin-top:0"></div>
+  </div>
+ </div>
+</section>
+
+<footer class="dark">
+ <div class="in">
+  <p id="foot"></p>
+ </div>
+</footer>
+
+<script>
+{
+const DATA=/*DATA*/null;
+const G=DATA.games,D=DATA.decks,Y=DATA.year;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const P={W:'var(--pW)',U:'var(--pU)',B:'var(--pB)',R:'var(--pR)',G:'var(--pG)',C:'var(--pC)'};
+const NAMES={C:"Colorless",W:"White",U:"Blue",B:"Black",R:"Red",G:"Green",WU:"Azorius",UB:"Dimir",BR:"Rakdos",RG:"Gruul",GW:"Selesnya",WB:"Orzhov",UR:"Izzet",BG:"Golgari",RW:"Boros",GU:"Simic",WUB:"Esper",UBR:"Grixis",BRG:"Jund",RGW:"Naya",GWU:"Bant",WBG:"Abzan",URW:"Jeskai",BGU:"Sultai",RWB:"Mardu",GUR:"Temur",WUBRG:"Five Color"};
+const sorted=k=>[...k].sort().join('');
+const canon=k=>Object.keys(NAMES).find(n=>sorted(n)===sorted(k));
+const cname=k=>NAMES[canon(k)]||(k.length===4?'Four Color':k);
+const grad=k=>{const c=[...k].map(x=>P[x]);if(c.length===1)return c[0];const s=100/c.length;return 'conic-gradient('+c.map((x,i)=>x+' '+(i*s)+'% '+((i+1)*s)+'%').join(',')+')'};
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const day=s=>{const[y,m,d]=s.split('-');return MON[m-1]+' '+(+d)};
+const pct=(w,g)=>Math.round(w/g*100)+'%';
+const rec=d=>`${d.w}–${d.g-d.w}`;
+const dname=d=>d.own?`${d.n} (${d.own}'s)`:d.n;
+const plural=(n,one,many)=>n+' '+(n===1?one:many||one+'s');
+const DK='var(--fill)',LT='color-mix(in srgb,var(--fill) 30%,transparent)';
+const stripes=k=>{const c=[...k].map(x=>P[x]);if(c.length===1)return c[0];const s=100/c.length;return 'linear-gradient(90deg,'+c.map((x,i)=>x+' '+(i*s)+'% '+((i+1)*s)+'%').join(',')+')'};
+const row=(label,segs,max,num,sub='')=>`<div class="row"><span class="l" title="${esc(label)}">${esc(label)}${sub?`<small>${esc(sub)}</small>`:''}</span><span class="t">${segs.map(([v,c])=>`<i style="width:${max?v/max*100:0}%;background:${c}"></i>`).join('')}</span><span class="n">${num}</span></div>`;
+const fact=(big,small)=>`<div><span class="stat">${esc(big)}</span><small>${esc(small)}</small></div>`;
+
+const total=G.length,wins=G.filter(g=>g[2]).length;
+const deckStats=D.map((d,i)=>({...d,i,g:0,w:0,first:null}));
+G.forEach(([dt,di,w])=>{const d=deckStats[di];d.g++;d.w+=w;if(!d.first)d.first=dt});
+
+// hero
+$('h1').textContent=`${DATA.name}, you played ${total} games of Commander in ${Y}`;
+$('sGames').textContent=total;$('sWins').textContent=wins;$('sRate').textContent=`wins, a ${total?(wins/total*100).toFixed(1):0}% win rate`;
+$('sDays').textContent=new Set(G.map(g=>g[0])).size;$('sDecks').textContent=D.length;
+const waf=$('waf');waf.style.setProperty('--c',total>300?20:total>120?15:total>40?10:8);
+waf.innerHTML=G.map((g,i)=>g[2]?`<i data-i="${i}" class="win" style="background:${grad(D[g[1]].k)}"></i>`:`<i data-i="${i}"></i>`).join('');
+const show=e=>{const i=e.target.dataset.i;if(i==null)return;const g=G[i],d=D[g[1]];$('tip').textContent=`Game ${+i+1}: ${day(g[0])}, ${dname(d)} (${cname(d.k)}). ${g[2]?'Won.':'Lost.'}`};
+waf.addEventListener('pointerover',show);waf.addEventListener('click',show);
+const used=new Set(D.flatMap(d=>[...d.k]));
+$('wafKey').innerHTML=['W','U','B','R','G','C'].filter(k=>used.has(k)).map(k=>`<span><i style="background:${P[k]}"></i>${NAMES[k]}</span>`).join('')+'<span><i style="border:1.5px solid rgba(255,255,255,.35)"></i>Loss</span>';
+
+// months
+const mo=MON.map(()=>({g:0,w:0}));G.forEach(g=>{const m=+g[0].slice(5,7)-1;mo[m].g++;mo[m].w+=g[2]});
+const maxG=Math.max(...mo.map(m=>m.g));
+const busy=mo.reduce((b,m,i)=>m.g>mo[b].g?i:b,0);
+const played=mo.map((m,i)=>i).filter(i=>mo[i].g>=Math.min(5,maxG));
+const best=played.reduce((b,i)=>b<0||mo[i].w/mo[i].g>mo[b].w/mo[b].g?i:b,-1);
+$('hMonth').textContent=`${MON[busy]} was your busiest month`;
+$('pMonth').textContent=`You played ${plural(mo[busy].g,'game')} in ${MON[busy]}.`+(wins&&best>=0?` Your best month for wins was ${MON[best]}: ${mo[best].w} of ${mo[best].g} games.`:'');
+$('months').innerHTML=mo.map((m,i)=>`<div class="mo ${i===best&&wins?'top':''}" title="${MON[i]}: ${m.w} wins in ${m.g} games"><em>${m.g||''}</em><div class="col" style="height:${maxG?m.g/maxG*100:0}%"><i style="height:${m.g?m.w/m.g*100:0}%"></i></div><span>${MON[i].slice(0,3)}</span></div>`).join('');
+
+// fun facts: game day, win streak, busiest day
+const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const wd=WD.map(()=>0);G.forEach(g=>wd[new Date(g[0]+'T12:00:00Z').getUTCDay()]++);
+const topWd=wd.indexOf(Math.max(...wd));
+let run=0,bestRun=0,from=null,to=null,start=null;
+G.forEach(g=>{if(g[2]){if(!run)start=g[0];run++;if(run>bestRun){bestRun=run;from=start;to=g[0]}}else run=0});
+const perDay={};G.forEach(g=>perDay[g[0]]=(perDay[g[0]]||0)+1);
+const maxDay=Math.max(...Object.values(perDay));const busyDays=Object.keys(perDay).filter(k=>perDay[k]===maxDay);
+const fun=[fact(`${WD[topWd]}s`,`Your game day: ${wd[topWd]} of your ${total} games were on a ${WD[topWd]}.`)];
+if(bestRun>1)fun.push(fact(`${bestRun} wins in a row`,`Your longest win streak, ${from===to?'on '+day(from):day(from)+' to '+day(to)}.`));
+fun.push(fact(`${maxDay} games in a day`,`Your busiest day${busyDays.length>1?'s':''}: ${busyDays.length>2?busyDays.length+' days, most recently '+day(busyDays.at(-1)):busyDays.map(day).join(' and ')}.`));
+$('fun').innerHTML=fun.join('');
+
+// decks
+const byGames=[...deckStats].sort((a,b)=>b.g-a.g||b.w-a.w);
+const fav=byGames[0];
+$('hDeck').textContent=`${fav.n} was your go-to deck`;
+$('pDeck').textContent=`You played ${plural(D.length,'different deck')} with ${plural(DATA.commanders,'commander')}. ${dname(fav)} came out most: ${plural(fav.g,'game')}.`;
+const top=byGames.slice(0,8);
+$('topDecks').innerHTML=top.map(d=>row(dname(d),[[d.w,DK],[d.g-d.w,LT]],fav.g,rec(d),`${d.g} games`)).join('');
+let min=total>=50?5:3,cand=[];
+while(min>=2){cand=deckStats.filter(d=>d.g>=min);if(cand.length>=3)break;min--}
+cand.sort((a,b)=>b.w/b.g-a.w/a.g||b.g-a.g);
+if(wins&&cand.length){$('hBest').textContent=`Best win rate (${min}+ games)`;$('bestDecks').innerHTML=cand.slice(0,4).map(d=>row(dname(d),[[d.w/d.g,'var(--hot)']],1,pct(d.w,d.g),`${rec(d)} in ${d.g} games`)).join('')}else $('bestBox').hidden=true;
+const newest=[...deckStats].sort((a,b)=>b.first.localeCompare(a.first)).slice(0,4);
+$('newDecks').innerHTML=newest.map(d=>row(dname(d),[[d.w,DK],[d.g-d.w,LT]],fav.g,rec(d),`first played ${day(d.first)}`)).join('');
+if(DATA.benched.length)$('bench').textContent=`${DATA.benched.length===1?'One of your decks':DATA.benched.length+' of your decks'} sat out the year: ${DATA.benched.join(', ')}.`;else $('benchBox').hidden=true;
+
+// colors
+const pc={W:0,U:0,B:0,R:0,G:0};G.forEach(g=>[...D[g[1]].k].forEach(c=>{if(c in pc)pc[c]++}));
+const pipOrder=Object.keys(pc).sort((a,b)=>pc[b]-pc[a]);
+const favC=pipOrder[0];
+$('hColor').textContent=`${NAMES[favC]} was your favorite color`;
+const ids={};G.forEach(g=>{const k=D[g[1]].k,n=cname(k);const d=ids[n]=ids[n]||{n,k,g:0,w:0,keys:new Set()};d.g++;d.w+=g[2];d.keys.add(k)});
+const idList=Object.values(ids).sort((a,b)=>b.g-a.g||b.w-a.w);
+$('pColor').textContent=`${NAMES[favC]} was in ${pc[favC]} of your ${total} games (${pct(pc[favC],total)}). Your most-played color identity was ${idList[0].n}, with ${plural(idList[0].g,'game')}.`;
+$('pipRows').innerHTML=pipOrder.filter(c=>pc[c]).map(c=>`<div class="row"><span class="l"><span class="pip" style="background:${P[c]}"></span>${NAMES[c]}</span><span class="t"><i style="width:${pc[c]/total*100}%;background:${P[c]}"></i></span><span class="n">${pc[c]}</span></div>`).join('');
+$('idRows').innerHTML=idList.slice(0,6).map(d=>`<div class="row"><span class="l">${esc(d.n)}</span><span class="t"><i style="width:${d.g/idList[0].g*100}%;background:${stripes(d.k)}"></i></span><span class="n">${d.g}</span></div>`).join('');
+const nIds=new Set(D.filter((d,i)=>deckStats[i].g).map(d=>sorted(d.k))).size;
+const nc=[0,1,2,3,4,5].map(n=>({n,g:0,w:0}));G.forEach(g=>{const k=D[g[1]].k;const n=k==='C'?0:k.length;nc[n].g++;nc[n].w+=g[2]});
+const ncName=['Colorless','Mono-color','Two-color','Three-color','Four-color','Five-color'];
+const ncBest=nc.filter(x=>x.g>=Math.min(10,total)).sort((a,b)=>b.w/b.g-a.w/a.g)[0];
+const cf=[fact(`${nIds} of 32`,`color identities played.`)];
+if(wins&&ncBest)cf.push(fact(`${ncName[ncBest.n]} decks`,`were your best by win rate: ${ncBest.w} wins in ${ncBest.g} games (${pct(ncBest.w,ncBest.g)}).`));
+$('colorFacts').innerHTML=cf.join('');
+
+// people
+const R=DATA.rivals;
+if(R.length){
+ $('hPal').textContent=`You played with ${R[0][0]} the most`;
+ $('pPal').textContent=`${R[0][0]} was at the table for ${R[0][1]} of your ${total} games.`+(R[1]?` Next came ${R[1][0]} (${R[1][1]})`+(R[2]?` and ${R[2][0]} (${R[2][1]}).`:'.'):'');
+ $('pals').innerHTML=R.slice(0,10).map(([n,g])=>row(n,[[g,DK]],R[0][1],g)).join('');
+ const pf=[fact(`${R.length} players`,`shared a table with you this year.`)];
+ if(DATA.guestGames)pf.push(fact(`${DATA.guestGames} games`,`included at least one guest.`));
+ $('palFacts').innerHTML=pf.join('');
+}else document.querySelector('.bR').hidden=true;
+
+$('foot').textContent=`From the Commander Tracker game log: your ${total} approved games of ${Y}, ${day(G[0][0])} to ${day(G.at(-1)[0])}. Games are in order of date, then game number that day.`;
+}
+</script>
+</body>
+</html>

@@ -375,3 +375,10 @@ a.chip { color: inherit; text-decoration: none; }
 
 .site-footer { padding: 24px 16px 32px; text-align: center; }
 .site-footer a { color: inherit; }
+.review-frame { width: 100%; height: calc(100vh - 150px); min-height: 520px; border: 0; border-radius: 10px; background: transparent; }
+.nav .review-link { font-weight: 600; }
+@media (min-width: 760px) and (max-width: 1180px) {
+  .nav { gap: 0; }
+  .nav a { padding: 6px 7px; font-size: 0.92rem; }
+  .topbar .wrap { gap: 10px; }
+}
