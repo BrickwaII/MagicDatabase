@@ -11,6 +11,11 @@ import {
   createInvite,
   claimInvite,
   inviteInfo,
+  createGroupInvite,
+  decideJoinRequest,
+  listJoinRequests,
+  requestJoin,
+  unclaimedPlayers,
   openInvites,
   addFeedback,
   updateFeedback,
@@ -308,6 +313,27 @@ describe("decks and players", () => {
     invalidate();
     expect((await getPlayer("sam"))!.email).toBe("sam.new@gmail.com");
     await expect(claimInvite(inv.token, "someone@else.com")).rejects.toThrow(/already been used/);
+  });
+
+  it("shared invite link: pick a name, wait for an admin, then become that player", async () => {
+    await expect(createGroupInvite(sam)).rejects.toThrow(/admins/);
+    const link = await createGroupInvite(henry);
+    // kim hasn't signed in yet (no email), so kim can be picked; sam can't.
+    await upsertPlayer({ player_id: "kim", display_name: "Kim", email: "", role: "player", active: true }, henry);
+    expect((await unclaimedPlayers()).map((p) => p.player_id)).toEqual(["kim"]);
+    await expect(requestJoin(link.token, "x@gmail.com", "X", { player_id: "sam" })).rejects.toThrow(/already signed in/);
+    await expect(requestJoin("nope", "x@gmail.com", "X", { player_id: "kim" })).rejects.toThrow(/expired/);
+    const req = await requestJoin(link.token, "Kim@Gmail.com", "Kim K", { player_id: "kim" });
+    await requestJoin(link.token, "new@gmail.com", "Newbie", { new_name: "Robin" });
+    expect(await listJoinRequests()).toHaveLength(2);
+    await expect(decideJoinRequest(req.request_id, true, sam)).rejects.toThrow(/admins/);
+    expect(await decideJoinRequest(req.request_id, true, henry)).toMatchObject({ player_id: "kim", email: "kim@gmail.com" });
+    const robin = (await listJoinRequests())[0];
+    expect(await decideJoinRequest(robin.request_id, true, henry)).toMatchObject({ display_name: "Robin", email: "new@gmail.com" });
+    expect(await listJoinRequests()).toEqual([]);
+    // A new shared link replaces the old one.
+    await createGroupInvite(henry);
+    await expect(requestJoin(link.token, "y@gmail.com", "Y", { new_name: "Y" })).rejects.toThrow(/expired/);
   });
 
   it("keeps a player's picture when an admin edits them", async () => {

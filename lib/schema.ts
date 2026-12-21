@@ -44,6 +44,7 @@ export const TABS = {
   Feedback: ["feedback_id", "kind", "title", "details", "page", "status", "reply", "submitted_by", "created_at", "updated_at"],
   /** One-time sign-in links: whoever opens one and signs in with Google becomes that player. */
   Invites: ["token", "player_id", "created_by", "created_at", "expires_at", "used_at", "used_email"],
+  JoinRequests: ["request_id", "email", "google_name", "player_id", "new_name", "status", "created_at", "decided_by", "decided_at"],
   AuditLog: ["timestamp", "user", "entity", "entity_id", "action", "before", "after"],
 } as const;
 
@@ -107,6 +108,21 @@ export interface DeckChange {
   after: string;
   by: string;
   created_at: string;
+}
+
+/** Someone who signed in through the shared invite link and is waiting for an admin. */
+export interface JoinRequest {
+  request_id: string;
+  email: string;
+  /** The name on their Google account, to help tell who it is. */
+  google_name: string;
+  /** The player they say they are ("" = they're new: see new_name). */
+  player_id: string;
+  new_name: string;
+  status: "pending" | "approved" | "denied";
+  created_at: string;
+  decided_by: string;
+  decided_at: string;
 }
 
 export interface Invite {
@@ -251,6 +267,17 @@ export const parse = {
     power: r.power ?? "",
     precon: bool(r.precon ?? ""),
   }),
+  joinRequest: (r: RawRow): JoinRequest => ({
+    request_id: r.request_id ?? "",
+    email: r.email ?? "",
+    google_name: r.google_name ?? "",
+    player_id: r.player_id ?? "",
+    new_name: r.new_name ?? "",
+    status: oneOf(r.status, ["pending", "approved", "denied"] as const, "pending"),
+    created_at: r.created_at ?? "",
+    decided_by: r.decided_by ?? "",
+    decided_at: r.decided_at ?? "",
+  }),
   invite: (r: RawRow): Invite => ({
     token: r.token ?? "",
     player_id: r.player_id ?? "",
@@ -335,6 +362,7 @@ export const serialize = {
   deckChange: (c: DeckChange): RawRow => ({ ...c }),
   feedback: (f: Feedback): RawRow => ({ ...f }),
   invite: (i: Invite): RawRow => ({ ...i }),
+  joinRequest: (j: JoinRequest): RawRow => ({ ...j }),
   deckList: (l: DeckList): RawRow => ({ ...l }),
   game: (g: Game): RawRow => ({
     ...g,

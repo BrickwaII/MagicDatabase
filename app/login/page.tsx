@@ -6,6 +6,7 @@ const MESSAGES: Record<string, string> = {
   NotInvited: "That Google account isn't on the invite list. Ask Henry for an invite link.",
   AccessDenied: "That Google account isn't on the invite list. Ask Henry for an invite link.",
   CredentialsSignin: "No active player has that email.",
+  JoinPending: "Thanks! Henry needs to OK you first. Once that’s done, sign in again here.",
 };
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string; why?: string }> }) {

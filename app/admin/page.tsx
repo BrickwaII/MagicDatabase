@@ -1,60 +1,127 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { cancelInviteAction, createInviteAction, saveLookupAction, savePlayerAction, viewAsPlayerAction } from "@/app/actions";
+import {
+  cancelGroupInviteAction,
+  cancelInviteAction,
+  createGroupInviteAction,
+  createInviteAction,
+  decideJoinAction,
+  saveLookupAction,
+  savePlayerAction,
+  viewAsPlayerAction,
+} from "@/app/actions";
 import { CopyLink } from "@/components/CopyLink";
 import { requireAdmin } from "@/lib/auth";
-import { listPlayers, listRules, listWinConditions, openInvites } from "@/lib/data";
-import type { Invite, Lookup, Player } from "@/lib/schema";
+import { GROUP_INVITE, listJoinRequests, listPlayers, listRules, listWinConditions, openInvites } from "@/lib/data";
+import type { Invite, JoinRequest, Lookup, Player } from "@/lib/schema";
 
 function InviteLine({ p, invite, base, fresh }: { p: Player; invite?: Invite; base: string; fresh: boolean }) {
   if (!p.active) return null;
   const until = invite && new Date(invite.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return invite ? (
+    <div className={`row small invite-line${fresh ? " fresh" : ""}`} style={{ gap: 6 }}>
+      <CopyLink url={`${base}/invite/${invite.token}`} name={p.display_name} compact />
+      <span className="muted" title="The link works once">until {until}</span>
+      <form action={cancelInviteAction}>
+        <input type="hidden" name="player_id" value={p.player_id} />
+        <button type="submit" className="link small">
+          Cancel
+        </button>
+      </form>
+    </div>
+  ) : (
+    <form action={createInviteAction} className="row small invite-line" style={{ gap: 6 }}>
+      <input type="hidden" name="player_id" value={p.player_id} />
+      <button type="submit" className={p.email ? "link small" : "small"} title={p.email ? "Make a link to switch them to a different Google account" : undefined}>
+        {p.email ? "New link" : "✉ Invite link"}
+      </button>
+      {!p.email && <span className="muted">not signed in yet</span>}
+    </form>
+  );
+}
+
+function PlayerRow({ p }: { p?: Player }) {
   return (
-    <div className="invite-line small">
+    <form action={savePlayerAction} className="row" style={{ gap: 6 }}>
+      {p && <input type="hidden" name="player_id" value={p.player_id} />}
+      <input name="display_name" defaultValue={p?.display_name} placeholder="Name" required style={{ width: 110 }} />
+      <input name="email" type="email" defaultValue={p?.email} placeholder="Google email" style={{ width: 170 }} />
+      <select name="role" defaultValue={p?.role ?? "player"}>
+        <option value="player">Player</option>
+        <option value="admin">Admin</option>
+      </select>
+      <label className="row small" style={{ gap: 3 }}>
+        <input type="checkbox" name="active" defaultChecked={p ? p.active : true} /> Active
+      </label>
+      <button type="submit" className={p ? "small" : "small primary"}>
+        {p ? "Save" : "Add player"}
+      </button>
+    </form>
+  );
+}
+
+function GroupInvite({ invite, base, fresh }: { invite?: Invite; base: string; fresh: boolean }) {
+  const until = invite && new Date(invite.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return (
+    <div className="card stack" id="group-invite">
+      <h3 style={{ margin: 0 }}>Invite link for everyone</h3>
+      <p className="small muted" style={{ margin: 0 }}>
+        One link for the group chat. Whoever opens it picks their name (or types a new one) and signs in with Google; they get in
+        once you OK them below.
+      </p>
       {invite ? (
-        <div className="stack" style={{ gap: 4 }}>
-          {fresh && <div className="notice">Send this link to {p.display_name}. It works once, until {until}.</div>}
-          <CopyLink url={`${base}/invite/${invite.token}`} name={p.display_name} />
-          <div className="row muted" style={{ gap: 8 }}>
-            <span>Invite link for {p.display_name}, open until {until}.</span>
-            <form action={cancelInviteAction}>
-              <input type="hidden" name="player_id" value={p.player_id} />
-              <button type="submit" className="link small">
-                Cancel link
-              </button>
-            </form>
-          </div>
+        <div className={`row small${fresh ? " fresh" : ""}`} style={{ gap: 6 }}>
+          <CopyLink url={`${base}/join/${invite.token}`} name="" />
+          <span className="muted">works for anyone until {until}</span>
+          <form action={createGroupInviteAction}>
+            <button type="submit" className="link small" title="The old link stops working">
+              New link
+            </button>
+          </form>
+          <form action={cancelGroupInviteAction}>
+            <button type="submit" className="link small">
+              Turn off
+            </button>
+          </form>
         </div>
       ) : (
-        <form action={createInviteAction} className="row" style={{ gap: 8 }}>
-          <input type="hidden" name="player_id" value={p.player_id} />
-          <button type="submit" className={p.email ? "link small" : "small"}>
-            {p.email ? "New invite link (to use a different Google account)" : `✉ Invite link for ${p.display_name}`}
-          </button>
-          {!p.email && <span className="muted">Can&apos;t sign in yet</span>}
+        <form action={createGroupInviteAction}>
+          <button type="submit">Make a link for everyone</button>
         </form>
       )}
     </div>
   );
 }
 
-function PlayerRow({ p }: { p?: Player }) {
+function JoinRequests({ requests, players }: { requests: JoinRequest[]; players: Player[] }) {
+  if (requests.length === 0) return null;
+  const open = players.filter((p) => p.active && !p.email);
   return (
-    <form action={savePlayerAction} className="row" style={{ padding: "8px 0 4px" }}>
-      {p && <input type="hidden" name="player_id" value={p.player_id} />}
-      <input name="display_name" defaultValue={p?.display_name} placeholder="Name" required style={{ width: 140 }} />
-      <input name="email" type="email" defaultValue={p?.email} placeholder="Google email" style={{ flex: 1, minWidth: 180 }} />
-      <select name="role" defaultValue={p?.role ?? "player"}>
-        <option value="player">Player</option>
-        <option value="admin">Admin</option>
-      </select>
-      <label className="row small">
-        <input type="checkbox" name="active" defaultChecked={p ? p.active : true} /> Active
-      </label>
-      <button type="submit" className={p ? "" : "primary"}>
-        {p ? "Save" : "Add player"}
-      </button>
-    </form>
+    <div className="card stack" id="join-requests" style={{ borderColor: "var(--accent)" }}>
+      <h3 style={{ margin: 0 }}>Waiting for your OK ({requests.length})</h3>
+      {requests.map((r) => (
+        <form key={r.request_id} action={decideJoinAction} className="row small" style={{ gap: 8 }}>
+          <input type="hidden" name="request_id" value={r.request_id} />
+          <span>
+            <strong>{r.google_name || r.email}</strong> <span className="muted">({r.email})</span> says they&apos;re
+          </span>
+          <select name="player_id" defaultValue={r.player_id}>
+            <option value="">{r.new_name ? `new player “${r.new_name}”` : "new player"}</option>
+            {open.map((p) => (
+              <option key={p.player_id} value={p.player_id}>
+                {p.display_name}
+              </option>
+            ))}
+          </select>
+          <button type="submit" name="decision" value="approve" className="small primary">
+            Approve
+          </button>
+          <button type="submit" name="decision" value="deny" className="link small">
+            Turn down
+          </button>
+        </form>
+      ))}
+    </div>
   );
 }
 
@@ -84,11 +151,12 @@ function LookupList({ tab, title, items }: { tab: "WinConditions" | "Rules"; tit
 export default async function Admin({ searchParams }: { searchParams: Promise<{ error?: string; invited?: string }> }) {
   await requireAdmin();
   const { error, invited } = await searchParams;
-  const [players, wcs, rules, invites] = await Promise.all([
+  const [players, wcs, rules, invites, requests] = await Promise.all([
     listPlayers({ includeInactive: true }),
     listWinConditions(),
     listRules(),
     openInvites(),
+    listJoinRequests(),
   ]);
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
@@ -106,12 +174,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         </div>
       </div>
       {error && <div className="error">{error}</div>}
+      <JoinRequests requests={requests} players={players} />
+      <GroupInvite invite={invites.find((i) => i.player_id === GROUP_INVITE)} base={base} fresh={invited === GROUP_INVITE} />
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Players and invite list</h3>
         <p className="small muted">
-          To invite someone, make their invite link and send it to them (text, chat, anything). When they open it and sign in with
-          Google, that Google account becomes theirs: no need to know their email. You can still type an email in instead. Admins
-          skip the approval queue and can approve others&apos; games.
+          A player&apos;s own invite link skips the OK step: whoever opens it and signs in with Google becomes that player. You can
+          also type their Google email in. Admins skip the approval queue and can approve others&apos; games.
         </p>
         {players.map((p) => (
           <div key={p.player_id} id={`p-${p.player_id}`} className="player-admin">

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { stopViewAsPlayerAction } from "@/app/actions";
 import { getCurrentPlayer, getRealPlayer, viewingAsPlayer } from "@/lib/auth";
-import { listFeedback, listGames } from "@/lib/data";
+import { listFeedback, listJoinRequests, listGames } from "@/lib/data";
 import { isAdmin } from "@/lib/permissions";
 import { SignOutButton } from "@/components/AuthButtons";
 import { MobileMenu } from "@/components/MobileMenu";
@@ -17,6 +17,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const previewing = !admin && (await viewingAsPlayer()) && isAdmin(await getRealPlayer());
   const pending = admin ? (await listGames({ status: "pending" })).length : 0;
   const newFeedback = admin ? (await listFeedback()).filter((f) => f.status === "new").length : 0;
+  const joining = admin ? (await listJoinRequests()).length : 0;
   return (
     <html lang="en">
       <body>
@@ -31,7 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </Link>
             )}
             {me && (
-              <MobileMenu badge={pending + newFeedback}>
+              <MobileMenu badge={pending + newFeedback + joining}>
                 <nav className="nav">
                   <Link href="/games/new">Log game</Link>
                   <Link href="/games">Games</Link>
@@ -47,7 +48,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Link href="/feedback">
                     Feedback{newFeedback > 0 && <span className="badge count">{newFeedback}</span>}
                   </Link>
-                  {admin && <Link href="/admin">Admin</Link>}
+                  {admin && (
+                    <Link href="/admin#join-requests" title={joining ? `${joining} waiting to join` : undefined}>
+                      Admin{joining > 0 && <span className="badge count">{joining}</span>}
+                    </Link>
+                  )}
                 </nav>
                 <div className="who">
                   <Link href={`/players/${me.player_id}`}>{me.display_name}</Link>
@@ -68,6 +73,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </form>
         )}
         <main className="wrap">{children}</main>
+        <footer className="wrap site-footer small muted">
+          <Link href="/privacy">Privacy</Link>
+        </footer>
       </body>
     </html>
   );

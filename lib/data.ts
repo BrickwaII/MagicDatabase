@@ -17,6 +17,7 @@ import {
   type DeckList,
   type Feedback,
   type Invite,
+  type JoinRequest,
   type FeedbackStatus,
   type Game,
   type GameSeat,
@@ -1013,11 +1014,117 @@ export async function deleteFeedback(id: string, actor: Player) {
 
 const INVITE_DAYS = 14;
 
-/** A player's open invite (unused, not expired), if any. */
+/** player_id of the shared link anyone in the group can use (they pick their name, an admin approves). */
+export const GROUP_INVITE = "*";
+const GROUP_INVITE_DAYS = 60;
+
+/** Open invites (unused, not expired), player links and the shared link. */
 export async function openInvites(): Promise<Invite[]> {
   const now = new Date().toISOString();
   const all = await getStore().getRows("Invites").catch(() => []);
   return all.map((r) => parse.invite(r.data)).filter((i) => !i.used_at && i.expires_at > now);
+}
+
+/** Admin: a new shared link (the old one stops working). */
+export async function createGroupInvite(actor: Player): Promise<Invite> {
+  if (!canManagePlayers(actor)) throw new AppError("Only admins can invite players");
+  await cancelInvites(GROUP_INVITE, actor, { quiet: true });
+  const now = new Date();
+  const inv: Invite = {
+    token: randomBytes(12).toString("base64url"),
+    player_id: GROUP_INVITE,
+    created_by: actor.player_id,
+    created_at: now.toISOString(),
+    expires_at: new Date(now.getTime() + GROUP_INVITE_DAYS * 86_400_000).toISOString(),
+    used_at: "",
+    used_email: "",
+  };
+  await getStore().appendRows("Invites", [serialize.invite(inv)]);
+  await audit(actor, "invite", GROUP_INVITE, "create", undefined, { expires_at: inv.expires_at });
+  return inv;
+}
+
+/** Is this an open shared link? */
+export async function groupInviteOk(token: string): Promise<boolean> {
+  const now = new Date().toISOString();
+  return (await openInvites()).some((i) => i.token === token && i.player_id === GROUP_INVITE && i.expires_at > now);
+}
+
+/** Players someone can say they are on the shared link: active, not signed in yet. */
+export async function unclaimedPlayers(): Promise<Player[]> {
+  return (await listPlayers()).filter((p) => !p.email && p.player_id !== GUEST_PLAYER_ID).sort((a, b) => a.display_name.localeCompare(b.display_name));
+}
+
+/** Waiting join requests, oldest first. */
+export async function listJoinRequests(): Promise<JoinRequest[]> {
+  const rows = await getStore().getRows("JoinRequests").catch(() => []);
+  return rows.map((r) => parse.joinRequest(r.data)).filter((j) => j.status === "pending");
+}
+
+/**
+ * At sign-in through the shared link: remember who they say they are for an
+ * admin to approve. One waiting request per Google account (a new one replaces it).
+ */
+export async function requestJoin(
+  token: string,
+  email: string,
+  googleName: string,
+  choice: { player_id?: string; new_name?: string },
+): Promise<JoinRequest> {
+  if (!(await groupInviteOk(token))) throw new AppError("This invite link has expired. Ask for a new one.");
+  const e = email.trim().toLowerCase();
+  let playerId = (choice.player_id ?? "").trim();
+  const newName = (choice.new_name ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+  if (playerId) {
+    if (!(await unclaimedPlayers()).some((p) => p.player_id === playerId)) throw new AppError("That player has already signed in. Pick another name.");
+  } else if (!newName) throw new AppError("Pick your name, or type it if you're not on the list.");
+  else playerId = "";
+  const store = getStore();
+  const rows = await store.getRows("JoinRequests");
+  const old = rows.filter((r) => r.data.email === e && r.data.status === "pending").map((r) => r.index);
+  if (old.length) await store.deleteRows("JoinRequests", old);
+  const req: JoinRequest = {
+    request_id: `j_${randomBytes(6).toString("hex")}`,
+    email: e,
+    google_name: googleName.slice(0, 80),
+    player_id: playerId,
+    new_name: playerId ? "" : newName,
+    status: "pending",
+    created_at: new Date().toISOString(),
+    decided_by: "",
+    decided_at: "",
+  };
+  await store.appendRows("JoinRequests", [serialize.joinRequest(req)]);
+  return req;
+}
+
+/**
+ * Admin: approve (the Google account becomes that player, or a new player is
+ * added) or turn down a join request. `playerId` can correct who they are.
+ */
+export async function decideJoinRequest(id: string, approve: boolean, actor: Player, playerId?: string): Promise<Player | null> {
+  if (!canManagePlayers(actor)) throw new AppError("Only admins can approve players");
+  const store = getStore();
+  const row = (await store.getRows("JoinRequests")).find((r) => r.data.request_id === id);
+  if (!row) throw new AppError("That request is gone");
+  const req = parse.joinRequest(row.data);
+  if (req.status !== "pending") throw new AppError("That request was already handled");
+  let player: Player | null = null;
+  if (approve) {
+    const target = playerId ?? req.player_id;
+    if (target) {
+      const p = await getPlayer(target);
+      if (!p) throw new AppError("Player not found");
+      if (p.email && p.email !== req.email) throw new AppError(`${p.display_name} already signs in with another Google account`);
+      player = await upsertPlayer({ player_id: p.player_id, display_name: p.display_name, email: req.email, role: p.role, active: true }, actor);
+    } else {
+      player = await upsertPlayer({ display_name: req.new_name, email: req.email, role: "player", active: true }, actor);
+    }
+  }
+  const next: JoinRequest = { ...req, status: approve ? "approved" : "denied", decided_by: actor.player_id, decided_at: new Date().toISOString(), player_id: player?.player_id ?? req.player_id };
+  await store.updateRow("JoinRequests", row.index, serialize.joinRequest(next));
+  await audit(actor, "join", req.email, approve ? "approve" : "deny", req, next);
+  return player;
 }
 
 /**

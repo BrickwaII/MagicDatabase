@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { getRealPlayer, INVITE_COOKIE, requireAdmin, requirePlayer, VIEW_AS_PLAYER_COOKIE } from "@/lib/auth";
+import { getRealPlayer, INVITE_COOKIE, JOIN_COOKIE, requireAdmin, requirePlayer, VIEW_AS_PLAYER_COOKIE } from "@/lib/auth";
 import { isAdmin } from "@/lib/permissions";
 import {
   AppError,
@@ -35,6 +35,9 @@ import {
   cancelInvites,
   inviteInfo,
   moveBorrowedGames,
+  createGroupInvite,
+  decideJoinRequest,
+  groupInviteOk,
 } from "@/lib/data";
 
 export type ActionResult = { ok: true; id: string } | { ok: false; error: string };
@@ -390,4 +393,41 @@ export async function moveBorrowedAction(formData: FormData) {
   }
   revalidatePath("/", "layout");
   redirect(`/borrowed?done=${encodeURIComponent(message)}`);
+}
+
+/** Shared invite page, just before Google sign-in: remember who they say they are. */
+export async function rememberJoinAction(token: string, choice: { player_id?: string; new_name?: string }) {
+  if (!(await groupInviteOk(token))) return;
+  const value = JSON.stringify({ token, player_id: String(choice.player_id ?? "").slice(0, 80), new_name: String(choice.new_name ?? "").slice(0, 40) });
+  (await cookies()).set(JOIN_COOKIE, value, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 30 * 60 });
+}
+
+/** Admin: make (or replace) the shared invite link. */
+export async function createGroupInviteAction() {
+  const actor = await requireAdmin();
+  await createGroupInvite(actor);
+  revalidatePath("/admin");
+  redirect("/admin?invited=*#group-invite");
+}
+
+/** Admin: stop the shared link working. */
+export async function cancelGroupInviteAction() {
+  const actor = await requireAdmin();
+  await cancelInvites("*", actor);
+  revalidatePath("/admin");
+  redirect("/admin#group-invite");
+}
+
+/** Admin: approve or turn down someone who asked to join through the shared link. */
+export async function decideJoinAction(formData: FormData) {
+  const actor = await requireAdmin();
+  const approve = formData.get("decision") === "approve";
+  try {
+    await decideJoinRequest(String(formData.get("request_id") ?? ""), approve, actor, String(formData.get("player_id") ?? "") || undefined);
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e.message)}#join-requests`);
+  }
+  revalidatePath("/", "layout");
+  redirect("/admin#join-requests");
 }

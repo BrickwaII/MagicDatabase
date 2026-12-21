@@ -4,5 +4,5 @@ export default withAuth({ pages: { signIn: "/login" } });
 
 // Everything except the login page, auth endpoints and static files needs a session.
 export const config = {
-  matcher: ["/((?!login|privacy|invite|api/auth|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!login|privacy|invite|join|api/auth|_next/static|_next/image|favicon.ico).*)"],
 };

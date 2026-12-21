@@ -3,20 +3,36 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AppError, claimInvite, getPlayerByEmail } from "./data";
+import { AppError, claimInvite, getPlayerByEmail, requestJoin } from "./data";
 import { isAdmin } from "./permissions";
 import type { Player } from "./schema";
 
 /** Set by the invite page just before Google sign-in, so sign-in knows which player to become. */
 export const INVITE_COOKIE = "invite_token";
+/** Set by the shared invite page: { token, player_id | new_name }, who they say they are. */
+export const JOIN_COOKIE = "join_choice";
 
 /**
  * The player for this email: the one it's already on, or, coming from an invite
  * link, the invited player (the email is attached and the link used up).
  */
-async function playerForSignIn(email: string): Promise<{ ok: true } | { ok: false; error: string }> {
+async function playerForSignIn(email: string, googleName = ""): Promise<{ ok: true } | { ok: false; error: string }> {
   if (await getPlayerByEmail(email)) return { ok: true };
   const jar = await cookies();
+  const join = jar.get(JOIN_COOKIE)?.value;
+  if (join) {
+    // Shared link: not in yet. Their request waits for an admin.
+    jar.delete(JOIN_COOKIE);
+    try {
+      const c = JSON.parse(join) as { token: string; player_id?: string; new_name?: string };
+      await requestJoin(c.token, email, googleName, c);
+      return { ok: false, error: "JoinPending" };
+    } catch (e) {
+      if (e instanceof AppError) return { ok: false, error: `Invite:${e.message}` };
+      if (e instanceof SyntaxError) return { ok: false, error: "NotInvited" };
+      throw e;
+    }
+  }
   const token = jar.get(INVITE_COOKIE)?.value;
   if (!token) return { ok: false, error: "NotInvited" };
   try {
@@ -44,7 +60,10 @@ if (devLoginEnabled()) {
       name: "Dev login",
       credentials: { email: { label: "Players email", type: "email" } },
       async authorize(creds) {
-        if (!creds?.email || !(await playerForSignIn(creds.email)).ok) return null;
+        if (!creds?.email) return null;
+        const r = await playerForSignIn(creds.email, "Dev user");
+        if (!r.ok && r.error === "JoinPending") throw new Error("JoinPending");
+        if (!r.ok) return null;
         const p = await getPlayerByEmail(creds.email);
         return p ? { id: p.player_id, email: p.email, name: p.display_name } : null;
       },
@@ -60,9 +79,9 @@ export const authOptions: NextAuthOptions = {
     // The invite list is the Players tab: only active players with a matching email get in.
     async signIn({ user }) {
       if (!user.email) return false;
-      const r = await playerForSignIn(user.email);
+      const r = await playerForSignIn(user.email, user.name ?? "");
       if (r.ok) return true;
-      return r.error === "NotInvited" ? "/login?error=NotInvited" : `/login?error=Invite&why=${encodeURIComponent(r.error.slice(7))}`;
+      return r.error === "NotInvited" || r.error === "JoinPending" ? `/login?error=${r.error}` : `/login?error=Invite&why=${encodeURIComponent(r.error.slice(7))}`;
     },
   },
 };
