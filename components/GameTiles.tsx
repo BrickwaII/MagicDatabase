@@ -8,10 +8,10 @@ import { Pips } from "./Pips";
 import { idStripe } from "@/lib/idStripe";
 
 /** A small box per game: seats in turn order, the winner marked, details on the game page. */
-export function GameTile({ game, names, showStatus = false, showDate = false }: { game: GameWithSeats; names: Names; showStatus?: boolean; showDate?: boolean }) {
+export function GameTile({ game, names, showStatus = false, showDate = false, className }: { game: GameWithSeats; names: Names; showStatus?: boolean; showDate?: boolean; className?: string }) {
   const result = game.result === "draw" ? "Draw" : game.result === "unfinished" ? "Unfinished" : null;
   return (
-    <div className="tile" id={game.game_id}>
+    <div className={className ? `tile ${className}` : "tile"} id={game.game_id}>
       <TileArt game={game} names={names} />
       <div className="tile-head">
         {/* Covers the whole tile (see .tile-link), so anywhere but a deck name opens the game. */}
@@ -90,12 +90,12 @@ export function GamesByDate({ games, names, showStatus = false }: { games: GameW
 }
 
 /** Games as one wide grid of tiles, newest first, each showing its own date (for a deck's games, which are rarely two a day). */
-export function GameGrid({ games, names }: { games: GameWithSeats[]; names: Names }) {
+export function GameGrid({ games, names, phoneLimit }: { games: GameWithSeats[]; names: Names; phoneLimit?: number }) {
   const sorted = [...games].sort((a, b) => b.date.localeCompare(a.date) || b.day_game_no - a.day_game_no);
   return (
     <div className="tiles">
-      {sorted.map((g) => (
-        <GameTile key={g.game_id} game={g} names={names} showDate />
+      {sorted.map((g, i) => (
+        <GameTile key={g.game_id} game={g} names={names} showDate className={phoneLimit !== undefined && i >= phoneLimit ? "hide-phone" : undefined} />
       ))}
     </div>
   );

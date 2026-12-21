@@ -48,7 +48,9 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   const newest = [...shown].sort((a, b) => b.date.localeCompare(a.date) || b.day_game_no - a.day_game_no);
   const lastDays = [...new Set(newest.map((g) => g.date))].slice(0, 2);
   const onLastDays = newest.filter((g) => lastDays.includes(g.date));
-  const recent = onLastDays.length > 4 ? onLastDays : newest.slice(0, 4);
+  // Desktop shows up to 9 (a 3×3 grid); phones the latest 4, or the whole last two game days.
+  const recent = onLastDays.length > 9 ? onLastDays : newest.slice(0, 9);
+  const phoneCount = Math.max(4, onLastDays.length);
   const rec = { ...shownRec, games: shownRec.games, wins: shownRec.wins };
   // Play rate: how often the owner picks this deck, out of all the games they played.
   const ownerTotal = games.filter((g) => g.seats.some((s) => s.player_id === deck.owner_player_id)).length;
@@ -67,7 +69,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   return (
     <div className="stack">
       <div className="deck-hero">
-        <div className="deck-banner" style={{ "--id": idStripe(deck.colors) } as React.CSSProperties}>
+        <div className={art.length ? "deck-banner" : "deck-banner no-art"} style={{ "--id": idStripe(deck.colors) } as React.CSSProperties}>
           <div className={`db-art${art.length > 1 ? " pair" : ""}`} aria-hidden="true">
             {art.map((src, i) => (
               // eslint-disable-next-line @next/next/no-img-element
@@ -183,7 +185,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
             <h3 className="day">
               Recent games <span className="day-count">{recent.length === shown.length ? "all of them" : `latest ${recent.length} of ${shown.length}`}</span>
             </h3>
-            <GameGrid games={recent} names={names} />
+            <GameGrid games={recent} names={names} phoneLimit={phoneCount} />
           </section>
         )}
       </div>
@@ -211,15 +213,18 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
         </summary>
         <History deckId={id} changes={changes} played={played} canEdit={canEdit} />
       </details>
-      {shown.length > recent.length && (<>
-      <h2>
-        All games{" "}
-        {who !== "all" && borrowed.length > 0 && (
-          <span className="day-count">with {who === GUEST_PLAYER_ID ? "guests" : (names.players.get(who)?.display_name ?? who)} piloting</span>
-        )}
-      </h2>
-      <GameGrid games={shown} names={names} />
-      </>)}
+      {shown.length > Math.min(recent.length, phoneCount) && (
+        <details className="history-section" id="all-games">
+          <summary>
+            <h2>All games</h2>
+            <span className="small muted">
+              {shown.length} game{shown.length === 1 ? "" : "s"}
+              {who !== "all" && borrowed.length > 0 && <> with {who === GUEST_PLAYER_ID ? "guests" : (names.players.get(who)?.display_name ?? who)} piloting</>}
+            </span>
+          </summary>
+          <GameGrid games={shown} names={names} />
+        </details>
+      )}
       {shown.length === 0 && <p className="muted">Not played yet.</p>}
       <Comments
         type="deck"
