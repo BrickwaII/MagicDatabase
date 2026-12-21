@@ -50,9 +50,9 @@ describe("colour names", () => {
     expect(colorName("WUB")).toBe("Esper");
     expect(colorName("")).toBe("Colorless");
     expect(colorName("C")).toBe("Colorless");
-    expect(colorName("WUBRG")).toBe("Five color");
+    expect(colorName("WUBRG")).toBe("Five Color");
     expect(colorName("R")).toBe("Red");
     expect(colorName("UBRG")).toBe("");
-    expect(colorLabel("UBRG")).toBe("Four color (no white)");
+    expect(colorLabel("UBRG")).toBe("Four Color");
   });
 });
