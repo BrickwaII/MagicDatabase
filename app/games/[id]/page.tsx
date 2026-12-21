@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
 import { approveGameAction, deleteGameAction, rejectGameAction } from "@/app/actions";
+import { Comments } from "@/components/Comments";
 import { GameCard } from "@/components/GameCard";
 import { GameForm } from "@/components/GameForm";
 import { deckImages } from "@/lib/deckView";
 import { commanderNames } from "@/lib/names";
 import { requirePlayer } from "@/lib/auth";
-import { getGame, listDeckCommanders, listDecks, listPlayers, listRules, listWinConditions } from "@/lib/data";
+import { getGame, listComments, listDeckCommanders, listDecks, listPlayers, listRules, listWinConditions } from "@/lib/data";
 import { loadNames } from "@/lib/names";
 import { canEditGame, isAdmin } from "@/lib/permissions";
 
@@ -14,14 +15,14 @@ export default async function GamePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ edit?: string }>;
+  searchParams: Promise<{ edit?: string; cerror?: string }>;
 }) {
   const me = await requirePlayer();
   const { id } = await params;
-  const { edit } = await searchParams;
+  const { edit, cerror } = await searchParams;
   const game = await getGame(id);
   if (!game) notFound();
-  const [names, allCmds] = await Promise.all([loadNames(), listDeckCommanders()]);
+  const [names, allCmds, comments] = await Promise.all([loadNames(), listDeckCommanders(), listComments("game", id)]);
   const editable = canEditGame(me, game);
   const admin = isAdmin(me);
 
@@ -69,11 +70,21 @@ export default async function GamePage({
           </a>
         )}
       </div>
-      <GameCard game={game} names={names} images={deckImages(allCmds)} />
+      <GameCard game={game} names={names} images={deckImages(allCmds)} canEdit={editable} />
       <p className="small muted">
         Submitted by {names.players.get(game.submitted_by)?.display_name ?? game.submitted_by}
         {game.approved_by && <> · approved by {names.players.get(game.approved_by)?.display_name ?? game.approved_by}</>}
       </p>
+      <Comments
+        type="game"
+        targetId={id}
+        comments={comments}
+        me={me}
+        players={names.players}
+        moderator={admin}
+        placeholder="Add a note or comment about this game…"
+        error={cerror}
+      />
       {admin && (
         <div className="card stack">
           <h3 style={{ margin: 0 }}>Admin</h3>

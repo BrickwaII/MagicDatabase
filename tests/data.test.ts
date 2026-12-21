@@ -11,6 +11,11 @@ import {
   createInvite,
   claimInvite,
   inviteInfo,
+  addComment,
+  deleteComment,
+  editComment,
+  listComments,
+  setCommentHidden,
   createGroupInvite,
   decideJoinRequest,
   listJoinRequests,
@@ -333,6 +338,34 @@ describe("decks and players", () => {
     // A new shared link replaces the old one.
     await createGroupInvite(henry);
     await expect(requestJoin(link.token, "y@gmail.com", "Y", { new_name: "Y" })).rejects.toThrow(/expired/);
+  });
+
+  it("comments on games and decks: replies, edit own, delete keeps the thread, owner can hide", async () => {
+    const g = await createGame(await input(), sam);
+    const at = { type: "game" as const, targetId: g.game_id };
+    await expect(addComment({ ...at, body: "   " }, sam)).rejects.toThrow(/Write something/);
+    await expect(addComment({ type: "game", targetId: "nope", body: "hi" }, sam)).rejects.toThrow(/not found/);
+    const post = await addComment({ ...at, body: "Great game" }, sam);
+    const reply = await addComment({ ...at, parentId: post.comment_id, body: "Agreed" }, alex);
+    await expect(addComment({ ...at, parentId: "c_missing", body: "x" }, alex)).rejects.toThrow(/gone/);
+    await expect(editComment(post.comment_id, "Hacked", alex)).rejects.toThrow(/your own/);
+    await editComment(post.comment_id, "Great game!", sam);
+    await expect(deleteComment(post.comment_id, alex)).rejects.toThrow(/your own/);
+    await deleteComment(post.comment_id, sam); // has a reply: kept as [deleted]
+    let list = await listComments("game", g.game_id);
+    expect(list.map((c) => [c.comment_id === post.comment_id, c.deleted, c.body])).toEqual([[true, true, ""], [false, false, "Agreed"]]);
+    await deleteComment(reply.comment_id, henry); // admin; no replies: removed
+    expect((await listComments("game", g.game_id)).map((c) => c.comment_id)).toEqual([post.comment_id]);
+    // Decks: the owner (sam) and admins can hide; others can't. Game comments: admins only.
+    const deck = await deckOf("sam");
+    const dc = await addComment({ type: "deck", targetId: deck, body: "Needs more ramp" }, alex);
+    await expect(setCommentHidden(dc.comment_id, true, alex)).rejects.toThrow(/owner or an admin/);
+    expect((await setCommentHidden(dc.comment_id, true, sam)).hidden_by).toBe("sam");
+    expect((await setCommentHidden(dc.comment_id, false, henry)).hidden_by).toBe("");
+    const gc = await addComment({ ...at, body: "x" }, alex);
+    await expect(setCommentHidden(gc.comment_id, true, sam)).rejects.toThrow(/owner or an admin/);
+    list = await listComments("deck", deck);
+    expect(list).toHaveLength(1);
   });
 
   it("keeps a player's picture when an admin edits them", async () => {

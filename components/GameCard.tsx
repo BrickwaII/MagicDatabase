@@ -32,11 +32,14 @@ export function GameCard({
   names,
   showStatus = true,
   images,
+  canEdit = false,
 }: {
   game: GameWithSeats;
   names: Names;
   showStatus?: boolean;
   images?: Map<string, string[]>;
+  /** Show an Edit link next to the notes. */
+  canEdit?: boolean;
 }) {
   const resultLabel = game.result === "draw" ? "Draw" : game.result === "unfinished" ? "Unfinished" : null;
   return (
@@ -82,6 +85,39 @@ export function GameCard({
         })}
       </div>
       )}
+      {images ? (
+        <dl className="game-details">
+          <dt>Brackets</dt>
+          <dd>{game.brackets.length ? game.brackets.join(", ") : <span className="muted">not set</span>}</dd>
+          {game.result === "won" && (
+            <>
+              <dt>Win condition</dt>
+              <dd>
+                {game.win_conditions.length ? (
+                  game.win_conditions.map((w) => names.winConditions.get(w)?.name ?? w).join(", ")
+                ) : (
+                  <span className="muted">not recorded</span>
+                )}
+              </dd>
+            </>
+          )}
+          <dt>Additional rules</dt>
+          <dd>{game.additional_rules.length ? game.additional_rules.map((r) => names.rules.get(r)?.name ?? r).join(", ") : <span className="muted">none</span>}</dd>
+          <dt>Notes</dt>
+          <dd style={{ whiteSpace: "pre-wrap" }}>
+            {game.notes || <span className="muted">none</span>}
+            {canEdit && (
+              <>
+                {" "}
+                <Link href={`/games/${game.game_id}?edit=1#notes`} className="small">
+                  Edit
+                </Link>
+              </>
+            )}
+          </dd>
+        </dl>
+      ) : (
+      <>
       <div className="small muted">
         {[
           game.brackets.length ? `Bracket ${game.brackets.join(", ")}` : "",
@@ -92,6 +128,8 @@ export function GameCard({
           .join(" · ")}
       </div>
       {game.notes && <div className="small">{game.notes}</div>}
+      </>
+      )}
       {game.status === "rejected" && game.reject_reason && (
         <div className="small error">Rejected: {game.reject_reason}</div>
       )}

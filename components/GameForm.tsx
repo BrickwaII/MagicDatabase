@@ -445,6 +445,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
         <label>
           <span className="lbl">Notes</span>
           <textarea
+            id="notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Anything worth remembering. For swap-commander decks, note which commanders were played."

@@ -1,5 +1,6 @@
 "use server";
 
+import type { Player } from "@/lib/schema";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -35,6 +36,10 @@ import {
   cancelInvites,
   inviteInfo,
   moveBorrowedGames,
+  addComment,
+  deleteComment,
+  editComment,
+  setCommentHidden,
   createGroupInvite,
   decideJoinRequest,
   groupInviteOk,
@@ -430,4 +435,46 @@ export async function decideJoinAction(formData: FormData) {
   }
   revalidatePath("/", "layout");
   redirect("/admin#join-requests");
+}
+
+/** Where a comment form returns to: the game or deck page it's on. */
+function commentPage(formData: FormData): { type: "game" | "deck"; id: string; path: string } {
+  const type = formData.get("target_type") === "deck" ? "deck" : "game";
+  const id = String(formData.get("target_id") ?? "");
+  return { type, id, path: `/${type === "deck" ? "decks" : "games"}/${encodeURIComponent(id)}` };
+}
+
+async function commentStep(formData: FormData, run: (actor: Player) => Promise<{ comment_id: string } | void>, anchor?: string) {
+  const actor = await requirePlayer();
+  const page = commentPage(formData);
+  let id = "";
+  try {
+    id = (await run(actor))?.comment_id ?? "";
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`${page.path}?cerror=${encodeURIComponent(e.message)}#comments`);
+  }
+  revalidatePath(page.path);
+  redirect(`${page.path}#${anchor ?? (id || "comments")}`);
+}
+
+/** Post a comment on a game or deck, or reply to one (parent_id). */
+export async function addCommentAction(formData: FormData) {
+  const { type, id } = commentPage(formData);
+  await commentStep(formData, (actor) =>
+    addComment({ type, targetId: id, parentId: String(formData.get("parent_id") ?? "") || undefined, body: String(formData.get("body") ?? "") }, actor),
+  );
+}
+
+export async function editCommentAction(formData: FormData) {
+  await commentStep(formData, (actor) => editComment(String(formData.get("comment_id") ?? ""), String(formData.get("body") ?? ""), actor));
+}
+
+export async function deleteCommentAction(formData: FormData) {
+  await commentStep(formData, async (actor) => void (await deleteComment(String(formData.get("comment_id") ?? ""), actor)), "comments");
+}
+
+/** Deck owner or admin: hide a comment, or show it again. */
+export async function hideCommentAction(formData: FormData) {
+  await commentStep(formData, (actor) => setCommentHidden(String(formData.get("comment_id") ?? ""), formData.get("hide") === "1", actor));
 }

@@ -1,31 +1,33 @@
 import { colorName } from "@/lib/colors";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Comments } from "@/components/Comments";
 import { DeckArt } from "@/components/DeckArt";
 import { formatDate } from "@/components/GameCard";
 import { GameGrid } from "@/components/GameTiles";
 import { addDeckNoteAction, deleteDeckChangeAction, syncDeckListAction } from "@/app/actions";
 import { Pips } from "@/components/Pips";
 import { requirePlayer } from "@/lib/auth";
-import { getDeck, getPlayer, listDeckChanges, listDeckCommanders, listGames, todayIso } from "@/lib/data";
+import { getDeck, getPlayer, listComments, listDeckChanges, listDeckCommanders, listGames, todayIso } from "@/lib/data";
 import { archidektId, isMoxfield } from "@/lib/decklist";
 import { stretches } from "@/lib/deckHistory";
 import { ago, deckImages, deckRecords } from "@/lib/deckView";
 import { loadNames } from "@/lib/names";
-import { canEditDeck } from "@/lib/permissions";
+import { canEditDeck, isAdmin } from "@/lib/permissions";
 
-export default async function DeckPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; error?: string; who?: string }> }) {
+export default async function DeckPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; error?: string; who?: string; cerror?: string }> }) {
   const sp = await searchParams;
   const me = await requirePlayer();
   const { id } = await params;
   const deck = await getDeck(id);
   if (!deck) notFound();
-  const [owner, cmds, games, names, changes] = await Promise.all([
+  const [owner, cmds, games, names, changes, comments] = await Promise.all([
     getPlayer(deck.owner_player_id),
     listDeckCommanders(id),
     listGames({ status: "approved" }),
     loadNames(),
     listDeckChanges(id),
+    listComments("deck", id),
   ]);
   const canEdit = canEditDeck(me, deck);
   const played = games.filter((g) => g.seats.some((s) => s.deck_id === id));
@@ -144,6 +146,16 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
       <History deckId={id} changes={changes} played={played} canEdit={canEdit} listUrl={deck.list_url} />
       <h2>Games</h2>
       {played.length ? <GameGrid games={played} names={names} /> : <p className="muted">Not played yet.</p>}
+      <Comments
+        type="deck"
+        targetId={id}
+        comments={comments}
+        me={me}
+        players={names.players}
+        moderator={isAdmin(me) || me.player_id === deck.owner_player_id}
+        placeholder={`Say something about ${deck.name}…`}
+        error={sp.cerror}
+      />
     </div>
   );
 }

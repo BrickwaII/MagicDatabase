@@ -43,6 +43,7 @@ export const TABS = {
   Feedback: ["feedback_id", "kind", "title", "details", "page", "status", "reply", "submitted_by", "created_at", "updated_at"],
   /** One-time sign-in links: whoever opens one and signs in with Google becomes that player. */
   Invites: ["token", "player_id", "created_by", "created_at", "expires_at", "used_at", "used_email"],
+  Comments: ["comment_id", "target_type", "target_id", "parent_id", "player_id", "body", "created_at", "edited_at", "deleted", "hidden_by"],
   JoinRequests: ["request_id", "email", "google_name", "player_id", "new_name", "status", "created_at", "decided_by", "decided_at"],
   AuditLog: ["timestamp", "user", "entity", "entity_id", "action", "before", "after"],
 } as const;
@@ -105,6 +106,24 @@ export interface DeckChange {
   after: string;
   by: string;
   created_at: string;
+}
+
+export type CommentTarget = "game" | "deck";
+
+/** A comment on a game or a deck; parent_id "" = a top-level post, otherwise a reply. */
+export interface Comment {
+  comment_id: string;
+  target_type: CommentTarget;
+  target_id: string;
+  parent_id: string;
+  player_id: string;
+  body: string;
+  created_at: string;
+  edited_at: string;
+  /** Deleted but kept (body cleared) because it has replies. */
+  deleted: boolean;
+  /** Who hid it ("" = shown). Hidden comments, and replies under them, only show to those who can unhide. */
+  hidden_by: string;
 }
 
 /** Someone who signed in through the shared invite link and is waiting for an admin. */
@@ -263,6 +282,18 @@ export const parse = {
     list_url: r.list_url ?? "",
     precon: bool(r.precon ?? ""),
   }),
+  comment: (r: RawRow): Comment => ({
+    comment_id: r.comment_id ?? "",
+    target_type: oneOf(r.target_type, ["game", "deck"] as const, "game"),
+    target_id: r.target_id ?? "",
+    parent_id: r.parent_id ?? "",
+    player_id: r.player_id ?? "",
+    body: r.body ?? "",
+    created_at: r.created_at ?? "",
+    edited_at: r.edited_at ?? "",
+    deleted: bool(r.deleted ?? ""),
+    hidden_by: r.hidden_by ?? "",
+  }),
   joinRequest: (r: RawRow): JoinRequest => ({
     request_id: r.request_id ?? "",
     email: r.email ?? "",
@@ -359,6 +390,7 @@ export const serialize = {
   feedback: (f: Feedback): RawRow => ({ ...f }),
   invite: (i: Invite): RawRow => ({ ...i }),
   joinRequest: (j: JoinRequest): RawRow => ({ ...j }),
+  comment: (c: Comment): RawRow => ({ ...c, deleted: c.deleted ? "true" : "" }),
   deckList: (l: DeckList): RawRow => ({ ...l }),
   game: (g: Game): RawRow => ({
     ...g,

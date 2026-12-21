@@ -18,6 +18,8 @@ import {
   type Feedback,
   type Invite,
   type JoinRequest,
+  type Comment,
+  type CommentTarget,
   type FeedbackStatus,
   type Game,
   type GameSeat,
@@ -1248,4 +1250,91 @@ export async function moveBorrowedGames(
     deletedFrom = true;
   }
   return { moved: ticked.length, into, deletedFrom };
+}
+
+// ---------------------------------------------------------------------------
+// Comments on games and decks: top-level posts and replies, like a forum thread.
+
+const MAX_COMMENT = 2000;
+
+export async function listComments(type: CommentTarget, targetId: string): Promise<Comment[]> {
+  const rows = await getStore().getRows("Comments").catch(() => []);
+  return rows
+    .map((r) => parse.comment(r.data))
+    .filter((c) => c.target_type === type && c.target_id === targetId)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+/** Who can hide comments here: admins anywhere, and a deck's owner on their deck. */
+export async function canModerateComments(type: CommentTarget, targetId: string, actor: Player): Promise<boolean> {
+  if (isAdmin(actor)) return true;
+  if (type === "deck") return (await getDeck(targetId))?.owner_player_id === actor.player_id;
+  return false;
+}
+
+/** Any signed-in player can post on a game or deck, or reply to a comment there. */
+export async function addComment(input: { type: CommentTarget; targetId: string; parentId?: string; body: string }, actor: Player): Promise<Comment> {
+  const body = input.body.trim().slice(0, MAX_COMMENT);
+  if (!body) throw new AppError("Write something first");
+  const exists = input.type === "deck" ? await getDeck(input.targetId) : await getGame(input.targetId);
+  if (!exists) throw new AppError(input.type === "deck" ? "Deck not found" : "Game not found");
+  const parentId = input.parentId ?? "";
+  if (parentId && !(await listComments(input.type, input.targetId)).some((c) => c.comment_id === parentId)) throw new AppError("That comment is gone");
+  const c: Comment = {
+    comment_id: newId("c"),
+    target_type: input.type,
+    target_id: input.targetId,
+    parent_id: parentId,
+    player_id: actor.player_id,
+    body,
+    created_at: new Date().toISOString(),
+    edited_at: "",
+    deleted: false,
+    hidden_by: "",
+  };
+  await getStore().appendRows("Comments", [serialize.comment(c)]);
+  return c;
+}
+
+async function commentRow(id: string) {
+  const store = getStore();
+  const rows = await store.getRows("Comments");
+  const row = rows.find((r) => r.data.comment_id === id);
+  if (!row) throw new AppError("That comment is gone");
+  return { store, rows, row, c: parse.comment(row.data) };
+}
+
+/** The writer can edit their own comment. */
+export async function editComment(id: string, body: string, actor: Player): Promise<Comment> {
+  const { store, row, c } = await commentRow(id);
+  if (c.player_id !== actor.player_id) throw new AppError("You can only edit your own comments");
+  if (c.deleted) throw new AppError("That comment was deleted");
+  const text = body.trim().slice(0, MAX_COMMENT);
+  if (!text) throw new AppError("Write something first");
+  const next = { ...c, body: text, edited_at: new Date().toISOString() };
+  await store.updateRow("Comments", row.index, serialize.comment(next));
+  return next;
+}
+
+/**
+ * The writer or an admin can delete a comment. One with replies stays as
+ * "[deleted]" so the thread under it still makes sense.
+ */
+export async function deleteComment(id: string, actor: Player): Promise<Comment> {
+  const { store, rows, row, c } = await commentRow(id);
+  if (c.player_id !== actor.player_id && !isAdmin(actor)) throw new AppError("You can only delete your own comments");
+  if (rows.some((r) => r.data.parent_id === id)) await store.updateRow("Comments", row.index, serialize.comment({ ...c, body: "", deleted: true }));
+  else await store.deleteRows("Comments", [row.index]);
+  if (c.player_id !== actor.player_id) await audit(actor, "comment", id, "delete", c, undefined);
+  return c;
+}
+
+/** A deck's owner (on their deck) or an admin hides a comment, or shows it again. It stays saved either way. */
+export async function setCommentHidden(id: string, hidden: boolean, actor: Player): Promise<Comment> {
+  const { store, row, c } = await commentRow(id);
+  if (!(await canModerateComments(c.target_type, c.target_id, actor))) throw new AppError("Only the deck's owner or an admin can hide comments");
+  const next = { ...c, hidden_by: hidden ? actor.player_id : "" };
+  await store.updateRow("Comments", row.index, serialize.comment(next));
+  await audit(actor, "comment", id, hidden ? "hide" : "unhide", { hidden_by: c.hidden_by }, { hidden_by: next.hidden_by });
+  return next;
 }

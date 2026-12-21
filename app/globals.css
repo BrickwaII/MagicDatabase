@@ -406,3 +406,24 @@ a.chip { color: inherit; text-decoration: none; }
 .seat-card .deck-art.normal.pair img { position: absolute; width: 78%; flex: none; }
 .seat-card .deck-art.normal.pair img:first-child { left: 0; top: 0; }
 .seat-card .deck-art.normal.pair img:last-child { right: 0; bottom: 0; }
+
+.game-details { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 4px 0 0; font-size: 0.9rem; }
+.game-details dt { color: var(--muted); }
+.game-details dd { margin: 0; }
+
+/* Game comments: replies nested under a line, like a forum thread. */
+.comments textarea { width: 100%; resize: vertical; font: inherit; }
+.thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.thread .thread { margin-top: 10px; padding-left: 14px; border-left: 2px solid var(--border); }
+.thread .thread.flat { padding-left: 0; border-left: 0; }
+.comment-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.comment-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 4px; }
+.comment-actions { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.comment-actions details { flex: 0 1 auto; }
+.comment-actions details[open] { flex: 1 1 100%; order: 9; }
+.comment-actions summary { cursor: pointer; color: var(--accent); list-style: none; }
+.comment-actions summary::-webkit-details-marker { display: none; }
+.comment-actions form { display: inline; }
+.comment-actions details form { display: flex; }
+.comment:target > .comment-body { background: rgba(201, 162, 39, 0.15); border-radius: 6px; }
+.hidden-comment > .comment-head, .hidden-comment > .comment-body { opacity: 0.55; }
