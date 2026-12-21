@@ -93,7 +93,7 @@ footer p{opacity:.8}
   <h2 id="hMonth"></h2>
   <p id="pMonth"></p>
   <div class="months" id="months"></div>
-  <p class="note">Bar height is games played, and the dark part is wins. The outlined month had your best win rate.</p>
+  <p class="note">Bar height is games played, and the dark part is wins. The outlined month is the one you played the most.</p>
   <div class="facts" id="fun"></div>
  </div>
 </section>
@@ -210,7 +210,7 @@ const played=mo.map((m,i)=>i).filter(i=>mo[i].g>=Math.min(5,maxG));
 const best=played.reduce((b,i)=>b<0||mo[i].w/mo[i].g>mo[b].w/mo[b].g?i:b,-1);
 $('hMonth').textContent=`${MON[busy]} was your busiest month`;
 $('pMonth').textContent=`You played ${plural(mo[busy].g,'game')} in ${MON[busy]}.`+(wins&&best>=0?` Your best month for wins was ${MON[best]}: ${mo[best].w} of ${mo[best].g} games.`:'');
-$('months').innerHTML=mo.map((m,i)=>`<div class="mo ${i===best&&wins?'top':''}" title="${MON[i]}: ${m.w} wins in ${m.g} games"><em>${m.g||''}</em><div class="col" style="height:${maxG?m.g/maxG*100:0}%"><i style="height:${m.g?m.w/m.g*100:0}%"></i></div><span>${MON[i].slice(0,3)}</span></div>`).join('');
+$('months').innerHTML=mo.map((m,i)=>`<div class="mo ${i===busy&&mo[busy].g?'top':''}" title="${MON[i]}: ${m.w} wins in ${m.g} games"><em>${m.g||''}</em><div class="col" style="height:${maxG?m.g/maxG*100:0}%"><i style="height:${m.g?m.w/m.g*100:0}%"></i></div><span>${MON[i].slice(0,3)}</span></div>`).join('');
 
 // fun facts: game day, win streak, busiest day
 const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
