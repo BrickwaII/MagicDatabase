@@ -82,8 +82,47 @@ export class SheetsStore implements Store {
     return header.map((h) => row[h] ?? "");
   }
 
+  // Tabs asked for at the same moment (a page loading several at once) are
+  // read together in one batchGet request instead of one request each.
+  private queued = new Map<TabName, { resolve: (v: string[][]) => void; reject: (e: unknown) => void }[]>();
+
+  private readBatched(tab: TabName): Promise<string[][]> {
+    return new Promise((resolve, reject) => {
+      const first = this.queued.size === 0;
+      const waiting = this.queued.get(tab) ?? [];
+      waiting.push({ resolve, reject });
+      this.queued.set(tab, waiting);
+      if (first) setTimeout(() => this.flush(), 0);
+    });
+  }
+
+  private async flush() {
+    const batch = [...this.queued.entries()];
+    this.queued.clear();
+    const ranges = batch.map(([tab]) => `ranges=${this.range(tab)}`).join("&");
+    try {
+      const res = await this.call<{ valueRanges?: { values?: unknown[][] }[] }>(
+        "GET",
+        this.url(`/values:batchGet?${ranges}&valueRenderOption=FORMATTED_VALUE`),
+      );
+      batch.forEach(([, waiting], i) => {
+        const values = (res.valueRanges?.[i]?.values ?? []).map((row) => row.map((c) => (c === null || c === undefined ? "" : String(c))));
+        for (const w of waiting) w.resolve(values);
+      });
+    } catch (e) {
+      // One bad tab (say, not created yet) fails the whole batch: read each on its own.
+      if (batch.length === 1) for (const w of batch[0][1]) w.reject(e);
+      else
+        for (const [tab, waiting] of batch)
+          this.readValues(tab).then(
+            (v) => waiting.forEach((w) => w.resolve(v)),
+            (err) => waiting.forEach((w) => w.reject(err)),
+          );
+    }
+  }
+
   async getRows(tab: TabName): Promise<StoredRow[]> {
-    const values = await this.readValues(tab);
+    const values = await this.readBatched(tab);
     if (values.length === 0) return [];
     const header = values[0].map((h) => h.trim());
     this.headers.set(tab, header);

@@ -16,9 +16,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const me = await getCurrentPlayer();
   const admin = isAdmin(me);
   const previewing = !admin && (await viewingAsPlayer()) && isAdmin(await getRealPlayer());
-  const pending = admin ? (await listGames({ status: "pending" })).length : 0;
-  const newFeedback = admin ? (await listFeedback()).filter((f) => f.status === "new").length : 0;
-  const joining = admin ? (await listJoinRequests()).length : 0;
+  // Admin counts: read together (one Sheets request, usually from the cache).
+  const [pending, newFeedback, joining] = admin
+    ? await Promise.all([
+        listGames({ status: "pending" }).then((g) => g.length),
+        listFeedback().then((f) => f.filter((x) => x.status === "new").length),
+        listJoinRequests().then((j) => j.length),
+      ])
+    : [0, 0, 0];
   return (
     <html lang="en">
       <body>

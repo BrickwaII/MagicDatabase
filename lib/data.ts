@@ -33,7 +33,7 @@ import { archidektId, cardTotal, cleanDeckUrl, parseDeckText, describeDiff, diff
 import { splitOwnerSuffix } from "./borrowed";
 import { guestDeckKey, splitGuestName } from "./guests";
 import { splitDeckCell } from "./migrate";
-import { getStore } from "./store";
+import { getStore, onWrite } from "./store";
 import { slugify } from "./util";
 
 export class AppError extends Error {}
@@ -60,10 +60,13 @@ const CACHE_MS = 15_000;
 type CacheMap = Map<TabName, { at: number; rows: Promise<{ index: number; data: RawRow }[]> }>;
 const g = globalThis as unknown as { __commanderTrackerCache?: CacheMap };
 const cache: CacheMap = (g.__commanderTrackerCache ??= new Map());
-const CACHED: TabName[] = ["Players", "Decks", "DeckCommanders", "WinConditions", "Rules"];
+// Every tab but the audit log is cached for reading; any write to a tab clears
+// it here (see onWrite). Saves still read fresh rows before writing, so a row's
+// position is never taken from the cache.
+const UNCACHED: TabName[] = ["AuditLog"];
 
 async function rows(tab: TabName) {
-  if (!CACHED.includes(tab)) return getStore().getRows(tab);
+  if (UNCACHED.includes(tab)) return getStore().getRows(tab);
   const hit = cache.get(tab);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.rows;
   const p = getStore().getRows(tab);
@@ -73,8 +76,10 @@ async function rows(tab: TabName) {
 }
 
 export function invalidate(...tabs: TabName[]) {
-  for (const t of tabs.length ? tabs : CACHED) cache.delete(t);
+  if (tabs.length === 0) cache.clear();
+  for (const t of tabs) cache.delete(t);
 }
+onWrite((tab) => invalidate(tab));
 
 async function audit(actor: Player | string, entity: string, entityId: string, action: string, before: unknown, after: unknown) {
   await getStore().appendRows("AuditLog", [
@@ -721,7 +726,7 @@ export async function deleteDeckChange(changeId: string, actor: Player) {
 
 /** The deck's most recently saved list (main deck and maybeboard), if any. */
 export async function latestDeckList(deckId: string): Promise<DeckList | null> {
-  const lists = (await getStore().getRows("DeckLists").catch(() => [])).map((r) => parse.deckList(r.data)).filter((l) => l.deck_id === deckId);
+  const lists = (await rows("DeckLists").catch(() => [])).map((r) => parse.deckList(r.data)).filter((l) => l.deck_id === deckId);
   return lists.sort((a, b) => a.fetched_at.localeCompare(b.fetched_at)).at(-1) ?? null;
 }
 
@@ -1073,7 +1078,7 @@ const GROUP_INVITE_DAYS = 60;
 /** Open invites (unused, not expired), player links and the shared link. */
 export async function openInvites(): Promise<Invite[]> {
   const now = new Date().toISOString();
-  const all = await getStore().getRows("Invites").catch(() => []);
+  const all = await rows("Invites").catch(() => []);
   return all.map((r) => parse.invite(r.data)).filter((i) => !i.used_at && i.expires_at > now);
 }
 
@@ -1109,8 +1114,8 @@ export async function unclaimedPlayers(): Promise<Player[]> {
 
 /** Waiting join requests, oldest first. */
 export async function listJoinRequests(): Promise<JoinRequest[]> {
-  const rows = await getStore().getRows("JoinRequests").catch(() => []);
-  return rows.map((r) => parse.joinRequest(r.data)).filter((j) => j.status === "pending");
+  const all = await rows("JoinRequests").catch(() => []);
+  return all.map((r) => parse.joinRequest(r.data)).filter((j) => j.status === "pending");
 }
 
 /**
@@ -1215,7 +1220,7 @@ export async function cancelInvites(playerId: string, actor: Player, opts: { qui
 
 /** The player an open link is for, or why it can't be used. */
 export async function inviteInfo(token: string): Promise<{ player: Player } | { error: string }> {
-  const row = (await getStore().getRows("Invites").catch(() => [])).find((r) => r.data.token === token && token);
+  const row = (await rows("Invites").catch(() => [])).find((r) => r.data.token === token && token);
   if (!row) return { error: "This invite link isn't valid. Ask for a new one." };
   const inv = parse.invite(row.data);
   if (inv.used_at) return { error: "This invite link has already been used. Ask for a new one if that wasn't you." };
@@ -1313,8 +1318,8 @@ export async function moveBorrowedGames(
 const MAX_COMMENT = 2000;
 
 export async function listComments(type: CommentTarget, targetId: string): Promise<Comment[]> {
-  const rows = await getStore().getRows("Comments").catch(() => []);
-  return rows
+  const all = await rows("Comments").catch(() => []);
+  return all
     .map((r) => parse.comment(r.data))
     .filter((c) => c.target_type === type && c.target_id === targetId)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
