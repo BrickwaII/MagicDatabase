@@ -109,10 +109,6 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
               <div className="big">{deck.bracket || "—"}</div>
               <div className="small muted">bracket</div>
             </div>
-            <div>
-              <div className="big">{deck.power || "—"}</div>
-              <div className="small muted">power</div>
-            </div>
           </div>
           <div className="small muted">
             Last played: {rec.last ? `${formatDate(rec.last)} (${ago(rec.last)})` : "never"}
@@ -213,7 +209,7 @@ function History({
         </div>
       ) : (
         <p className="small muted">
-          No changes logged yet. Changing the bracket, power or commander logs it here automatically, and the win rate is split before and after each change.
+          No changes logged yet. Changing the bracket or commander logs it here automatically, and the win rate is split before and after each change.
         </p>
       )}
       {canEdit && (

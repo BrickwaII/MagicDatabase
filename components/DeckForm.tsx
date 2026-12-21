@@ -312,7 +312,8 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   const [bracket, setBracket] = useState(initial?.bracket ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [listUrl, setListUrl] = useState(initial?.list_url ?? "");
-  const [power, setPower] = useState(initial?.power ?? "");
+  // No longer edited here; an existing value is kept as it is on save.
+  const power = initial?.power ?? "";
   const [brandNew, setBrandNew] = useState(false);
   const [precon, setPrecon] = useState(!!initial?.precon);
   const [active, setActive] = useState(initial?.active ?? true);
@@ -431,17 +432,6 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
               {BRACKETS.map((b) => (
                 <option key={b} value={b}>
                   {b}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="lbl">Power (1–10)</span>
-            <select value={power} onChange={(e) => setPower(e.target.value)}>
-              <option value="">—</option>
-              {Array.from({ length: 10 }, (_, i) => String(i + 1)).map((p) => (
-                <option key={p} value={p}>
-                  {p}
                 </option>
               ))}
             </select>

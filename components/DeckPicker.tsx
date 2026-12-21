@@ -187,7 +187,7 @@ export function DeckPicker({ value, onChange, decks, ownerId, playerName, comman
                 choose(shown.length);
               }}
             >
-              + New deck for {playerName(ownerId)}
+              + New deck (yours or borrowed)
               {query.trim() && <>: &ldquo;{query.trim()}&rdquo;</>}
             </li>
           )}

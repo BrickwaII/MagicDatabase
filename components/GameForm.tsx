@@ -58,6 +58,8 @@ function bracketsOf(seats: SeatState[], decks: Deck[]) {
   return [...set].sort();
 }
 
+const NEW_OWNER = "__new_owner";
+
 export function GameForm({ players: initialPlayers, decks: initialDecks, commanders = {}, images = {}, winConditions, rules, meId, gameId, rev, initial, saveNote }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -76,7 +78,8 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
   );
   // Inline "new player" / "new deck" boxes, one seat at a time.
   const [newPlayer, setNewPlayer] = useState<{ seat: number; name: string } | null>(null);
-  const [newDeck, setNewDeck] = useState<{ seat: number; name: string; colors: string[] } | null>(null);
+  // owner: who the deck belongs to (the pilot unless it's borrowed); NEW_OWNER = a player not in the tracker yet, named in ownerName.
+  const [newDeck, setNewDeck] = useState<{ seat: number; name: string; colors: string[]; owner: string; ownerName: string } | null>(null);
   const [askResult, setAskResult] = useState(false);
 
   useEffect(() => {
@@ -128,9 +131,17 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
   function addDeck() {
     if (!newDeck) return;
     const { seat, name, colors } = newDeck;
-    const owner = seats[seat].player_id;
+    let owner = newDeck.owner;
     setError("");
     start(async () => {
+      if (owner === NEW_OWNER) {
+        // The deck's owner isn't in the tracker yet: add them first.
+        const added = await addPlayerAction(newDeck.ownerName);
+        if (!added.ok) return setError(added.error);
+        owner = added.id;
+        setPlayers((ps) => [...ps, { player_id: added.id, display_name: newDeck.ownerName.trim(), email: "", role: "player", active: true, avatar: "", avatar_crop: "" }]);
+        setNewDeck((d) => (d ? { ...d, owner: added.id, ownerName: "" } : d));
+      }
       const res = await saveDeck({
         input: { owner_player_id: owner, name, colors: colors.join(""), bracket: "", notes: "", commanders: [{ role: "commander", typed_name: name }] },
       });
@@ -242,7 +253,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
                     disabled={guest || !s.player_id || newPlayer?.seat === i}
                     onNewDeck={
                       s.player_id && !guest && canAddDeckFor(s.player_id)
-                        ? (typed) => setNewDeck({ seat: i, name: typed, colors: [] })
+                        ? (typed) => setNewDeck({ seat: i, name: typed, colors: [], owner: s.player_id, ownerName: "" })
                         : undefined
                     }
                   />
@@ -304,7 +315,7 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
                   <div className="inline-add">
                     <input
                       autoFocus
-                      placeholder={`${playerName(s.player_id)}'s deck name`}
+                      placeholder={newDeck.owner === NEW_OWNER ? "Deck name" : `${playerName(newDeck.owner)}'s deck name`}
                       value={newDeck.name}
                       onChange={(e) => setNewDeck({ ...newDeck, name: e.target.value })}
                       onKeyDown={(e) => {
@@ -322,7 +333,39 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
                         </label>
                       ))}
                     </span>
-                    <button type="button" className="primary" onClick={addDeck} disabled={pending || !newDeck.name.trim()}>
+                    <label className="row small" style={{ gap: 4 }}>
+                      <span className="muted">Whose deck?</span>
+                      <select
+                        value={newDeck.owner}
+                        onChange={(e) => setNewDeck({ ...newDeck, owner: e.target.value })}
+                        aria-label="Who owns this deck"
+                      >
+                        {players
+                          .filter((p) => p.player_id !== GUEST_PLAYER_ID && (p.player_id === s.player_id || canAddDeckFor(p.player_id)))
+                          .sort((a, b) => (a.player_id === s.player_id ? -1 : b.player_id === s.player_id ? 1 : a.display_name.localeCompare(b.display_name)))
+                          .map((p) => (
+                            <option key={p.player_id} value={p.player_id}>
+                              {p.player_id === s.player_id ? `${p.display_name} (own deck)` : `${p.display_name} (borrowed)`}
+                            </option>
+                          ))}
+                        <option value={NEW_OWNER}>Someone new (borrowed)…</option>
+                      </select>
+                    </label>
+                    {newDeck.owner === NEW_OWNER && (
+                      <input
+                        placeholder="Owner's name"
+                        value={newDeck.ownerName}
+                        maxLength={40}
+                        onChange={(e) => setNewDeck({ ...newDeck, ownerName: e.target.value })}
+                        style={{ width: 140 }}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={addDeck}
+                      disabled={pending || !newDeck.name.trim() || (newDeck.owner === NEW_OWNER && !newDeck.ownerName.trim())}
+                    >
                       Add deck
                     </button>
                     <button type="button" onClick={() => setNewDeck(null)}>
