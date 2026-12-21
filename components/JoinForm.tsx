@@ -6,11 +6,14 @@ import { useState } from "react";
 /** Shared invite: pick your name (or type it), then sign in with Google. */
 export function JoinForm({
   players,
+  joined = [],
   remember,
   google,
   dev,
 }: {
   players: { player_id: string; display_name: string }[];
+  /** Already joined: picking one of these signs in, with no request to approve. */
+  joined?: { player_id: string; display_name: string }[];
   remember: (choice: { player_id?: string; new_name?: string }) => Promise<void>;
   google: boolean;
   dev: boolean;
@@ -20,11 +23,12 @@ export function JoinForm({
   const [devEmail, setDevEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const isNew = pick === "__new";
+  const back = joined.find((p) => `joined:${p.player_id}` === pick);
   const ready = isNew ? newName.trim().length > 0 : !!pick;
-  const who = isNew ? newName.trim() : players.find((p) => p.player_id === pick)?.display_name;
+  const who = isNew ? newName.trim() : (back?.display_name ?? players.find((p) => p.player_id === pick)?.display_name);
   const go = async (provider: "google" | "dev") => {
     setBusy(true);
-    await remember(isNew ? { new_name: newName } : { player_id: pick });
+    if (!back) await remember(isNew ? { new_name: newName } : { player_id: pick });
     signIn(provider, provider === "dev" ? { email: devEmail, callbackUrl: "/" } : { callbackUrl: "/" });
   };
   return (
@@ -39,8 +43,22 @@ export function JoinForm({
             </option>
           ))}
           <option value="__new">I&apos;m not on the list</option>
+          {joined.length > 0 && (
+            <optgroup label="Already joined">
+              {joined.map((p) => (
+                <option key={p.player_id} value={`joined:${p.player_id}`}>
+                  {p.display_name} (joined)
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </label>
+      {back && (
+        <p className="notice small" style={{ margin: 0 }}>
+          You&apos;ve joined already, so there&apos;s nothing to approve. Sign in with the same Google account as before and you&apos;re in.
+        </p>
+      )}
       {isNew && <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Your name" maxLength={40} autoFocus />}
       {google ? (
         <button className="primary" disabled={!ready || busy} onClick={() => go("google")}>
