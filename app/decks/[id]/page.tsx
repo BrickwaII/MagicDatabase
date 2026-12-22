@@ -1,6 +1,6 @@
 import { getYear, inYear } from "@/lib/year";
 import { OpenOnDesktop, SubTabs } from "@/components/DeckSections";
-import { ArtPosition } from "@/components/ArtPosition";
+import { CardPeek } from "@/components/CardPeek";
 import { cardImage } from "@/lib/cardImage";
 import { idStripe } from "@/lib/idStripe";
 import { isMoxfield } from "@/lib/decklist";
@@ -9,7 +9,6 @@ import { colorName } from "@/lib/colors";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/Comments";
-import { DeckArt } from "@/components/DeckArt";
 import { DeckListView } from "@/components/DeckListView";
 import { formatDate } from "@/components/GameCard";
 import { GameGrid } from "@/components/GameTiles";
@@ -83,15 +82,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
               <img key={i} src={cardImage(src, "art_crop")} alt="" />
             ))}
           </div>
-          {art.length > 0 && canEdit && <ArtPosition deckId={id} value={deck.art_y ?? 30} />}
-          {art.length > 0 && (
-            <details className="card-peek">
-              <summary>Card{art.length > 1 ? "s" : ""}</summary>
-              <div className="card-peek-body">
-                <DeckArt images={art} colors={deck.colors} name={deck.name} size="normal" />
-              </div>
-            </details>
-          )}
+          {art.length > 0 && <CardPeek images={art} name={deck.name} />}
           <div className="db-text">
             <h1>
               {deck.name} <Pips colors={deck.colors} />

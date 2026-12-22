@@ -794,13 +794,6 @@ details.how > div { margin-top: 6px; max-width: 75ch; }
 .db-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 25%, color-mix(in srgb, var(--bg) 55%, transparent) 60%, var(--bg) 100%); }
 .db-text { position: relative; padding: 18px 20px 14px; }
 .db-text h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); margin: 0 0 4px; text-shadow: 0 1px 12px var(--bg); }
-.card-peek { position: absolute; top: 10px; right: 10px; z-index: 2; }
-.card-peek > summary { list-style: none; cursor: pointer; font-size: 0.8rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text); backdrop-filter: blur(4px); }
-.card-peek > summary::-webkit-details-marker { display: none; }
-.card-peek-body { position: absolute; right: 0; top: 34px; background: var(--surface); padding: 8px; border-radius: var(--radius); box-shadow: var(--shadow); }
-.card-peek-body img { width: 240px; border-radius: 10px; }
-.card-peek-body .pair img { width: 200px; }
-.card-peek-body .deck-art.pair { display: flex; gap: 6px; }
 @media (max-width: 1000px) { .deck-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "info" "stats" "rest" "recent"; } }
 @media (max-width: 760px) {
   .deck-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "stats" "info" "rest" "recent"; }
@@ -808,8 +801,6 @@ details.how > div { margin-top: 6px; max-width: 75ch; }
   .db-text { padding: 12px 14px 8px; }
   .dh-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .dh-stats .big { font-size: 1.7rem; }
-  .card-peek-body img { width: 200px; }
-  .card-peek-body .pair img { width: 140px; }
 }
 
 /* Game tiles: the winner's art across the top */
@@ -821,15 +812,6 @@ details.how > div { margin-top: 6px; max-width: 75ch; }
 @media (max-width: 760px) { .tile-art { height: 52px; } }
 .tile .player-link { color: inherit; }
 /* Card peek: a full-screen overlay (the banner clips anything inside it) */
-.card-peek[open] > summary { position: fixed; top: 14px; right: 14px; z-index: 1001; }
-.card-peek[open] > summary::before { content: "✕ "; }
-.card-peek .card-peek-body { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; border-radius: 0; background: rgb(0 0 0 / 0.72); box-shadow: none; }
-.card-peek .card-peek-body .deck-art { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.card-peek .card-peek-body img { width: min(340px, 86vw); max-width: none; height: auto; border-radius: 14px; }
-.card-peek .card-peek-body .pair img { width: min(300px, 43vw); }
-.deck-hero .card-peek .card-peek-body .deck-art.normal img { width: min(340px, 86vw); }
-.deck-hero .card-peek .card-peek-body .deck-art.normal.pair img { width: min(300px, 43vw); }
-.card-peek[open] > summary { top: auto; bottom: 96px; right: 50%; transform: translateX(50%); padding: 10px 18px; font-size: 0.95rem; z-index: 1002; }
 .dh-recent .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 760px) { .dh-recent .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* No linked art: a soft wash of the deck's colours instead of solid blocks */
@@ -843,11 +825,6 @@ button.quiet:hover { color: var(--text); }
 
 /* Art framing: saved per deck as --art-y */
 .db-art img, .tile-art img { object-position: center var(--art-y, 30%); }
-.art-pos { position: absolute; top: 10px; left: 10px; z-index: 2; display: flex; gap: 6px; align-items: center; }
-.art-pos-btn { font-size: 0.8rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text); backdrop-filter: blur(4px); }
-.art-pos.open { left: 10px; right: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(6px); }
-.art-pos.open label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; }
-.art-pos.open input[type=range] { flex: 1; }
 
 /* Desktop: Box score layout, the art as a card-shaped crop on the left and the name beside it.
    The banner's pieces become cells of the deck header grid. */
@@ -864,11 +841,6 @@ button.quiet:hover { color: var(--text); }
   .deck-banner.no-art .db-art { opacity: 0.35; }
   .db-text { grid-area: title; padding: 0; }
   .db-text h1 { font-size: 2.4rem; text-shadow: none; }
-  .card-peek, .art-pos { grid-area: art; position: relative; top: 8px; align-self: start; }
-  .card-peek { justify-self: end; right: 8px; }
-  .art-pos { justify-self: start; left: 8px; }
-  .art-pos.open { left: 8px; right: auto; width: calc(100% - 16px); }
-  .art-pos.open label { min-width: 0; }
 }
 @media (min-width: 761px) and (max-width: 1000px) {
   .deck-hero { grid-template-columns: 220px minmax(0, 1fr); grid-template-areas: "art title" "art info" "art stats" "rest rest" "recent recent"; }
@@ -882,16 +854,11 @@ button.quiet:hover { color: var(--text); }
 .subtabs button { white-space: nowrap; }
 /* Recent games: as many columns as fit, at most three */
 .dh-recent .tiles { grid-template-columns: repeat(auto-fill, minmax(max(190px, calc((100% - 20px) / 3)), 1fr)); }
-@media (min-width: 761px) { .art-pos { display: none; } }
 /* Medium screens: Recent games drops under the header, full width */
 @media (min-width: 761px) and (max-width: 1200px) {
   .deck-hero { grid-template-columns: 240px minmax(0, 1fr); grid-template-areas: "art title" "art info" "art stats" "art rest" "recent recent"; grid-template-rows: auto auto auto 1fr auto; }
 }
-@media (max-width: 760px) { .art-pos.open { right: 70px; } .art-pos.open label { min-width: 0; flex-basis: 100%; } .art-pos.open label span { font-size: 0.75rem; } }
 @media (max-width: 760px) {
-  .art-pos.open { top: auto; bottom: 10px; right: 10px; }
-  .deck-banner:has(.art-pos.open) .db-text, .deck-banner:has(.art-pos.open) .card-peek { visibility: hidden; }
-  .deck-banner:has(.art-pos.open) .db-art::after { opacity: 0; }
 }
 
 /* Stats filters: the less used ones fold away */
@@ -929,3 +896,29 @@ header select.year-switch { appearance: none; -webkit-appearance: none; padding:
 @media (max-width: 760px) { .brand { font-size: 1rem; letter-spacing: 0; } header .bar-end { gap: 4px; } }
 @media (max-width: 400px) { .signed-in .brand-first { display: none; } }
 @media (max-width: 760px) { .topbar .dropdown > summary { padding-left: 6px; padding-right: 6px; } }
+
+/* Card viewer: the commander card(s) over the page */
+.card-peek { position: absolute; top: 10px; right: 10px; z-index: 2; }
+.card-peek-btn { font-size: 0.8rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text); backdrop-filter: blur(4px); cursor: pointer; }
+.card-peek-overlay { position: fixed; inset: 0; z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; background: rgb(0 0 0 / 0.78); cursor: pointer; }
+.card-peek-cards { display: flex; gap: 10px; justify-content: center; cursor: default; }
+.card-peek-cards img { width: min(340px, 86vw); height: auto; border-radius: 14px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.5); }
+.card-peek-cards.pair img { width: min(300px, 44vw); }
+.card-peek-cards.zoomed img { width: min(420px, 92vw); }
+.card-peek-hint { color: rgb(255 255 255 / 0.75); }
+
+/* Edit deck: banner picture framing */
+.art-pos-preview { position: relative; height: 180px; max-width: 420px; border-radius: var(--radius); overflow: hidden; background: var(--id, var(--surface-2)); }
+.art-pos-preview .db-art { position: absolute; inset: 0; display: flex; }
+.art-pos-preview .db-art::after { display: block; }
+.art-pos-name { position: absolute; left: 12px; bottom: 8px; font-family: var(--font-head); font-weight: 800; font-size: 1.6rem; color: var(--text); }
+.art-pos-slider { max-width: 420px; gap: 8px; }
+.art-pos-slider input { flex: 1; }
+
+@media (min-width: 761px) {
+  .card-peek { grid-area: art; position: relative; top: 8px; right: 8px; align-self: start; justify-self: end; }
+  /* Partners: each commander gets its own picture, one above the other */
+  .deck-hero .db-art.pair { aspect-ratio: auto; flex-direction: column; gap: 8px; overflow: visible; background: none; border-radius: 0; }
+  .deck-hero .db-art.pair img { flex: none; aspect-ratio: 4 / 3; height: auto; border-radius: var(--radius); }
+}
+.art-pos-preview .db-art { aspect-ratio: auto; border-radius: 0; }
