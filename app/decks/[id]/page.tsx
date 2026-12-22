@@ -1,4 +1,5 @@
-import { getYear, inYear } from "@/lib/year";
+import { getYear, inYear, yearOptions } from "@/lib/year";
+import { YearSwitch } from "@/components/YearSwitch";
 import { OpenOnDesktop, SubTabs } from "@/components/DeckSections";
 import { CardPeek } from "@/components/CardPeek";
 import { cardImage } from "@/lib/cardImage";
@@ -230,7 +231,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
             ]}
           />
         </OpenOnDesktop>
-        {shown.length > Math.min(recent.length, phoneCount) && (
+        {(shown.length > Math.min(recent.length, phoneCount) || (year !== "all" && playedEver.length > 0)) && (
           <details className="history-section deck-sec-games" id="all-games">
             <summary>
               <h2>All games</h2>
@@ -239,7 +240,12 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
                 {who !== "all" && borrowed.length > 0 && <> with {who === GUEST_PLAYER_ID ? "guests" : (names.players.get(who)?.display_name ?? who)} piloting</>}
               </span>
             </summary>
-            <GameGrid games={shown} names={names} />
+            <div className="row small muted" style={{ alignItems: "center", gap: 8, margin: "4px 0 10px" }}>
+              Showing
+              <YearSwitch years={yearOptions(allGames, year)} value={year} />
+              <span>(this also sets the year for stats on every page)</span>
+            </div>
+            {shown.length > 0 ? <GameGrid games={shown} names={names} /> : <p className="small muted">No games in {year}.</p>}
           </details>
         )}
       </div>

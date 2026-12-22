@@ -62,12 +62,6 @@ export function DeckListView({
       ) : (
         <p className="small muted">No list saved yet.</p>
       )}
-      {canEdit && (
-        <div className="small">
-          <a href={`/decks/${deckId}/edit?back=deck#update-list`}>{list ? "Update the list or pick card art" : "Add the list"}</a>
-          <span className="muted"> on the Edit page</span>
-        </div>
-      )}
     </section>
   );
 }

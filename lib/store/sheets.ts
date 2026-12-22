@@ -125,7 +125,9 @@ export class SheetsStore implements Store {
     const values = await this.readBatched(tab);
     if (values.length === 0) return [];
     const header = values[0].map((h) => h.trim());
-    this.headers.set(tab, header);
+    // Remember the header only if it has every schema column; otherwise header() adds the new ones
+    // before the next write (caching the short one here made writes drop the new columns).
+    if (TABS[tab].every((c) => header.includes(c))) this.headers.set(tab, header);
     return values
       .slice(1)
       .map((cells, index) => {

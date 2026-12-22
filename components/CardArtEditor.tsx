@@ -16,6 +16,8 @@ export function CardArtEditor({ deckId, names, prints: saved }: { deckId: string
   const [opened, setOpened] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  // Card size in the grid (px wide), with − / + buttons.
+  const [size, setSize] = useState(160);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
@@ -95,10 +97,20 @@ export function CardArtEditor({ deckId, names, prints: saved }: { deckId: string
               )}
             </div>
           )}
-          <input type="search" placeholder="Find a card…" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 320 }} />
+          <div className="row" style={{ alignItems: "center", gap: 8 }}>
+            <input type="search" placeholder="Find a card…" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 320, flex: 1 }} />
+            <div className="seg" role="group" aria-label="Card size">
+              <button type="button" aria-label="Smaller cards" disabled={size <= 100} onClick={() => setSize((s) => s - 30)}>
+                −
+              </button>
+              <button type="button" aria-label="Bigger cards" disabled={size >= 280} onClick={() => setSize((s) => s + 30)}>
+                +
+              </button>
+            </div>
+          </div>
           {!info && !failed && <p className="small muted">Loading cards…</p>}
           {info && (
-            <div className="cardart-grid">
+            <div className="cardart-grid" style={{ ["--card-w" as string]: `${size}px` }}>
               {shown.map((n) => (
                 <button
                   key={n}
