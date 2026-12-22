@@ -133,7 +133,7 @@ export function DecksView({
           </div>
         </div>
 
-        <Fold id="stats-decks" always label={<>Filters{filtersOn ? <span className="badge count">on</span> : null}</>}>
+        <Fold id="stats-decks" label={<>Filters{filtersOn ? <span className="badge count">on</span> : null}</>}>
           <div className="card stats-filters">
           <PodChips on={filter.podSizes} />
           <MinGames value={min} />

@@ -2,7 +2,11 @@ import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
 import { Fold } from "@/components/Fold";
 import { SortTable, type SortColumn, type SortRow } from "@/components/SortTable";
-import { playerStats, wilson, type StatsFilter } from "@/lib/stats";
+import { countedGames, gamesByMonth, playerStats, wilson, type StatsFilter } from "@/lib/stats";
+import { BigNumbers } from "@/components/charts/BigNumbers";
+import { BarRows } from "@/components/charts/BarRows";
+import { MonthBars } from "@/components/charts/MonthBars";
+import { POD_SIZES } from "@/lib/schema";
 import { playerHref, statsHref, tabHref, type SearchParams } from "@/lib/statsUrl";
 import type { GameWithSeats } from "@/lib/schema";
 import { BracketChips, GuestsChip, MinGames, PodChips, RuleChips } from "./FilterBits";
@@ -60,6 +64,17 @@ export function PlayersView({
   };
   const ranked = stats.filter((s) => s.games >= min).map(row);
   const few = stats.filter((s) => s.games < min).map(row);
+  // Summary and charts.
+  const counted = countedGames(games, filter);
+  const mine = stats.find((s) => s.player_id === me);
+  // Best = highest low end of the likely range (5+ games), so a steady record beats a lucky few games.
+  const top = stats
+    .filter((s) => s.games >= Math.max(min, 5))
+    .sort((a, b) => wilson(b.wins, b.games).lo - wilson(a.wins, a.games).lo || b.games - a.games)[0];
+  const pods = POD_SIZES.map((n) => {
+    const gs = counted.filter((g) => g.seats.length === n);
+    return { n, games: gs.length, mine: gs.filter((g) => g.seats.some((x) => x.player_id === me)).length };
+  }).filter((p) => p.games > 0);
   const moreOn = filter.brackets.length + filter.ignoredRules.length > 0 || guests;
   const filtersOn = moreOn || filter.podSizes.length > 0 || picked.length > 0 || min !== PLAYERS_MIN;
   const chip = (p: P) => (
@@ -70,7 +85,7 @@ export function PlayersView({
 
   return (
     <>
-      <Fold id="stats" always label={<>Filters{filtersOn ? <span className="badge count">on</span> : null}</>}>
+      <Fold id="stats" label={<>Filters{filtersOn ? <span className="badge count">on</span> : null}</>}>
         <AutoForm key={JSON.stringify(sp)} className="card stats-filters">
           <div className="fgroup">
             <span className="lbl small muted">
@@ -107,6 +122,25 @@ export function PlayersView({
         </AutoForm>
       </Fold>
 
+      {counted.length > 0 && (
+        <BigNumbers
+          items={[
+            { value: counted.length, label: "games" },
+            { value: stats.length, label: "players" },
+            ...(mine
+              ? [
+                  {
+                    value: pct(mine.winRate),
+                    label: top?.player_id === me ? "your win rate: the best" : "your win rate",
+                    sub: `${mine.wins} wins in ${mine.games} games`,
+                    highlight: true,
+                  },
+                ]
+              : []),
+            ...(top && top.player_id !== me ? [{ value: pct(top.winRate), label: `best: ${name(top.player_id)}`, sub: `${top.wins} of ${top.games}` }] : []),
+          ]}
+        />
+      )}
       <SortTable columns={COLUMNS} rows={ranked} initial={{ col: 1, desc: true }} empty="No one has enough games with these filters." />
       <p className="small muted" style={{ margin: 0 }}>
         The thin line on each Win % bar is the likely range: with only a few games a win rate could really be a lot higher or lower.
@@ -118,6 +152,29 @@ export function PlayersView({
           </summary>
           <SortTable columns={COLUMNS} rows={few} initial={{ col: 1, desc: true }} />
         </details>
+      )}
+
+      {counted.length > 0 && (
+        <div className="stats-panels">
+          <div className="card">
+            <h3>Games per month</h3>
+            <MonthBars months={gamesByMonth(games, me, filter)} />
+          </div>
+          {pods.length > 1 && (
+            <div className="card">
+              <h3>Pod sizes</h3>
+              <BarRows
+                rows={pods.map((p) => ({
+                  key: String(p.n),
+                  label: `${p.n}-player`,
+                  note: `you played ${p.mine}`,
+                  value: p.games,
+                  display: p.games,
+                }))}
+              />
+            </div>
+          )}
+        </div>
       )}
     </>
   );

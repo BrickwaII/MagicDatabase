@@ -1,13 +1,13 @@
 import { getYear, inYear } from "@/lib/year";
-import Link from "next/link";
 import { requirePlayer } from "@/lib/auth";
 import { listGames, listPlayers, listRules } from "@/lib/data";
 import { loadNames } from "@/lib/names";
 import { recentPlayers } from "@/lib/deckView";
-import { compareWith, deckScope, minGames, tabHref, whoParam, type SearchParams } from "@/lib/statsUrl";
+import { compareWith, deckScope, minGames, whoParam, type SearchParams } from "@/lib/statsUrl";
 import { GUEST_PLAYER_ID } from "@/lib/schema";
 import { summary, type StatsFilter } from "@/lib/stats";
 import { DECKS_MIN, DecksView } from "./DecksView";
+import { StatsTabs } from "./StatsTabs";
 import { PLAYERS_MIN, PlayersView } from "./PlayersView";
 import { CompareView } from "./CompareView";
 import { TurnOrderView } from "./TurnOrderView";
@@ -57,15 +57,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<Se
   const mainPlayers = chipPlayers.filter((p) => recent.has(p.player_id) || keep.includes(p.player_id) || p.player_id === me.player_id);
   const quietPlayers = chipPlayers.filter((p) => !mainPlayers.includes(p));
 
-  const tabs = (
-    <div className="tabs">
-      {VIEWS.map((v) => (
-        <Link key={v} href={tabHref(v)} className={view === v ? "on" : ""}>
-          {VIEW_LABEL[v]}
-        </Link>
-      ))}
-    </div>
-  );
+  const tabs = <StatsTabs views={VIEWS} labels={VIEW_LABEL} current={view} />;
   const counted = (
     <p className="small muted">
       {sum.counted} approved games counted
