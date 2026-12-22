@@ -14,6 +14,8 @@ export interface CardInfo {
   back?: string;
   /** Printed to be read sideways (battles, rooms, split and fuse cards). */
   sideways?: boolean;
+  /** For picking another printing. */
+  oracle_id?: string;
 }
 
 export const TYPE_ORDER = ["Commander", "Creature", "Planeswalker", "Battle", "Artifact", "Enchantment", "Instant", "Sorcery", "Land", "Other"] as const;
@@ -27,6 +29,10 @@ export function typeGroup(typeLine: string): string {
 
 interface Raw {
   name: string;
+  id?: string;
+  oracle_id?: string;
+  set?: string;
+  collector_number?: string;
   type_line?: string;
   cmc?: number;
   mana_cost?: string;
@@ -49,23 +55,66 @@ function toInfo(c: Raw): CardInfo {
     image: c.image_uris?.normal ?? f?.image_uris?.normal,
     back: c.image_uris ? undefined : c.card_faces?.[1]?.image_uris?.normal,
     // Split cards (rooms, fuse…) read sideways, except Aftermath ones (top half upright).
+    oracle_id: c.oracle_id,
     sideways: (c.layout === "split" && !(c.keywords ?? []).includes("Aftermath")) || /\bBattle\b/.test(f?.type_line ?? c.type_line ?? ""),
   };
 }
 
+type Ident = { name: string } | { id: string } | { set: string; collector_number: string };
+
+/** A saved printing as a Scryfall identifier: a card id, or "set/collector_number". */
+function printIdent(p: string): Ident | null {
+  if (/^[0-9a-f-]{36}$/i.test(p)) return { id: p.toLowerCase() };
+  const m = p.match(/^([a-z0-9]{2,6})\/(.+)$/i);
+  return m ? { set: m[1].toLowerCase(), collector_number: m[2] } : null;
+}
+
 async function collection(names: string[]): Promise<Raw[]> {
+  return collectionOf(names.map((name) => ({ name })));
+}
+
+async function collectionOf(identifiers: Ident[]): Promise<Raw[]> {
   const res = await fetch("https://api.scryfall.com/cards/collection", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json", "User-Agent": "CommanderTracker/0.1" },
-    body: JSON.stringify({ identifiers: names.map((name) => ({ name })) }),
+    body: JSON.stringify({ identifiers }),
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`Scryfall error ${res.status}`);
   return ((await res.json()) as { data: Raw[] }).data;
 }
 
-/** Details for each name (unknown names are left out). */
-export async function cardInfo(names: string[]): Promise<Record<string, CardInfo>> {
+/**
+ * Details for each name (unknown names are left out). With `prints` (name → saved printing),
+ * those cards come back with that printing's pictures.
+ */
+export async function cardInfo(names: string[], prints: Record<string, string> = {}): Promise<Record<string, CardInfo>> {
+  const out = await cardInfoByName(names);
+  const pkey = (p: string) => `print:${p.toLowerCase()}`;
+  const printed = [...new Set(names)].filter((n) => prints[n] && printIdent(prints[n]));
+  const want = [...new Set(printed.map((n) => prints[n]))].filter((p) => !cache.has(pkey(p)));
+  for (let i = 0; i < want.length; i += 75) {
+    const batch = want.slice(i, i + 75);
+    const found = await collectionOf(batch.map((p) => printIdent(p)!)).catch(() => []);
+    for (const c of found) {
+      const info = toInfo(c);
+      for (const p of batch) {
+        const id = printIdent(p)!;
+        const hit = "id" in id ? c.id === id.id : "set" in id ? c.set === id.set && c.collector_number === id.collector_number : false;
+        if (hit) cache.set(pkey(p), info);
+      }
+    }
+    if (i + 75 < want.length) await new Promise((r) => setTimeout(r, 120));
+  }
+  for (const n of printed) {
+    const hit = cache.get(pkey(prints[n]));
+    // Keep the deck's own name (and the type/cost found by name); only the pictures change.
+    if (hit) out[n] = { ...(out[n] ?? hit), image: hit.image, back: hit.back };
+  }
+  return out;
+}
+
+async function cardInfoByName(names: string[]): Promise<Record<string, CardInfo>> {
   const want = [...new Set(names)].filter((n) => !cache.has(key(n)));
   for (let i = 0; i < want.length; i += 75) {
     const batch = want.slice(i, i + 75);

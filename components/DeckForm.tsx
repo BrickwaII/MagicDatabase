@@ -62,14 +62,27 @@ export function printsOf(oracleId: string) {
 }
 
 /** Every printing's art for one card; picking one sets the deck's picture. */
-export function ArtPicker({ oracleId, current, onPick, onClose }: { oracleId: string; current: string; onPick: (c: ArtChoice) => void; onClose: () => void }) {
+export function ArtPicker({
+  oracleId,
+  current,
+  onPick,
+  onClose,
+  frontOnly = false,
+}: {
+  oracleId: string;
+  current: string;
+  onPick: (c: ArtChoice) => void;
+  onClose: () => void;
+  /** One choice per printing (its front face), for picking a printing rather than a picture. */
+  frontOnly?: boolean;
+}) {
   const [list, setList] = useState<ArtChoice[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     printsOf(oracleId)
-      .then((l) => setList(artChoices(l)))
+      .then((l) => setList(artChoices(l).filter((a) => !frontOnly || !a.face || a.face === a.card.faces?.[0]?.name)))
       .catch(() => setError("Scryfall didn't respond. Try again in a moment."));
-  }, [oracleId]);
+  }, [oracleId, frontOnly]);
   return (
     <div className="art-picker">
       <div className="spread">
@@ -92,7 +105,7 @@ export function ArtPicker({ oracleId, current, onPick, onClose }: { oracleId: st
             >
               {a.image && <img src={a.image} alt="" loading="lazy" />}
               <span className="small">
-                {a.face && <strong>{a.face}</strong>} {a.card.set_name} <span className="muted">{a.card.released_at?.slice(0, 4)}</span>
+                {a.face && !frontOnly && <strong>{a.face}</strong>} {a.card.set_name} <span className="muted">{a.card.released_at?.slice(0, 4)}</span>
               </span>
             </button>
           ))}

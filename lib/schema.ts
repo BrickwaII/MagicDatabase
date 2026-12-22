@@ -16,6 +16,7 @@ export const TABS = {
     "list_url",
     "precon",
     "art_y",
+    "card_art",
   ],
   DeckCommanders: ["deck_id", "slot", "role", "scryfall_oracle_id", "card_name", "typed_name", "scryfall_id", "image"],
   Games: [
@@ -94,6 +95,8 @@ export interface Deck {
   precon?: boolean;
   /** Where the commander art is framed in wide crops: 0 = top, 100 = bottom ("" / undefined = default). */
   art_y?: number;
+  /** The printing (art) of each card in the list: name → Scryfall card id, or "set/collector_number". */
+  card_art?: Record<string, string>;
 }
 
 export type DeckChangeKind = "created" | "bracket" | "commander" | "list" | "note";
@@ -267,6 +270,15 @@ function oneOf<T extends string>(v: string | undefined, allowed: readonly T[], f
   return allowed.includes(s) ? s : fallback;
 }
 
+/** A JSON object of strings from a sheet cell ({} if it isn't one). */
+function jsonMap(cell: string): Record<string, string> {
+  try {
+    const v = JSON.parse(cell);
+    if (v && typeof v === "object" && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === "string")) as Record<string, string>;
+  } catch {}
+  return {};
+}
+
 export const parse = {
   player: (r: RawRow): Player => ({
     player_id: r.player_id ?? "",
@@ -289,6 +301,7 @@ export const parse = {
     list_url: r.list_url ?? "",
     precon: bool(r.precon ?? ""),
     ...(r.art_y !== undefined && r.art_y !== "" && !isNaN(Number(r.art_y)) ? { art_y: Math.max(0, Math.min(100, Number(r.art_y))) } : {}),
+    ...(r.card_art ? { card_art: jsonMap(r.card_art) } : {}),
   }),
   comment: (r: RawRow): Comment => ({
     comment_id: r.comment_id ?? "",
@@ -394,7 +407,7 @@ const s = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 
 export const serialize = {
   player: (p: Player): RawRow => ({ ...p, active: s(p.active) }),
-  deck: (d: Deck): RawRow => ({ ...d, active: s(d.active), precon: d.precon ? "true" : "", art_y: d.art_y === undefined ? "" : String(Math.round(d.art_y)) }),
+  deck: (d: Deck): RawRow => ({ ...d, active: s(d.active), precon: d.precon ? "true" : "", art_y: d.art_y === undefined ? "" : String(Math.round(d.art_y)), card_art: d.card_art && Object.keys(d.card_art).length ? JSON.stringify(d.card_art) : "" }),
   deckCommander: (c: DeckCommander): RawRow => ({ ...c, slot: s(c.slot) }),
   deckChange: (c: DeckChange): RawRow => ({ ...c }),
   feedback: (f: Feedback): RawRow => ({ ...f }),

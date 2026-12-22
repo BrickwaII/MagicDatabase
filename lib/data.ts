@@ -775,8 +775,9 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
   let source: DeckList["source"] = "paste";
   let sourceUpdated = "";
   let remoteBracket = "";
+  let prints: Record<string, string> = {};
   if (input.pasted !== undefined) {
-    ({ main: cards, maybe } = parseDeckText(input.pasted));
+    ({ main: cards, maybe, prints } = parseDeckText(input.pasted));
     if (cards.size === 0) throw new AppError("Paste a decklist: one card per line, like “1 Sol Ring”");
   } else {
     const id = archidektId(deck.list_url);
@@ -785,6 +786,7 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
       const a = await fetchArchidekt(id);
       cards = a.cards;
       maybe = a.maybe;
+      prints = a.prints;
       sourceUpdated = a.updatedAt;
       remoteBracket = a.bracket;
     } catch (e) {
@@ -816,6 +818,7 @@ export async function syncDeckList(deckId: string, input: { pasted?: string }, a
       serialize.deckList({ deck_id: deckId, source, fetched_at: new Date().toISOString(), source_updated: sourceUpdated, cards: listToText(cards), maybe: listToText(maybe) }),
     ]);
   await addDeckChanges(logs);
+  if (Object.keys(prints).length) await mergeCardArt(deckId, prints, actor);
   if (remoteBracket && remoteBracket !== deck.bracket && (BRACKETS as readonly string[]).includes(remoteBracket)) {
     const cmds = await listDeckCommanders(deckId);
     await updateDeck(deckId, { ...deck, bracket: remoteBracket as DeckInput["bracket"], commanders: cmds }, actor);
@@ -863,6 +866,26 @@ export async function setDeckArtPosition(deckId: string, y: number, actor: Playe
   const row = (await store.getRows("Decks")).find((r) => r.data.deck_id === deckId);
   if (!row) throw new AppError("Deck not found");
   await store.updateRow("Decks", row.index, serialize.deck({ ...deck, art_y: Math.max(0, Math.min(100, Math.round(y))) }));
+  invalidate("Decks");
+}
+
+/**
+ * Save the printing (art) of some of a deck's cards: name → Scryfall card id or "set/collector_number".
+ * New values win; cards not given keep theirs; "" goes back to the default art. Owner or admin.
+ */
+export async function mergeCardArt(deckId: string, prints: Record<string, string>, actor: Player): Promise<void> {
+  const store = getStore();
+  const row = (await store.getRows("Decks")).find((r) => r.data.deck_id === deckId);
+  if (!row) throw new AppError("Deck not found");
+  const deck = parse.deck(row.data);
+  if (!canEditDeck(actor, deck)) throw new AppError("You can only edit your own decks");
+  const clean = Object.fromEntries(
+    Object.entries(prints).filter(([n, p]) => n && n.length < 200 && /^([0-9a-f-]{36}|[a-z0-9]{2,6}\/[\w★-]+)$/i.test(p)),
+  );
+  const next: Record<string, string> = { ...(deck.card_art ?? {}), ...clean };
+  for (const [n, p] of Object.entries(prints)) if (p === "") delete next[n];
+  if (JSON.stringify(next) === JSON.stringify(deck.card_art ?? {})) return;
+  await store.updateRow("Decks", row.index, serialize.deck({ ...deck, card_art: next }));
   invalidate("Decks");
 }
 

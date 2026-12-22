@@ -167,7 +167,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
           {canEdit && (
             <div>
               <Link className="btn" href={`/decks/${id}/edit?back=deck`}>
-                Edit deck
+                Edit or update deck
               </Link>
             </div>
           )}
@@ -214,6 +214,11 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
                     companion={companion?.card_name ?? ""}
                     hideLink
                     bare
+                    prints={{
+                      ...deck.card_art,
+                      // The commanders show the art picked for the deck.
+                      ...Object.fromEntries([...main, ...(companion ? [companion] : [])].filter((c) => c.card_name && c.scryfall_id).map((c) => [c.card_name, c.scryfall_id])),
+                    }}
                   />
                 ),
               },

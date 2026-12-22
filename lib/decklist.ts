@@ -14,9 +14,11 @@ const OTHER_HEADER = /^(?:\/\/\s*)?(sideboard|tokens?|attractions|stickers|contr
  * A pasted export (Moxfield, Archidekt, plain text) → the main deck and the
  * maybeboard. A sideboard or tokens section is skipped.
  */
-export function parseDeckText(text: string): { main: CardCounts; maybe: CardCounts } {
+export function parseDeckText(text: string): { main: CardCounts; maybe: CardCounts; prints: Record<string, string> } {
   const main: CardCounts = new Map();
   const maybe: CardCounts = new Map();
+  // "1 Sol Ring (CMM) 400": the printing, as "set/collector_number".
+  const prints: Record<string, string> = {};
   let into: CardCounts | null = main;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
@@ -36,6 +38,8 @@ export function parseDeckText(text: string): { main: CardCounts; maybe: CardCoun
     if (!out) continue;
     const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
     const qty = m ? Number(m[1]) : 1;
+    const body = (m ? m[2] : line).replace(/\s+\[[^\]]*\]\s*$/, "").replace(/\s+\^[^^]*\^\s*$/, "").replace(/\s+\*[^*]+\*/g, "");
+    const printed = body.match(/\s+\(([A-Za-z0-9]{2,6})\)\s+([\w★-]+)\s*$/);
     const name = (m ? m[2] : line)
       .replace(/\s+\[[^\]]*\]\s*$/, "") // [Category]
       .replace(/\s+\^[^^]*\^\s*$/, "") // ^tag^
@@ -43,8 +47,9 @@ export function parseDeckText(text: string): { main: CardCounts; maybe: CardCoun
       .replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[\w-]+)?\s*$/, "") // (SET) 123
       .trim();
     if (name) out.set(name, (out.get(name) ?? 0) + qty);
+    if (name && printed) prints[name] = `${printed[1].toLowerCase()}/${printed[2]}`;
   }
-  return { main, maybe };
+  return { main, maybe, prints };
 }
 
 export const listToText = (cards: CardCounts) =>
@@ -125,6 +130,8 @@ export interface ArchidektDeck {
   commanders: ArchidektCommander[];
   cards: CardCounts;
   maybe: CardCounts;
+  /** Each card's printing: name → Scryfall card id. */
+  prints: Record<string, string>;
   bracket: string;
   updatedAt: string;
 }
@@ -153,6 +160,7 @@ export async function fetchArchidekt(id: string): Promise<ArchidektDeck> {
   const cards: CardCounts = new Map();
   const maybe: CardCounts = new Map();
   const commanders: ArchidektCommander[] = [];
+  const prints: Record<string, string> = {};
   const LETTER: Record<string, string> = { White: "W", Blue: "U", Black: "B", Red: "R", Green: "G" };
   for (const c of body.cards ?? []) {
     const o = c.card?.oracleCard;
@@ -169,9 +177,10 @@ export async function fetchArchidekt(id: string): Promise<ArchidektDeck> {
     }
     const name = c.card?.oracleCard?.name;
     if (!name || c.deletedAt) continue;
+    if (c.card?.uid) prints[name] = c.card.uid;
     const cats = c.categories ?? [];
     const into = cats.some((cat) => excluded.has(cat)) ? (cats.some((cat) => /maybe/i.test(cat)) ? maybe : null) : cards;
     if (into) into.set(name, (into.get(name) ?? 0) + (c.quantity || 1));
   }
-  return { name: body.name ?? "", commanders, cards, maybe, bracket: body.edhBracket ? String(body.edhBracket) : "", updatedAt: body.updatedAt ?? "" };
+  return { name: body.name ?? "", commanders, cards, maybe, prints, bracket: body.edhBracket ? String(body.edhBracket) : "", updatedAt: body.updatedAt ?? "" };
 }

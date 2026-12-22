@@ -138,12 +138,15 @@ export function DeckBrowser({
   considering,
   commanders = [],
   companion = "",
+  prints,
 }: {
   main: Entry[];
   considering: Entry[];
   /** Shown first, as their own groups (they're not in the saved list). */
   commanders?: string[];
   companion?: string;
+  /** The deck's chosen printing (art) of each card: name → Scryfall id or "set/number". */
+  prints?: Record<string, string>;
 }) {
   const open = true;
   const front = (n: string) => n.split(" // ")[0].toLowerCase();
@@ -188,7 +191,7 @@ export function DeckBrowser({
 
   useEffect(() => {
     if (!open || info) return;
-    fetch("/api/cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names: [...commanders, ...(companion ? [companion] : []), ...[...main, ...considering].map((e) => e[0])] }) })
+    fetch("/api/cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names: [...commanders, ...(companion ? [companion] : []), ...[...main, ...considering].map((e) => e[0])], prints: prints ?? {} }) })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((j: { cards: Record<string, CardInfo> }) => setInfo(j.cards))
       .catch(() => {

@@ -44,6 +44,7 @@ import {
   setCommentHidden,
   setDeckListUrl,
   setDeckArtPosition,
+  mergeCardArt,
   swapPartners,
   createGroupInvite,
   decideJoinRequest,
@@ -572,6 +573,17 @@ export async function setDeckArtPositionAction(deckId: string, y: number): Promi
     return deckId;
   });
   if (res.ok) revalidatePath("/", "layout");
+  return res;
+}
+
+/** Edit deck: the art one card shows in the decklist (a Scryfall card id; "" for the default). */
+export async function setCardArtAction(deckId: string, card: string, print: string): Promise<ActionResult> {
+  const actor = await requirePlayer();
+  const res = await attempt(async () => {
+    await mergeCardArt(deckId, { [card]: print }, actor);
+    return deckId;
+  });
+  if (res.ok) revalidatePath(`/decks/${deckId}`, "layout");
   return res;
 }
 

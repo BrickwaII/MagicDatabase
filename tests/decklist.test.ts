@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archidektId, describeDiff, diffLists, parseListText } from "@/lib/decklist";
+import { archidektId, describeDiff, diffLists, parseDeckText, parseListText } from "@/lib/decklist";
 import { stretches } from "@/lib/deckHistory";
 import type { DeckChange, GameWithSeats } from "@/lib/schema";
 
@@ -57,5 +57,13 @@ describe("pasted exports with a maybeboard", () => {
     expect([...arch.maybe.keys()]).toEqual(["Mana Crypt"]);
     expect(cleanDeckUrl("moxfield.com/decks/N3BTtwkvrkKVbqzevPskhw/history?x=1")).toBe("https://moxfield.com/decks/N3BTtwkvrkKVbqzevPskhw");
     expect(cleanDeckUrl("https://archidekt.com/decks/123/my_deck#top")).toBe("https://archidekt.com/decks/123/my_deck");
+  });
+});
+
+describe("printings in pasted lists", () => {
+  it("keeps (SET) number as the card's printing", () => {
+    const { main, prints } = parseDeckText("1 Sol Ring (CMM) 400\n1x Arcane Signet (cmd) 1 *F*\n1 Command Tower");
+    expect([...main.keys()]).toEqual(["Sol Ring", "Arcane Signet", "Command Tower"]);
+    expect(prints).toEqual({ "Sol Ring": "cmm/400", "Arcane Signet": "cmd/1" });
   });
 });
