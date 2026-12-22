@@ -54,9 +54,10 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   const newest = [...shown].sort((a, b) => b.date.localeCompare(a.date) || b.day_game_no - a.day_game_no);
   const lastDays = [...new Set(newest.map((g) => g.date))].slice(0, 2);
   const onLastDays = newest.filter((g) => lastDays.includes(g.date));
-  // Desktop shows up to 9 (a 3×3 grid); phones the latest 4, or the whole last two game days.
-  const recent = onLastDays.length > 9 ? onLastDays : newest.slice(0, 9);
-  const phoneCount = Math.max(4, onLastDays.length);
+  // Desktop: rows of three beside the header, 2 rows (3 for partners, whose two pictures make the header taller).
+  // Phones: the latest 4, or the last two game days (up to 6).
+  const recent = newest.slice(0, art.length > 1 ? 9 : 6);
+  const phoneCount = Math.min(6, Math.max(4, onLastDays.length));
   const rec = { ...shownRec, games: shownRec.games, wins: shownRec.wins };
   // Play rate: how often the owner picks this deck, out of all the games they played.
   const ownerTotal = games.filter((g) => g.seats.some((s) => s.player_id === deck.owner_player_id)).length;
