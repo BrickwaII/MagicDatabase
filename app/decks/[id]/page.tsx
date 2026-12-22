@@ -174,7 +174,11 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
         {recent.length > 0 && (
           <section className="dh-recent">
             <h3 className="day">
-              Recent games <span className="day-count">{recent.length === shown.length ? "all of them" : `latest ${recent.length} of ${shown.length}`}</span>
+              Recent games{" "}
+              <span className="day-count hide-phone">{recent.length === shown.length ? "all of them" : `latest ${recent.length} of ${shown.length}`}</span>
+              <span className="day-count phone-only-inline">
+                {Math.min(recent.length, phoneCount) === shown.length ? "all of them" : `latest ${Math.min(recent.length, phoneCount)} of ${shown.length}`}
+              </span>
             </h3>
             <GameGrid games={recent} names={names} phoneLimit={phoneCount} />
           </section>
@@ -194,6 +198,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
           }
         >
           <SubTabs
+            optionsFor="list"
             tabs={[
               {
                 key: "list",

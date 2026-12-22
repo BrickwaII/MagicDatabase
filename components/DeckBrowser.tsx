@@ -36,7 +36,7 @@ function split<T>(rows: T[], n: number): T[][] {
 
 const TYPES = ["Creature", "Planeswalker", "Battle", "Artifact", "Enchantment", "Instant", "Sorcery", "Land", "Other"];
 const PLURAL: Record<string, string> = { Sorcery: "Sorceries", Other: "Other" };
-const DEFAULT: Prefs = { view: "list", group: "type", sort: "name", cost: true, size: 2, spacing: "compact" };
+const DEFAULT: Prefs = { view: "list", group: "type", sort: "mv", cost: true, size: 2, spacing: "compact" };
 const PREFS_KEY = "deckBrowser";
 
 /** Scryfall's file for a symbol: {R/W/P} → RWP, {2/W} → 2W, {½} → HALF. */

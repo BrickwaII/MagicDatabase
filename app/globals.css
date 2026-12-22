@@ -923,3 +923,14 @@ header select.year-switch { appearance: none; -webkit-appearance: none; padding:
 }
 .art-pos-preview .db-art { aspect-ratio: auto; border-radius: 0; }
 .seg button { white-space: nowrap; }
+
+/* Decklist: List / History tabs with "View options" on the right; the view controls stay folded until asked for */
+.subtabs-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.subtabs-row .subtabs { margin-bottom: 0; }
+.opts-btn { font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
+.subtabs-wrap:not(.opts-open) .browser-bar { display: none; }
+.phone-only-inline { display: none; }
+@media (max-width: 760px) {
+  .phone-only-inline { display: inline; }
+  .dh-recent .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+}
