@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameWithSeats } from "@/lib/schema";
-import { binomialP, chiSquareP, headToHead, seatTest, verdict, type SeatTable } from "@/lib/stats";
+import { binomialP, chiSquareP, headToHead, seatTest, verdict, wilson, type SeatTable } from "@/lib/stats";
 
 let n = 0;
 function game(seats: [string, boolean][], over: Partial<GameWithSeats> = {}): GameWithSeats {
@@ -83,5 +83,23 @@ describe("head to head", () => {
   });
   it("follows the filters", () => {
     expect(headToHead(games, "a", "b", { podSizes: [3] }).together).toBe(2);
+  });
+});
+
+
+describe("likely range (Wilson)", () => {
+  it("matches worked examples", () => {
+    const h = wilson(103, 225);
+    expect(h.lo).toBeCloseTo(0.394, 3);
+    expect(h.hi).toBeCloseTo(0.523, 3);
+    const z = wilson(0, 15);
+    expect(z.lo).toBe(0);
+    expect(z.hi).toBeCloseTo(0.204, 3);
+    expect(wilson(0, 0)).toEqual({ lo: 0, hi: 1 });
+  });
+  it("narrows as games grow", () => {
+    const small = wilson(2, 5);
+    const big = wilson(200, 500);
+    expect(big.hi - big.lo).toBeLessThan(small.hi - small.lo);
   });
 });

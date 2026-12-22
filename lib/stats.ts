@@ -315,3 +315,17 @@ export function seatTest(t: SeatTable, perPlayer = false): SeatTest {
   for (const s of t.seats) chi2 += expected > 0 ? (s.wins - expected) ** 2 / expected : 0;
   return { podSize: n, games: t.games, fair, seat1, allSeats: { chi2, df: n - 1, p: ok ? chiSquareP(chi2, n - 1) : null } };
 }
+
+/**
+ * Likely range for a win rate (95% Wilson score interval). Behaves well at 0%,
+ * 100% and small samples: 0 of 15 gives about 0–20%, not "exactly 0%".
+ */
+export function wilson(wins: number, games: number, z = 1.96): { lo: number; hi: number } {
+  if (games === 0) return { lo: 0, hi: 1 };
+  const p = wins / games;
+  const z2 = z * z;
+  const denom = 1 + z2 / games;
+  const centre = (p + z2 / (2 * games)) / denom;
+  const half = (z * Math.sqrt((p * (1 - p)) / games + z2 / (4 * games * games))) / denom;
+  return { lo: Math.max(0, centre - half), hi: Math.min(1, centre + half) };
+}

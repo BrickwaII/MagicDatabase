@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareWith, playerHref, statsHref, tabHref, toggleCompare, whoParam } from "@/lib/statsUrl";
+import { compareWith, deckScope, minGames, playerHref, statsHref, tabHref, toggleCompare, whoParam } from "@/lib/statsUrl";
 
 describe("stats links", () => {
   it("a player's name links to their profile, never to the Turn order tab", () => {
@@ -39,5 +39,22 @@ describe("stats tabs own their filters", () => {
     expect(whoParam(["me", "curtis"], "henry", valid)).toBe("curtis");
     expect(whoParam(["me", ""], "henry", valid)).toBe("henry");
     expect(whoParam("nobody", "henry", valid)).toBe("");
+  });
+});
+
+describe("Decks scope and minimum games", () => {
+  const valid = (id: string) => ["henry", "curtis"].includes(id);
+  it("defaults to your decks; 'all' is everyone; the last pick wins", () => {
+    expect(deckScope(undefined, "henry", valid)).toBe("henry");
+    expect(deckScope("all", "henry", valid)).toBe("all");
+    expect(deckScope(["all", "curtis"], "henry", valid)).toBe("curtis");
+    expect(deckScope(["all", ""], "henry", valid)).toBe("all");
+    expect(deckScope("nobody", "henry", valid)).toBe("henry");
+  });
+  it("reads min games with a per-tab default", () => {
+    expect(minGames(undefined, 5)).toBe(5);
+    expect(minGames("0", 5)).toBe(0);
+    expect(minGames("10", 3)).toBe(10);
+    expect(minGames("x", 3)).toBe(3);
   });
 });

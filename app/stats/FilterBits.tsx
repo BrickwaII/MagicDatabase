@@ -46,3 +46,34 @@ export function RuleChips({ on, rules }: { on: string[]; rules: { id: string; na
     </div>
   );
 }
+
+export const MIN_CHOICES = [0, 3, 5, 10, 20];
+
+/** "Rank only those with at least N games": rows under it fold away instead of cluttering the ranking. */
+export function MinGames({ value }: { value: number }) {
+  return (
+    <div className="fgroup">
+      <span className="lbl small muted">Min games</span>
+      <select name="min" defaultValue={String(value)}>
+        {[...new Set([...MIN_CHOICES, value])].sort((a, b) => a - b).map((n) => (
+          <option key={n} value={n}>
+            {n === 0 ? "Any" : `${n}+`}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export function GuestsChip({ on }: { on: boolean }) {
+  return (
+    <div className="fgroup">
+      <span className="lbl small muted">Guests</span>
+      <div className="chips">
+        <label className={`chip${on ? " on" : ""}`}>
+          <input type="checkbox" name="guests" value="1" defaultChecked={on} /> Include guests
+        </label>
+      </div>
+    </div>
+  );
+}

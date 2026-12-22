@@ -52,3 +52,21 @@ export function whoParam(raw: string | string[] | undefined, me: string, valid: 
   if (last === "me") return me;
   return valid(last) ? last : "";
 }
+
+/**
+ * Decks' scope: a player id (yours by default) or "all". The last non-empty
+ * value wins, so the form's player picker can override a hidden "all".
+ */
+export function deckScope(raw: string | string[] | undefined, me: string, valid: (id: string) => boolean): string {
+  const vals = (raw === undefined ? [] : [raw].flat()).filter(Boolean);
+  const last = vals[vals.length - 1] ?? "me";
+  if (last === "all") return "all";
+  if (last === "me") return me;
+  return valid(last) ? last : me;
+}
+
+/** Minimum games for a row to rank, from `min` (falls back to the tab's default). */
+export function minGames(raw: string | string[] | undefined, fallback: number): number {
+  const v = raw === undefined ? NaN : Number([raw].flat().pop());
+  return Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback;
+}
