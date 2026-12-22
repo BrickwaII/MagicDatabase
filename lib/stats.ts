@@ -368,3 +368,51 @@ export function gamesByMonth(games: GameWithSeats[], playerId: string, filter: S
   }
   return out.slice(-maxMonths);
 }
+
+// ---- Trends ----
+
+/** Counted games oldest first (by date, then game number within the day). */
+function inOrder(games: GameWithSeats[], filter: StatsFilter) {
+  return countedGames(games, filter).sort((a, b) => a.date.localeCompare(b.date) || a.day_game_no - b.day_game_no);
+}
+
+/** One point of a trend: the rate over the `window` results ending here. */
+export interface TrendPoint {
+  /** Date of the last game in the window. */
+  date: string;
+  rate: number;
+}
+
+/** Rolling rate over each full window of results (none if fewer than `window`). */
+export function rollingRate(series: { date: string; won: boolean }[], window: number): TrendPoint[] {
+  const out: TrendPoint[] = [];
+  let wins = 0;
+  series.forEach((s, i) => {
+    if (s.won) wins++;
+    if (i >= window && series[i - window].won) wins--;
+    if (i >= window - 1) out.push({ date: s.date, rate: wins / window });
+  });
+  return out;
+}
+
+/** A player's results, oldest first. */
+export function playerSeries(games: GameWithSeats[], playerId: string, filter: StatsFilter = {}) {
+  return inOrder(games, filter).flatMap((g) => {
+    const s = g.seats.find((x) => x.player_id === playerId);
+    return s ? [{ date: g.date, won: s.is_winner }] : [];
+  });
+}
+
+/** Seat 1's results in games of one pod size, oldest first. */
+export function seat1Series(games: GameWithSeats[], podSize: number, filter: StatsFilter = {}) {
+  return inOrder(games, filter).flatMap((g) => {
+    if (g.seats.length !== podSize) return [];
+    const s = g.seats.find((x) => x.seat === 1);
+    return s ? [{ date: g.date, won: s.is_winner }] : [];
+  });
+}
+
+/** Every pair among `ids` (row player vs column player), for a head-to-head grid. */
+export function headToHeadGrid(games: GameWithSeats[], ids: string[], filter: StatsFilter = {}): HeadToHead[][] {
+  return ids.map((a) => ids.map((b) => headToHead(games, a, b, filter)));
+}

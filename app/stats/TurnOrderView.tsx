@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
-import { playerSeatStats, seatStats, seatTest, verdict, type SeatTable, type SeatTest, type StatsFilter } from "@/lib/stats";
+import { playerSeatStats, rollingRate, seat1Series, seatStats, seatTest, verdict, type SeatTable, type SeatTest, type StatsFilter } from "@/lib/stats";
 import { statsHref, type SearchParams } from "@/lib/statsUrl";
 import type { GameWithSeats } from "@/lib/schema";
+import { TrendLine } from "@/components/charts/TrendLine";
 import { BracketChips, PodChips, RuleChips } from "./FilterBits";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const pct0 = (x: number) => `${Math.round(x * 100)}%`;
 const pText = (p: number) => (p < 0.001 ? "p < 0.001" : `p = ${p < 0.01 ? p.toFixed(3) : p.toFixed(2)}`);
+
+/** Seat 1's trend uses the last this-many games of a pod size at each point. */
+const TREND_WINDOW = 50;
 
 const VERDICT: Record<ReturnType<typeof verdict>, string> = {
   strong: "Very unlikely to be luck",
@@ -139,6 +143,18 @@ export function TurnOrderView({
                     <strong>{t.podSize}-player</strong> <span className="muted">· {t.games} games</span>
                   </div>
                   <SeatBars table={t} test={tests[i]} perPlayer={perPlayer} />
+                  {!perPlayer && t.games >= TREND_WINDOW * 1.5 && (
+                    <div className="seat1-trend">
+                      <span className="small muted">Seat 1 over time</span>
+                      <TrendLine
+                        points={rollingRate(seat1Series(games, t.podSize, filter), TREND_WINDOW)}
+                        reference={tests[i].fair}
+                        referenceLabel="fair"
+                        caption={`last ${TREND_WINDOW} games`}
+                        highlight
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

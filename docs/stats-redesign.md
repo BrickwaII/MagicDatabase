@@ -1,6 +1,6 @@
 # Stats page redesign: plan for approval
 
-Status: **steps 1–7 built** on this branch (plus the player-link fix). Turn order was then simplified at Henry's request: shorter columns with the figure inside, no fair-share key, no "All seats even?" line or "How this is worked out" fold; the "Does going first win more?" summary sits under the charts with a one-line explanation. Steps 8–11 are still proposals.
+Status: **steps 1–9 built** on this branch (plus the player-link fix). Turn order was then simplified at Henry's request: shorter columns with the figure inside, no fair-share key, no "All seats even?" line or "How this is worked out" fold; the "Does going first win more?" summary sits under the charts with a one-line explanation. Step 8: a Trend sparkline column on Players (desktop only; rolling 20 games, dashed line = that player's overall win %), a "Your win rate over time" panel, and a "Seat 1 over time" line under each Turn order pod with 75+ games (rolling 50, Everyone only). Step 9: the head-to-head grid on Players (you first, then the 8 with most games; phones show 6) and, on Compare with 3+ others, folded as "Everyone against everyone" (a single other pair keeps its card). Steps 10–11 are still proposals.
 Henry picks which steps to build first; the build order at the end is in small steps that can each ship alone.
 
 ---

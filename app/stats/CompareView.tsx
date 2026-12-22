@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
-import { headToHead, playerStats, type HeadToHead, type StatsFilter } from "@/lib/stats";
+import { headToHead, headToHeadGrid, playerStats, type HeadToHead, type StatsFilter } from "@/lib/stats";
 import { playerHref, statsHref, toggleCompare, type SearchParams } from "@/lib/statsUrl";
 import type { GameWithSeats } from "@/lib/schema";
+import { H2HGrid } from "@/components/charts/H2HGrid";
 import { BracketChips, PodChips, RuleChips } from "./FilterBits";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -132,12 +133,18 @@ export function CompareView({
 
       {pairs.length > 0 && (
         <details className="more-chips">
-          <summary className="small muted">Between the others ({pairs.length})</summary>
-          <div className="h2h-grid">
-            {pairs.map((h) => (
-              <H2HCard key={`${h.a}|${h.b}`} h={h} name={name} mine={false} />
-            ))}
-          </div>
+          <summary className="small muted">
+            {pairs.length === 1 ? "Between the others" : `Everyone against everyone (${ids.length} people)`}
+          </summary>
+          {pairs.length === 1 ? (
+            <div className="h2h-grid">
+              <H2HCard h={pairs[0]} name={name} mine={false} />
+            </div>
+          ) : (
+            <div className="card">
+              <H2HGrid ids={ids} grid={headToHeadGrid(games, ids, everyone)} name={name} me={me} />
+            </div>
+          )}
         </details>
       )}
 

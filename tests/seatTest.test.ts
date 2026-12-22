@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameWithSeats } from "@/lib/schema";
-import { binomialP, chiSquareP, gamesByMonth, headToHead, seatTest, verdict, wilson, type SeatTable } from "@/lib/stats";
+import { binomialP, chiSquareP, gamesByMonth, headToHead, headToHeadGrid, playerSeries, rollingRate, seat1Series, seatTest, verdict, wilson, type SeatTable } from "@/lib/stats";
 
 let n = 0;
 function game(seats: [string, boolean][], over: Partial<GameWithSeats> = {}): GameWithSeats {
@@ -120,5 +120,37 @@ describe("games by month", () => {
     expect(gamesByMonth(gs, "a", { podSizes: [4] })).toEqual([{ month: "2026-01", games: 1, mine: 1 }]);
     expect(gamesByMonth(gs, "a", {}, 2).map((m) => m.month)).toEqual(["2025-12", "2026-01"]);
     expect(gamesByMonth([], "a")).toEqual([]);
+  });
+});
+
+describe("trends", () => {
+  const s = (wins: string) => [...wins].map((c, i) => ({ date: `2026-01-${String(i + 1).padStart(2, "0")}`, won: c === "1" }));
+  it("rollingRate covers each full window", () => {
+    const r = rollingRate(s("110100"), 3);
+    expect(r.map((p) => p.rate)).toEqual([2 / 3, 2 / 3, 1 / 3, 1 / 3]);
+    expect(r[0].date).toBe("2026-01-03");
+    expect(rollingRate(s("11"), 3)).toEqual([]);
+  });
+});
+
+describe("series and grid", () => {
+  const gs = [
+    game([["a", false], ["b", true], ["c", false]], { date: "2026-02-01", day_game_no: 2 }),
+    game([["a", true], ["b", false], ["c", false]], { date: "2026-02-01", day_game_no: 1 }),
+    game([["b", true], ["c", false], ["d", false]], { date: "2026-01-15" }),
+    game([["a", true], ["b", false], ["c", false]], { date: "2026-01-20", result: "draw" }),
+  ];
+  it("playerSeries is in game order and skips uncounted games", () => {
+    expect(playerSeries(gs, "a").map((x) => x.won)).toEqual([true, false]);
+    expect(playerSeries(gs, "b").map((x) => x.date)).toEqual(["2026-01-15", "2026-02-01", "2026-02-01"]);
+  });
+  it("seat1Series follows seat 1 of one pod size", () => {
+    expect(seat1Series(gs, 3).map((x) => x.won)).toEqual([true, true, false]);
+    expect(seat1Series(gs, 4)).toEqual([]);
+  });
+  it("headToHeadGrid is rows vs columns", () => {
+    const g = headToHeadGrid(gs, ["a", "b"]);
+    expect(g[0][1]).toMatchObject({ together: 2, aWins: 1, bWins: 1 });
+    expect(g[1][0]).toMatchObject({ a: "b", b: "a", aWins: 1 });
   });
 });
