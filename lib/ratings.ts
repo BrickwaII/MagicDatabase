@@ -287,3 +287,44 @@ export function winChance(rating: number, others: number) {
   const e = Math.exp((rating - 1500) / ELO_SCALE);
   return e / (e + others);
 }
+
+/** One point of a running Elo line: the rating after the game at `index` (0-based, in game order). */
+export interface FormPoint {
+  index: number;
+  date: string;
+  rating: number;
+}
+
+export interface RunningElo {
+  /** How many games were played in all (the x axis). */
+  games: number;
+  /** First and last game dates. */
+  from: string;
+  to: string;
+  lines: Map<string, FormPoint[]>;
+}
+
+/**
+ * A running Elo for a form chart: everyone starts at 1500; after each game every player
+ * moves by K × (won − expected share), the expected share being the softmax of the
+ * table's ratings. Guests share one rating. Unlike the fitted rating, it forgets.
+ */
+export function runningElo(input: GameWithSeats[], K = 32): RunningElo {
+  const games = ratableGames(input);
+  const R = new Map<string, number>();
+  const lines = new Map<string, FormPoint[]>();
+  games.forEach((g, index) => {
+    const ids = g.seats.map((s) => s.player_id);
+    const r = ids.map((id) => R.get(id) ?? 1500);
+    const top = Math.max(...r);
+    const e = r.map((v) => Math.exp((v - top) / ELO_SCALE));
+    const sum = e.reduce((a, b) => a + b, 0);
+    g.seats.forEach((s, k) => R.set(s.player_id, r[k] + K * ((s.is_winner ? 1 : 0) - e[k] / sum)));
+    for (const id of new Set(ids)) {
+      const line = lines.get(id) ?? [];
+      line.push({ index, date: g.date, rating: R.get(id)! });
+      lines.set(id, line);
+    }
+  });
+  return { games: games.length, from: games[0]?.date ?? "", to: games[games.length - 1]?.date ?? "", lines };
+}

@@ -1206,3 +1206,16 @@ table.h2h-heat td.few { color: var(--muted); }
   .tabs a { padding: 8px 6px; white-space: nowrap; flex: none; font-size: 0.95rem; }
   .tabs a:first-child { padding-left: 2px; }
 }
+
+/* ---- Form chart (running rating) ---- */
+.form-chart { margin: 0; }
+.fc-plot { position: relative; height: 220px; margin: 0 2.8em 0 2.6em; border-bottom: 1px solid var(--border); }
+.fc-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fc-line { fill: none; stroke: color-mix(in srgb, var(--text) 28%, transparent); stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.fc-line:hover { stroke: var(--text); stroke-width: 2.5; }
+.fc-line.me { stroke: var(--accent); stroke-width: 2.5; }
+.fc-avg { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.fc-y { position: absolute; right: 100%; padding-right: 6px; transform: translateY(50%); font-size: 0.7rem; color: var(--muted); line-height: 1; }
+.fc-end { position: absolute; left: 100%; padding-left: 6px; transform: translateY(50%); font-family: var(--font-head); font-weight: 700; font-size: 1.1rem; line-height: 1; color: var(--accent); }
+.fc-dates { margin: 3px 2.8em 6px 2.6em; }
+@media (max-width: 760px) { .fc-plot { height: 170px; } }

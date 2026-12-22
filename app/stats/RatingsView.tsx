@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
-import { ratingsFor, winChance, type DeckRating } from "@/lib/ratings";
+import { ratingsFor, runningElo, winChance, type DeckRating } from "@/lib/ratings";
+import { FormChart } from "@/components/charts/FormChart";
 import { GUEST_PLAYER_ID, type Deck, type GameWithSeats } from "@/lib/schema";
 import { playerHref, statsHref, tabHref, type SearchParams } from "@/lib/statsUrl";
 import { MinGames } from "./FilterBits";
@@ -85,6 +86,8 @@ export function RatingsView({
   const mine = r.players.find((p) => p.player_id === me);
   const shown = r.players.filter((p) => p.games >= min);
   const few = r.players.filter((p) => p.games < min);
+  const elo = runningElo(games);
+  const formIds = shown.map((p) => p.player_id).filter((id) => id !== GUEST_PLAYER_ID);
   const playerLabel = (id: string) =>
     id === GUEST_PLAYER_ID ? <span className="muted">Guests (pooled)</span> : <Link href={playerHref(id)}>{name(id)}</Link>;
 
@@ -156,6 +159,17 @@ export function RatingsView({
           </p>
         )}
       </div>
+
+      {formIds.length > 0 && (
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Form over time</h2>
+          <p className="small muted" style={{ marginTop: 0 }}>
+            A running rating: everyone starts at 1500 and moves after each game, up for a win against the odds, down for a loss. Unlike the
+            ratings above it forgets, so it shows who is hot or cold.
+          </p>
+          <FormChart elo={elo} ids={formIds} me={me} name={name} />
+        </div>
+      )}
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Decks against their pilot&apos;s usual</h2>

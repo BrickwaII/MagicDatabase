@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameWithSeats } from "@/lib/schema";
-import { cholSolve, cholesky, fitRatings, ratableGames, winChance } from "@/lib/ratings";
+import { cholSolve, cholesky, fitRatings, ratableGames, runningElo, winChance } from "@/lib/ratings";
 
 let n = 0;
 function game(seats: [string, string, boolean][], over: Partial<GameWithSeats> = {}): GameWithSeats {
@@ -69,5 +69,23 @@ describe("fitRatings", () => {
   it("winChance is the even share at 1500", () => {
     expect(winChance(1500, 3)).toBeCloseTo(0.25);
     expect(winChance(1618, 3)).toBeGreaterThan(0.25);
+  });
+});
+
+describe("runningElo", () => {
+  it("moves the winner up and the others down, zero-sum at an even table", () => {
+    const r = runningElo([game([["a", "da", true], ["b", "db", false], ["c", "dc", false], ["d", "dd", false]])]);
+    expect(r.games).toBe(1);
+    expect(r.lines.get("a")![0].rating).toBeCloseTo(1500 + 32 * 0.75);
+    expect(r.lines.get("b")![0].rating).toBeCloseTo(1500 - 8);
+  });
+  it("adds one point per game a player was in, at the game's index", () => {
+    const r = runningElo([
+      game([["a", "da", true], ["b", "db", false]], { date: "2026-01-01", day_game_no: 1 }),
+      game([["b", "db", true], ["c", "dc", false]], { date: "2026-01-01", day_game_no: 2 }),
+    ]);
+    expect(r.lines.get("a")!.map((p) => p.index)).toEqual([0]);
+    expect(r.lines.get("b")!.map((p) => p.index)).toEqual([0, 1]);
+    expect(r.lines.get("b")![1].rating).toBeGreaterThan(1500);
   });
 });
