@@ -350,6 +350,15 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   const partnerFilter = (c: ScryCard) => !!firstCard && canPair(firstCard, c);
   const firstCanPair = !first.oracle_id || !firstCard || partnerQuery(firstCard, "") !== null;
 
+  /** Put the second commander first (listed and pictured first). A two-part name like "Cecily/Othelm" flips too. */
+  function swapCommanders() {
+    const word = (x: Slot) => (x.name || x.typed).split(/[ ,]/)[0].toLowerCase();
+    const m = name.match(/^(.+?)(\s*(?:\/|\+|&| and )\s*)(.+)$/i);
+    if (m && word(first) && m[1].toLowerCase().startsWith(word(first)) && m[3].toLowerCase().startsWith(word(second))) setName(`${m[3]}${m[2]}${m[1]}`);
+    setFirst(second);
+    setSecond(first);
+  }
+
   function pickFirst(s: Slot) {
     setFirst(s);
     if (s.oracle_id !== first.oracle_id) setSecond(emptySlot);
@@ -541,9 +550,16 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
             ) : (
               <SlotEditor title="Second commander" slot={second} setSlot={setSecond} buildQuery={commanderQuery} />
             )}
-            <button type="button" className="link small" style={{ alignSelf: "start" }} onClick={() => (setShowSecond(false), setSecond(emptySlot))}>
-              Remove second commander
-            </button>
+            <div className="row small" style={{ gap: 14 }}>
+              {(second.oracle_id || second.typed) && !/Background/i.test(second.card?.type_line ?? "") && (
+                <button type="button" className="link small" title="List and picture the second commander first" onClick={swapCommanders}>
+                  ⇅ Make {second.name || second.typed} primary
+                </button>
+              )}
+              <button type="button" className="link small" onClick={() => (setShowSecond(false), setSecond(emptySlot))}>
+                Remove second commander
+              </button>
+            </div>
           </>
         ) : (
           firstCanPair && (
