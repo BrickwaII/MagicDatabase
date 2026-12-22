@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { setHomeScopeAction } from "@/app/actions";
 
-/** Home's recent games: everyone's, or just the ones you played in. Remembered in a cookie. */
+/** Home's recent games: just the ones you played in (the default), or everyone's. Remembered in a cookie. */
 export function HomeScope({ value }: { value: "all" | "mine" }) {
   const router = useRouter();
   const [on, setOn] = useState(value);

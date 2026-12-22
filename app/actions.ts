@@ -586,6 +586,7 @@ export async function setYearAction(year: string) {
 /** Home: show everyone's recent games, or just yours. */
 export async function setHomeScopeAction(scope: string) {
   const jar = await cookies();
-  if (scope === "mine") jar.set("home_games", "mine", { path: "/", maxAge: 60 * 60 * 24 * 400, sameSite: "lax" });
+  // "Just mine" is the default, so only "Everyone" is saved.
+  if (scope === "all") jar.set("home_games", "all", { path: "/", maxAge: 60 * 60 * 24 * 400, sameSite: "lax" });
   else jar.delete("home_games");
 }

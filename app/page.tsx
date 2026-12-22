@@ -25,7 +25,7 @@ export default async function Home() {
   );
   // Every approved game from the last two weeks (or the latest day's, if none).
   const since = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
-  const scope = (await cookies()).get("home_games")?.value === "mine" ? "mine" : "all";
+  const scope = (await cookies()).get("home_games")?.value === "all" ? "all" : "mine";
   const approved = counted.filter((g) => g.status === "approved" && (scope === "all" || g.seats.some((s) => s.player_id === me.player_id)));
   let recent = approved.filter((g) => g.date >= since);
   if (recent.length === 0 && approved.length) recent = approved.filter((g) => g.date === approved[0].date);
