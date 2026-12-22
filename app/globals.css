@@ -1219,3 +1219,26 @@ table.h2h-heat td.few { color: var(--muted); }
 .fc-end { position: absolute; left: 100%; padding-left: 6px; transform: translateY(50%); font-family: var(--font-head); font-weight: 700; font-size: 1.1rem; line-height: 1; color: var(--accent); }
 .fc-dates { margin: 3px 2.8em 6px 2.6em; }
 @media (max-width: 760px) { .fc-plot { height: 170px; } }
+
+/* ---- Decks scatter (games vs win %) ---- */
+.deck-scatter { margin: 0; }
+.ds-plot { position: relative; height: 220px; margin: 8px 0.6em 0 2.4em; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.ds-avg { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--muted); }
+.ds-avg em { position: absolute; left: 4px; bottom: 2px; font-style: normal; font-size: 0.7rem; color: var(--muted); }
+.ds-dot { position: absolute; width: 10px; height: 10px; margin: 0 0 -5px -5px; border-radius: 50%; background: color-mix(in srgb, var(--text) 35%, transparent); }
+.ds-dot:hover { background: var(--text); z-index: 2; }
+.ds-dot.named { background: var(--text); }
+.ds-dot.hot { background: var(--accent); }
+.ds-name { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 0.72rem; color: var(--text); pointer-events: none; text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface); }
+.ds-name.left { left: auto; right: 12px; }
+.ds-dot.hot .ds-name { color: var(--accent); }
+.ds-ytick { position: absolute; right: 100%; padding-right: 6px; transform: translateY(50%); font-size: 0.7rem; color: var(--muted); line-height: 1; }
+.ds-x { position: relative; height: 2.4em; margin: 3px 0.6em 4px 2.4em; font-size: 0.72rem; }
+.ds-x span { position: absolute; top: 0; transform: translateX(-50%); }
+.ds-x em { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-style: normal; }
+.stats-panels .card.wide { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  /* Phones: only the gold decks keep their names, so labels don't collide. */
+  .ds-dot:not(.hot) .ds-name { display: none; }
+  .ds-dot.named:not(.hot) { background: color-mix(in srgb, var(--text) 35%, transparent); }
+}

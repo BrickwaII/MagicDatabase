@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameWithSeats } from "@/lib/schema";
-import { binomialP, chiSquareP, gamesByMonth, headToHead, headToHeadGrid, playerSeries, rollingRate, seat1Series, seatTest, verdict, wilson, type SeatTable } from "@/lib/stats";
+import { binomialP, bracketStats, colorStats, chiSquareP, gamesByMonth, headToHead, headToHeadGrid, playerSeries, rollingRate, seat1Series, seatTest, verdict, wilson, type SeatTable } from "@/lib/stats";
 
 let n = 0;
 function game(seats: [string, boolean][], over: Partial<GameWithSeats> = {}): GameWithSeats {
@@ -152,5 +152,22 @@ describe("series and grid", () => {
     const g = headToHeadGrid(gs, ["a", "b"]);
     expect(g[0][1]).toMatchObject({ together: 2, aWins: 1, bWins: 1 });
     expect(g[1][0]).toMatchObject({ a: "b", b: "a", aWins: 1 });
+  });
+});
+
+describe("deck groupings", () => {
+  const ds = (deck_id: string, games: number, wins: number) => ({ deck_id, player_id: "a", games, wins, winRate: wins / games, lastPlayed: "", lastKey: "" });
+  const stats = [ds("wu", 10, 4), ds("r", 5, 1), ds("c", 2, 2), ds("x", 3, 0)];
+  const colors: Record<string, string> = { wu: "WU", r: "R", c: "C" };
+  const brackets: Record<string, string> = { wu: "3", r: "2", c: "" };
+  it("colorStats counts a deck once per colour, WUBRG then colourless", () => {
+    expect(colorStats(stats, (id) => colors[id]).map((g) => [g.key, g.games, g.wins])).toEqual([
+      ["W", 10, 4], ["U", 10, 4], ["R", 5, 1], ["C", 2, 2],
+    ]);
+  });
+  it("bracketStats sorts brackets with unset last", () => {
+    expect(bracketStats(stats, (id) => brackets[id]).map((g) => [g.key, g.games, g.decks])).toEqual([
+      ["2", 5, 1], ["3", 10, 1], ["", 5, 2],
+    ]);
   });
 });

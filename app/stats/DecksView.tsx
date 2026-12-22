@@ -4,7 +4,9 @@ import { Fold } from "@/components/Fold";
 import { Pips } from "@/components/Pips";
 import { SortTable, type SortColumn, type SortRow } from "@/components/SortTable";
 import { colorRank } from "@/lib/colors";
-import { deckStats, wilson, type StatsFilter } from "@/lib/stats";
+import { bracketStats, colorStats, deckStats, wilson, type GroupStat, type StatsFilter } from "@/lib/stats";
+import { BarRows } from "@/components/charts/BarRows";
+import { DeckScatter } from "@/components/charts/DeckScatter";
 import { statsHref, type SearchParams } from "@/lib/statsUrl";
 import type { Deck, GameWithSeats } from "@/lib/schema";
 import { BracketChips, GuestsChip, MinGames, PodChips, RuleChips } from "./FilterBits";
@@ -12,6 +14,9 @@ import { BracketChips, GuestsChip, MinGames, PodChips, RuleChips } from "./Filte
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 type P = { player_id: string; display_name: string };
 const WUBRG = ["W", "U", "B", "R", "G"] as const;
+const COLOR_NAME: Record<string, string> = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green", C: "Colorless" };
+/** The bracket panel shows only once this share of plays is on decks with a bracket set. */
+const BRACKET_SHARE = 0.3;
 
 export const DECKS_MIN = 3;
 
@@ -104,6 +109,16 @@ export function DecksView({
       {label}
     </Link>
   );
+  const brackets = bracketStats(stats, (id) => decks.get(id)?.bracket);
+  const bracketShare = totalGames ? brackets.filter((b) => b.key).reduce((a, b) => a + b.games, 0) / totalGames : 0;
+  const groupRows = (gs: GroupStat[], label: (key: string) => React.ReactNode) =>
+    gs.map((g) => ({
+      key: g.key || "none",
+      label: label(g.key),
+      note: `${g.games} games`,
+      value: g.games,
+      display: g.games ? `${Math.round((g.wins / g.games) * 100)}%` : "—",
+    }));
   const whose = all ? "Everyone's decks" : scope === me ? "Your decks" : `${name(scope)}'s decks`;
 
   return (
@@ -208,6 +223,45 @@ export function DecksView({
           </summary>
           <SortTable key={`few-${scope}`} columns={columns} rows={few.map(row)} initial={{ col: gamesCol, desc: true }} />
         </details>
+      )}
+
+      {stats.length > 0 && (
+        <div className="stats-panels">
+          {ranked.length >= 3 && (
+            <div className="card wide">
+              <h3>Which decks win</h3>
+              <DeckScatter
+                average={totalGames ? totalWins / totalGames : 0}
+                points={ranked.map((s) => {
+                  const r = wilson(s.wins, s.games);
+                  const d = decks.get(s.deck_id);
+                  return {
+                    key: `${s.player_id}|${s.deck_id}`,
+                    label: `${d?.name ?? s.deck_id}${all ? ` (${name(s.player_id)})` : ""}`,
+                    href: `/decks/${encodeURIComponent(s.deck_id)}`,
+                    games: s.games,
+                    winRate: s.winRate,
+                    lo: r.lo,
+                    hi: r.hi,
+                  };
+                })}
+              />
+            </div>
+          )}
+          <div className="card">
+            <h3>Colors played</h3>
+            <BarRows rows={groupRows(colorStats(stats, (id) => decks.get(id)?.colors), (k) => <><Pips colors={k} /> {COLOR_NAME[k]}</>)} />
+            <p className="small muted" style={{ margin: "6px 0 0" }}>
+              Bar = games; a deck counts once for each of its colors. The number is the win %.
+            </p>
+          </div>
+          {bracketShare >= BRACKET_SHARE && (
+            <div className="card">
+              <h3>Deck brackets</h3>
+              <BarRows rows={groupRows(brackets, (k) => (k ? `Bracket ${k}` : "Not set"))} />
+            </div>
+          )}
+        </div>
       )}
     </>
   );

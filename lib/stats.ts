@@ -416,3 +416,47 @@ export function seat1Series(games: GameWithSeats[], podSize: number, filter: Sta
 export function headToHeadGrid(games: GameWithSeats[], ids: string[], filter: StatsFilter = {}): HeadToHead[][] {
   return ids.map((a) => ids.map((b) => headToHead(games, a, b, filter)));
 }
+
+// ---- Deck groupings (for the Decks charts) ----
+
+export interface GroupStat {
+  key: string;
+  /** Deck plays in this group, and how many were wins. */
+  games: number;
+  wins: number;
+  decks: number;
+}
+
+function groupDecks(stats: DeckStat[], keysOf: (s: DeckStat) => string[]): GroupStat[] {
+  const map = new Map<string, GroupStat>();
+  for (const s of stats) {
+    for (const key of keysOf(s)) {
+      const g = map.get(key) ?? { key, games: 0, wins: 0, decks: 0 };
+      g.games += s.games;
+      g.wins += s.wins;
+      g.decks++;
+      map.set(key, g);
+    }
+  }
+  return [...map.values()];
+}
+
+/**
+ * Plays by colour: a deck counts once for each of its colours (W, U, B, R, G),
+ * colourless decks as "C". Always WUBRG then C, leaving out colours never played.
+ */
+export function colorStats(stats: DeckStat[], colorsOf: (deckId: string) => string | undefined): GroupStat[] {
+  const order = ["W", "U", "B", "R", "G", "C"];
+  return groupDecks(stats, (s) => {
+    const c = (colorsOf(s.deck_id) ?? "").toUpperCase();
+    const hits = "WUBRG".split("").filter((x) => c.includes(x));
+    return hits.length ? hits : c ? ["C"] : [];
+  }).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+}
+
+/** Plays by the deck's own bracket ("" = not set), lowest bracket first, unset last. */
+export function bracketStats(stats: DeckStat[], bracketOf: (deckId: string) => string | undefined): GroupStat[] {
+  return groupDecks(stats, (s) => [bracketOf(s.deck_id) ?? ""]).sort(
+    (a, b) => (a.key === "") === (b.key === "") ? a.key.localeCompare(b.key, undefined, { numeric: true }) : a.key === "" ? 1 : -1,
+  );
+}
