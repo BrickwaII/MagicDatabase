@@ -974,3 +974,85 @@ header select.year-switch { appearance: none; -webkit-appearance: none; padding:
 .cardart-choice.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .cardart-picking { border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
 .cardart-picking .art-picker { margin-top: 6px; }
+
+/* ---- Stats: segmented links (like .seg buttons, but links so they work without JS) ---- */
+.seg.seg-links { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); padding: 2px; gap: 2px; background: var(--surface); }
+.seg.seg-links a { padding: 5px 12px; border-radius: 4px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.seg.seg-links a:hover { text-decoration: none; color: var(--text); }
+.seg.seg-links a.on { background: var(--text); color: var(--bg); }
+
+/* ---- Stats › Compare: head-to-head first ---- */
+.compare-pick h2 { font-size: 1.35rem; }
+.compare-pick a.chip { color: var(--text); }
+.compare-pick a.chip:hover { text-decoration: none; border-color: var(--accent); }
+.compare-more { padding: 0; }
+.h2h { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; }
+.h2h-title { font-family: var(--font-head); font-weight: 700; font-size: clamp(1.8rem, 4.5vw, 2.6rem); line-height: 1; text-transform: uppercase; letter-spacing: 0.01em; }
+.h2h-a { color: var(--accent); }
+.h2h-sub { color: var(--muted); font-size: 0.95rem; }
+.h2h-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-top: 6px; }
+.h2h-n { display: flex; flex-direction: column; align-items: center; min-width: 4.5em; }
+.h2h-n b { font-family: var(--font-head); font-size: clamp(2.4rem, 6vw, 3.4rem); line-height: 1; font-weight: 700; }
+.h2h-n span { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.h2h-n.h2h-a span { color: var(--accent); }
+.h2h-bar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: var(--surface-2); }
+.h2h-bar i { display: block; height: 100%; flex-basis: 0; }
+.h2h-bar i.a { background: var(--accent); }
+.h2h-bar i.b { background: var(--text); opacity: 0.75; }
+.h2h-bar i.o { background: var(--border); }
+.h2h-foot { margin: 2px 0 0; }
+.small-h2h { padding: 12px 14px; }
+.small-h2h .h2h-title { font-size: 1.3rem; }
+.small-h2h .h2h-a { color: var(--text); }
+.small-h2h .h2h-n b { font-size: 1.8rem; }
+.small-h2h .h2h-n.h2h-a span { color: var(--muted); }
+.small-h2h .h2h-bar i.a { background: var(--muted); }
+.h2h-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+table.compare th a.remove:hover { color: var(--bad); text-decoration: none; }
+
+/* ---- Stats › Turn order: seat bars with a fair-share line ---- */
+.turn-headline ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
+.verdict { font-weight: 600; }
+.verdict.v-strong { color: var(--accent); }
+.verdict.v-likely { color: var(--accent); }
+.verdict.v-luck, .verdict.v-few { color: var(--text); font-weight: 500; }
+.to-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.seat-bars { --cols: 4; }
+.sb-plot { position: relative; height: 170px; margin-top: 30px; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 10px; align-items: end; border-bottom: 1px solid var(--border); }
+.sb-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }
+.sb-col i { position: relative; display: block; background: color-mix(in srgb, var(--text) 30%, transparent); border-radius: 5px 5px 0 0; min-height: 2px; }
+.sb-col.first i { background: var(--accent); }
+.sb-pct { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 2px); z-index: 2; padding: 0 4px; border-radius: 4px; background: var(--surface); white-space: nowrap; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 1.15rem; line-height: 1.2; }
+.sb-col.first .sb-pct { color: var(--accent); }
+.sb-fair { position: absolute; left: 0; right: 0; border-top: 2px dashed color-mix(in srgb, var(--text) 55%, transparent); pointer-events: none; }
+.sb-fair { z-index: 1; }
+.sb-key { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.sb-key i { display: inline-block; width: 18px; border-top: 2px dashed color-mix(in srgb, var(--text) 55%, transparent); }
+.sb-labels { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 10px; margin-top: 6px; text-align: center; font-size: 0.78rem; }
+.sb-labels div { display: flex; flex-direction: column; }
+.sb-labels b { font-weight: 600; }
+.sb-labels span { color: var(--muted); }
+.how p { margin: 0; max-width: 70ch; }
+/* Compare now has only short row labels (Games, Wins, Win %): no wide label column, names may wrap. */
+table.compare th[scope="row"] { min-width: 0; width: 1%; white-space: nowrap; }
+table.compare thead th { white-space: normal; }
+@media (max-width: 760px) {
+  table.compare th, table.compare td { padding-left: 8px; padding-right: 8px; }
+  .h2h { padding: 14px; }
+  .h2h-row { gap: 10px; }
+  .h2h-n { min-width: 3.5em; }
+  .sb-plot, .sb-labels { gap: 6px; }
+  .sb-labels { font-size: 0.72rem; }
+  .sb-pct { font-size: 1rem; }
+}
+/* Sortable stats tables on phones: keep every column on screen. */
+@media (max-width: 760px) {
+  td.bar-max .bar-track { display: none; }
+  td.bar-max .bar-cell { grid-template-columns: auto; }
+  td.bar-ratio .bar-cell { grid-template-columns: minmax(28px, 56px) 3.2em; gap: 6px; }
+  table.sort-table td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 8em; }
+  table.sort-table th, table.sort-table td { padding-left: 6px; padding-right: 6px; }
+  /* Wide tables (Decks): numbers only, no bars, so every column fits. */
+  table.sort-table:has(th:nth-child(5)) td.bar-ratio .bar-track { display: none; }
+  table.sort-table:has(th:nth-child(5)) td.bar-ratio .bar-cell { grid-template-columns: auto; }
+}

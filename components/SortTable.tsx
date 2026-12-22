@@ -54,7 +54,7 @@ export function SortTable({
 
   return (
     <div className="card" style={{ padding: 0, overflowX: "auto" }}>
-      <table>
+      <table className="sort-table">
         <thead>
           <tr>
             {columns.map((c, i) => {
