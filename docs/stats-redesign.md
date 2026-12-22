@@ -9,7 +9,7 @@ Henry picks which steps to build first; the build order at the end is in small s
 
 - **Bug fixed (commit f1d8d21):** player names on Stats → Players were deliberately linked to `?view=seats&player=<id>`, so every name opened Turn order. They now open the player's profile `/players/<id>`, as names do everywhere else on the site.
 - **Main problem:** one shared set of URL filters drives all four tabs, and every tab link copies the whole query. Filters leak, some controls do nothing on some tabs, and Compare reuses the Players tab's "Show only" list.
-- **Proposal:** each tab owns its filters; a **basic row** of filters plus **More filters** behind a toggle; win rates always shown with game counts and a likely range; a **Turn order study** with a proper significance test; a **Decks** scope switch (Mine / a player / Everyone); **Compare** starts with you and asks "Who do you want to compare yourself to?"; charts drawn in the same plain HTML/CSS style as *2026 in Review* (no chart library).
+- **Proposal:** each tab owns its filters; a **basic row** of filters plus **More filters** behind a toggle; win rates always shown with game counts and a likely range; a **Turn order study** with a proper significance test; a **Decks** scope switch (Mine / a player / Everyone); **Compare** starts with you, asks "Who do you want to compare yourself to?", and leads with a big head-to-head ("Henry vs Curtis") above just games, wins and win %; charts drawn in the same plain HTML/CSS style as *2026 in Review* (no chart library).
 - **A finding worth knowing now:** on the local data (430 games, 2026), **seat 1 wins 32.9% of 4-player games (85 of 258) against a fair 25%**. Chi-square across all four seats gives **p ≈ 0.007**: going first in a 4-player pod is very unlikely to be luck. 3-player (38.4% for seat 1, p ≈ 0.40) and 5-player (p ≈ 0.79) pods show nothing significant yet.
 
 ---
@@ -69,7 +69,7 @@ Reusable pieces to lift into `app/globals.css` and small server components in `c
 - **`SeatBars`**: vertical bars per seat with a dashed fair-share line and counts under each bar.
 - **`Heatmap`**: CSS grid; cell colour from a diverging scale around 50% (gold = row wins more, muted = fewer); n in small text.
 - **`Sparkline` / `TrendLine`**: one inline SVG polyline (rolling win %), reference line at the fair share.
-- **`Waffle`**: the review's circle grid (one circle per game, wins filled), for Compare and profiles.
+- **`Waffle`**: the review's circle grid (one circle per game, wins filled), for player profiles (later).
 
 Colours: gold `#e2b44b` for "you" / highlights, the existing mana colours for identity charts, muted grey for others. Every chart has its numbers in text too (for phones and screen readers).
 
@@ -102,7 +102,7 @@ Basic row always visible (on phones folded under one "Filters" button, as now). 
 | Players | Pod size · Min games (0 / 5 / 10 / 20; default 5) | Include guests · Include "not played lately" · Brackets · Leave out rules |
 | Decks | **Scope switch** (Mine / [player ▾] / Everyone) · Pod size · Min games | Colors (WUBRG chips, "includes" / "exactly") · Show retired decks · Brackets · Leave out rules |
 | Turn order | **Whose games** (Everyone / Just mine / [player ▾]) · Pod size | Brackets · Leave out rules |
-| Compare | People chips (who to add) · Pod size | Brackets · Leave out rules |
+| Compare | People picker only | Pod size · Brackets · Leave out rules |
 
 ---
 
@@ -190,27 +190,34 @@ Default **Everyone**. Pod sizes side by side (one column each, stacked on phones
 
 ### 5.4 Compare
 
+Henry's brief (from chat): **head-to-head is the star**, then only the basics. "The total should be plenty."
+
 ```
-│ Henry (you)                                                        │
 │ Who do you want to compare yourself to?                            │
 │ [Curtis +] [Steve +] [Jeff +] [Aaron +] …  ▸ not played lately     │
+│                                                   More filters ▸   │  ← only the picker by default
 ├───────────────────────────────────────────────────────────────────┤
-│                 Henry (you)    Curtis ✕     Steve ✕                │
-│ Games              225            228          101                 │
-│ Win %          46% (39–52)    22% (17–28)   …    ← bar + whisker   │
-│ vs fair share     ×1.6           ×0.8                              │
-│ Together          75 games together; Henry won 36, Curtis 17       │
-│ Win % by pod      3p ▇ 4p ▅ 5p ▃  (mini grouped bars per column)    │
-│ Best seat         Seat 1, 4p: 53% (45)                             │
-│ Most played deck  ●●● Susan/12 (18)                                │
-│ Best deck         …                                                │
-│ Last 20 games     ●○○●○●… (waffle)                                 │
-│ Win % over time   one line per person, gold = you                  │
+│                     HENRY  vs  CURTIS                              │  ← the headline, biggest
+│                75 games against each other                         │
+│        Henry won  36  ██████████████░░░░░░░  17  Curtis won        │  ← one split bar
+│                 (22 won by someone else)                           │
+│        Henry wins 68% of the games one of you won                  │
+├───────────────────────────────────────────────────────────────────┤
+│                 Henry (you)    Curtis ✕                            │
+│ Games              225            228                              │
+│ Wins               103             50                              │
+│ Win %              46%            22%                              │
 └───────────────────────────────────────────────────────────────────┘
 ```
-- Opens with **only your column** and the question. Clicking a name adds a column (in click order); ✕ removes it. Your column is always first and can't be removed.
+(Numbers are from the local data.)
+
+- **Opens with only your column** (Games, Wins, Win %) and the question "Who do you want to compare yourself to?". Clicking a name adds a column (in click order); ✕ removes it. Your column is always first and can't be removed.
+- **Head-to-head card at the top, larger than anything else:** "Henry vs Curtis", games played against each other, wins each, and games neither won. One split bar (gold = you). The share line ("wins 68% of the games one of you won") is the plain answer to "who wins more"; if games are few (under 10), add "small sample".
+- **With 3+ people:** one head-to-head card per pair that includes **you** (you vs Curtis, you vs Steve…), stacked, biggest sample first. Pairs that don't include you (Curtis vs Steve) sit in a small grid underneath, folded. (The heatmap from §6 only appears here, folded.)
+- **Below it, only the basics per person:** Games, Wins, Win %. **Cut** from today's table: win % by 3/4/5-player pod, best seat, decks played, most played deck, best deck. No trend lines, waffle or "vs fair share" here.
+- **Filters:** by default only the people picker. Pod size, brackets, rules and the rest live under **More filters**, with the "on" badge when anything's set. Head-to-head and the basics both follow those filters.
 - Admins get a small "compare as…" picker (optional, later), like the Review's "Whose year".
-- With 3+ people, "Together" becomes a small head-to-head heatmap of the selected people.
+- Data: `headToHead(games, a, b, filter)` → `{ together, aWins, bWins, otherWins }` in `lib/stats.ts`, with tests.
 - Uses its own `with` param, so it never touches Players (#3).
 
 ---
@@ -220,16 +227,16 @@ Default **Everyone**. Pod sizes side by side (one column each, stacked on phones
 | Chart | Tab(s) | Data function (new unless noted) | Effort |
 |---|---|---|---|
 | BigNumbers summary strip | Players, Decks | `summary` (exists) + small extras | S |
-| Win % bar + Wilson whisker + fair-share tick | Players, Decks, Compare | `wilson(wins, n)` | S |
-| "vs fair share" multiplier | Players, Compare | `expectedWins(games, playerId)` | S |
+| Win % bar + Wilson whisker + fair-share tick | Players, Decks | `wilson(wins, n)` | S |
+| "vs fair share" multiplier | Players | `expectedWins(games, playerId)` | S |
 | Seat bars with fair-share line + verdict | Turn order | `seatTest(table)` → chi², p, seat-1 binomial p | M |
 | Per-player seat played vs won | Turn order (mine/player) | `playerSeatStats` (exists) + test | S |
-| Rolling win % trend line (SVG) | Players (sparkline), Compare, Turn order (seat 1) | `rollingRate(series, window)` | M |
+| Rolling win % trend line (SVG) | Players (sparkline), Turn order (seat 1) | `rollingRate(series, window)` | M |
 | Games per month column bars | Players | port of the Review's month chart | S |
-| Head-to-head heatmap | Players, Compare (3+) | `headToHead(games, ids)` | M |
+| **Head-to-head card** (split bar, "A vs B") | **Compare (the headline)** | `headToHead(games, a, b)` | S |
+| Head-to-head heatmap | Players; Compare (3+, folded) | `headToHead` for each pair | M |
 | Decks scatter (games vs win %) | Decks | `deckStats` (exists) | M |
 | Color bar rows (WUBRG and identity names) | Decks | `colorStats(games, decks, scope)` | S |
-| Waffle (last N games) | Compare | port of the Review's waffle | S |
 | Bracket bar rows | Decks (More) | `bracketStats` | S |
 
 All new data functions go in `lib/stats.ts` with vitest cases (known inputs → known p-values and intervals).
@@ -241,14 +248,14 @@ All new data functions go in `lib/stats.ts` with vitest cases (known inputs → 
 Each step is one commit and can ship alone. Suggested order, highest value first:
 
 1. **Tabs own their filters.** Tab links carry only `view`; Reset clears only that tab; drop the no-op player chips from Turn order. *(Fixes #2, #5, #9; small; no new UI.)*
-2. **Compare: you first.** Separate `with` param; opens on your column and "Who do you want to compare yourself to?"; columns in click order; ✕ to remove. *(Fixes #3, #4.)*
+2. **Compare: you first, head-to-head as the star.** Separate `with` param; opens on your column and "Who do you want to compare yourself to?"; columns in click order; ✕ to remove; the big head-to-head card on top; only Games, Wins, Win % below (cut pod, seat and deck rows); only the picker visible, other filters under More filters. *(Fixes #3, #4.)*
 3. **Turn order study.** `seatTest` (chi-square + binomial) with tests; seat bars with fair-share line; verdict sentences; "Whose games" switch (Everyone / Just mine / player). Default Everyone.
 4. **Win % with sample size.** `wilson()`; whisker on bars; Min games filter (default 5) on Players/Decks; small-sample rows folded.
 5. **Decks scope switch and sorting.** Mine / player / Everyone (default Mine), sort chips on phones, colors/retired under More filters.
 6. **Basic / More filters pass** across all tabs, with the "on" badge and the sessionStorage memory per tab.
 7. **Chart kit** (`components/charts/`): BigNumbers, BarRows, MonthBars ported from the Review CSS, used on Players.
-8. **Trends:** rolling win % sparkline on Players, lines on Compare, seat-1 trend on Turn order.
-9. **Head-to-head heatmap** on Players and Compare (3+).
+8. **Trends:** rolling win % sparkline on Players, seat-1 trend on Turn order.
+9. **Head-to-head heatmap** on Players (and folded under Compare with 3+ people).
 10. **Decks charts:** scatter and color bar rows; bracket panel.
 11. *(Optional, needs Henry's yes)* "vs fair share" column (see 5.1).
 
@@ -259,6 +266,6 @@ Steps 1–3 are about a day's work together and cover all four of Henry's specif
 ## 8. Questions for Henry
 
 1. Build order: start with **1–3** (filters, Compare, Turn order study)?
-2. Show **"vs fair share"** (wins ÷ expected wins for the pod sizes played) on Players and Compare? The Review left fair-share talk out; this is the stats page, where it's the fairest single number.
+2. Show **"vs fair share"** (wins ÷ expected wins for the pod sizes played) on Players? (Compare stays basic, as you asked.) The Review left fair-share talk out; this is the stats page, where it's the fairest single number.
 3. Default **minimum games** on the leaderboard: 5? (Players under it fold into one line rather than disappear.)
 4. Decks tab default scope: **Mine** (recommended) or Everyone?
