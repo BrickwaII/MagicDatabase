@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameWithSeats } from "@/lib/schema";
-import { binomialP, chiSquareP, headToHead, seatTest, verdict, wilson, type SeatTable } from "@/lib/stats";
+import { binomialP, chiSquareP, gamesByMonth, headToHead, seatTest, verdict, wilson, type SeatTable } from "@/lib/stats";
 
 let n = 0;
 function game(seats: [string, boolean][], over: Partial<GameWithSeats> = {}): GameWithSeats {
@@ -101,5 +101,24 @@ describe("likely range (Wilson)", () => {
     const small = wilson(2, 5);
     const big = wilson(200, 500);
     expect(big.hi - big.lo).toBeLessThan(small.hi - small.lo);
+  });
+});
+
+describe("games by month", () => {
+  it("fills gaps, counts your games, follows filters", () => {
+    const gs = [
+      game([["a", true], ["b", false], ["c", false]], { date: "2025-11-03" }),
+      game([["b", true], ["c", false], ["d", false]], { date: "2026-01-10" }),
+      game([["a", true], ["b", false], ["c", false], ["d", false]], { date: "2026-01-20" }),
+      game([["a", true], ["b", false]], { date: "2026-02-01", status: "pending" }),
+    ];
+    expect(gamesByMonth(gs, "a")).toEqual([
+      { month: "2025-11", games: 1, mine: 1 },
+      { month: "2025-12", games: 0, mine: 0 },
+      { month: "2026-01", games: 2, mine: 1 },
+    ]);
+    expect(gamesByMonth(gs, "a", { podSizes: [4] })).toEqual([{ month: "2026-01", games: 1, mine: 1 }]);
+    expect(gamesByMonth(gs, "a", {}, 2).map((m) => m.month)).toEqual(["2025-12", "2026-01"]);
+    expect(gamesByMonth([], "a")).toEqual([]);
   });
 });

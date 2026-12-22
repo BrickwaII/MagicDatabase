@@ -329,3 +329,42 @@ export function wilson(wins: number, games: number, z = 1.96): { lo: number; hi:
   const half = (z * Math.sqrt((p * (1 - p)) / games + z2 / (4 * games * games))) / denom;
   return { lo: Math.max(0, centre - half), hi: Math.min(1, centre + half) };
 }
+
+export interface MonthCount {
+  /** "2026-03" */
+  month: string;
+  games: number;
+  /** Games `playerId` played in. */
+  mine: number;
+}
+
+/**
+ * Counted games per month, oldest first, with no gaps (empty months are 0).
+ * At most the last `maxMonths` months up to the newest game.
+ */
+export function gamesByMonth(games: GameWithSeats[], playerId: string, filter: StatsFilter = {}, maxMonths = 24): MonthCount[] {
+  const counted = countedGames(games, filter);
+  if (counted.length === 0) return [];
+  const map = new Map<string, MonthCount>();
+  for (const g of counted) {
+    const m = g.date.slice(0, 7);
+    const c = map.get(m) ?? { month: m, games: 0, mine: 0 };
+    c.games++;
+    if (g.seats.some((s) => s.player_id === playerId)) c.mine++;
+    map.set(m, c);
+  }
+  const keys = [...map.keys()].sort();
+  let [y, mo] = keys[0].split("-").map(Number);
+  const [ly, lm] = keys[keys.length - 1].split("-").map(Number);
+  const out: MonthCount[] = [];
+  while (y < ly || (y === ly && mo <= lm)) {
+    const m = `${y}-${String(mo).padStart(2, "0")}`;
+    out.push(map.get(m) ?? { month: m, games: 0, mine: 0 });
+    mo++;
+    if (mo > 12) {
+      mo = 1;
+      y++;
+    }
+  }
+  return out.slice(-maxMonths);
+}

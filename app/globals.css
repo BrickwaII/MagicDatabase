@@ -1088,3 +1088,50 @@ table.compare thead th { white-space: normal; }
 .turn-study .sb-col.low .sb-pct { color: var(--text); }
 .turn-study .sb-labels { gap: 6px; margin-top: 4px; }
 @media (max-width: 760px) { .sort-chips .chip { min-height: 34px; padding: 2px 10px; } }
+/* Turn order on desktop: bigger figures in the columns, columns a little taller to fit them. */
+@media (min-width: 761px) {
+  .turn-study .sb-plot { height: 140px; }
+  .turn-study .sb-pct { font-size: 1.6rem; bottom: 6px; }
+  .turn-study .sb-labels { font-size: 0.85rem; }
+  .turn-study .sb-col.low .sb-pct { bottom: 6px; }
+}
+
+/* ---- Chart kit (components/charts), after the "2026 in Review" look ---- */
+.big-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 24px; }
+.big-numbers div { display: flex; flex-direction: column; border-top: 2px solid var(--border); padding-top: 8px; }
+.big-numbers div.hl { border-top-color: var(--accent); }
+.big-numbers b { font-family: var(--font-head); font-weight: 700; font-size: clamp(2rem, 4.5vw, 2.8rem); line-height: 1; }
+.big-numbers div.hl b { color: var(--accent); }
+.big-numbers span { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+.big-numbers small { font-size: 0.78rem; color: var(--muted); }
+
+.bar-rows { display: grid; gap: 8px; }
+.bar-row2 { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 4.5em; gap: 12px; align-items: center; font-size: 0.92rem; }
+.bar-row2 .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-row2 .l small { display: block; font-size: 0.75rem; color: var(--muted); }
+.bar-row2 .t { height: 18px; background: var(--surface-2); border-radius: 4px; overflow: hidden; display: block; }
+.bar-row2 .t i { display: block; height: 100%; background: color-mix(in srgb, var(--text) 55%, transparent); }
+.bar-row2.hl .t i { background: var(--accent); }
+.bar-row2 .n { text-align: right; font-family: var(--font-head); font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+
+.month-bars { display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr)); gap: 6px; align-items: end; height: 170px; }
+.month-bars .mb { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; font-size: 0.78rem; }
+.month-bars .col { background: color-mix(in srgb, var(--text) 22%, transparent); border-radius: 5px 5px 0 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; min-height: 2px; }
+.month-bars .col i { display: block; background: var(--accent); }
+.month-bars .mb.top .col { outline: 2px solid var(--accent); outline-offset: -2px; }
+.month-bars em { font-style: normal; font-family: var(--font-head); font-weight: 700; font-size: 0.95rem; }
+.month-bars .mb > span { color: var(--muted); margin-top: 4px; white-space: nowrap; }
+.month-bars .yr { color: var(--text); }
+.month-key { margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+.month-key i { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); display: inline-block; }
+@media (max-width: 760px) {
+  .month-bars { gap: 3px; height: 140px; }
+  .month-bars .long { display: none; }
+  .month-bars em { font-size: 0.72rem; }
+  .bar-row2 { grid-template-columns: minmax(0, 6.5em) minmax(0, 1fr) 4em; gap: 8px; }
+}
+
+.stats-panels { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.stats-panels .card { padding: 14px 16px; }
+.stats-panels h3 { margin: 0 0 10px; font-family: var(--font-head); font-size: 1.15rem; }
+@media (max-width: 760px) { .big-numbers { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px 14px; } .big-numbers b { font-size: 1.7rem; } .big-numbers span { font-size: 0.75rem; } .big-numbers small { font-size: 0.7rem; } }
