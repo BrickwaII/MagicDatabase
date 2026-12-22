@@ -263,8 +263,8 @@ function ChangeText({ change }: { change: Awaited<ReturnType<typeof listDeckChan
   if (!d) return <>{change.summary}</>;
   const names = (xs: Diff["added"]) => xs.map((x) => (x.qty > 1 ? `${x.qty} ${x.name}` : x.name));
   const count = (xs: Diff["added"]) => xs.reduce((n, x) => n + x.qty, 0);
-  // A small change (under 5 cards) shows the cards themselves on wider screens; phones keep the list.
-  const few = d.added.length + d.removed.length > 0 && d.added.length + d.removed.length < 5;
+  // A small change (up to 8 different cards) shows the cards themselves on wider screens, 4 to a row; phones keep the list.
+  const few = d.added.length + d.removed.length > 0 && d.added.length + d.removed.length <= 8;
   const pics = few && (
     <span className="diff-cards">
       {[...d.added.map((x) => ({ ...x, add: true })), ...d.removed.map((x) => ({ ...x, add: false }))].map((x) => (
