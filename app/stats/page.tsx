@@ -9,6 +9,7 @@ import { colorRank } from "@/lib/colors";
 import { listGames, listPlayers, listRules } from "@/lib/data";
 import { loadNames } from "@/lib/names";
 import { recentPlayers } from "@/lib/deckView";
+import { playerHref, statsHref } from "@/lib/statsUrl";
 import { BRACKETS, GUEST_PLAYER_ID, POD_SIZES, type GameWithSeats } from "@/lib/schema";
 import {
   countedGames,
@@ -210,13 +211,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
   const name = (id: string) => (id === GUEST_PLAYER_ID ? "Guest" : (names.players.get(id)?.display_name ?? id));
   const pStats = playerStats(games, filter);
 
-  const href = (changes: Record<string, string | string[] | null>) => {
-    const p = new URLSearchParams();
-    for (const [k, val] of Object.entries(sp)) if (!(k in changes)) list(val).forEach((x) => p.append(k, x));
-    for (const [k, v] of Object.entries(changes)) if (v !== null) [v].flat().forEach((x) => p.append(k, x));
-    const qs = p.toString();
-    return qs ? `/stats?${qs}` : "/stats";
-  };
+  const href = (changes: Record<string, string | string[] | null>) => statsHref(sp, changes);
   const compareIds = only;
   const recent = recentPlayers(allGames);
   const chipPlayers = players.filter((p) => p.player_id !== GUEST_PLAYER_ID);
@@ -227,7 +222,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<SP
 
   const playerRows: SortRow[] = pStats.map((s) => ({
     key: s.player_id,
-    cells: [<Link key="n" href={href({ view: "seats", player: s.player_id })}>{name(s.player_id)}</Link>, s.games, s.wins, pct(s.winRate)],
+    cells: [<Link key="n" href={playerHref(s.player_id)}>{name(s.player_id)}</Link>, s.games, s.wins, pct(s.winRate)],
     sort: [name(s.player_id), s.games, s.wins, s.winRate],
   }));
 

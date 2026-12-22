@@ -1,0 +1,22 @@
+/** Links used on the Stats page. Pure functions so they can be tested. */
+
+export type SearchParams = Record<string, string | string[] | undefined>;
+
+const list = (v: string | string[] | undefined) => (v === undefined ? [] : [v].flat());
+
+/**
+ * A /stats link that keeps the current query and applies `changes`
+ * (a key set to null is removed).
+ */
+export function statsHref(sp: SearchParams, changes: Record<string, string | string[] | null>): string {
+  const p = new URLSearchParams();
+  for (const [k, val] of Object.entries(sp)) if (!(k in changes)) list(val).forEach((x) => p.append(k, x));
+  for (const [k, v] of Object.entries(changes)) if (v !== null) [v].flat().forEach((x) => p.append(k, x));
+  const qs = p.toString();
+  return qs ? `/stats?${qs}` : "/stats";
+}
+
+/** Where a player's name in a stats table goes: their profile, as everywhere else on the site. */
+export function playerHref(playerId: string): string {
+  return `/players/${encodeURIComponent(playerId)}`;
+}
