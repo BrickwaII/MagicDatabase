@@ -922,3 +922,4 @@ header select.year-switch { appearance: none; -webkit-appearance: none; padding:
   .deck-hero .db-art.pair img { flex: none; aspect-ratio: 4 / 3; height: auto; border-radius: var(--radius); }
 }
 .art-pos-preview .db-art { aspect-ratio: auto; border-radius: 0; }
+.seg button { white-space: nowrap; }

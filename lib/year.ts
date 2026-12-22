@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 
-/** Which games count toward records and stats: one year ("2026") or "all". Saved in a cookie; defaults to this year. */
+/** Which games count toward records and stats: one year ("2026") or "all". Saved in a cookie; defaults to all time. */
 export const YEAR_COOKIE = "year";
 export type YearChoice = string; // "2026" | "all"
 
@@ -11,7 +11,7 @@ export function thisYear(now = new Date()): string {
 
 export async function getYear(): Promise<YearChoice> {
   const v = (await cookies()).get(YEAR_COOKIE)?.value ?? "";
-  return v === "all" || /^\d{4}$/.test(v) ? v : thisYear();
+  return /^\d{4}$/.test(v) ? v : "all";
 }
 
 /** Only the games from the chosen year ("all" keeps every game). */

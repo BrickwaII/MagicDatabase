@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { HomeScope } from "@/components/HomeScope";
 import { getYear, inYear } from "@/lib/year";
 import Link from "next/link";
 import { markDrawAction } from "@/app/actions";
@@ -23,7 +25,8 @@ export default async function Home() {
   );
   // Every approved game from the last two weeks (or the latest day's, if none).
   const since = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
-  const approved = counted.filter((g) => g.status === "approved");
+  const scope = (await cookies()).get("home_games")?.value === "mine" ? "mine" : "all";
+  const approved = counted.filter((g) => g.status === "approved" && (scope === "all" || g.seats.some((s) => s.player_id === me.player_id)));
   let recent = approved.filter((g) => g.date >= since);
   if (recent.length === 0 && approved.length) recent = approved.filter((g) => g.date === approved[0].date);
 
@@ -133,9 +136,12 @@ export default async function Home() {
         </>
       )}
 
-      <h2>Last two weeks</h2>
+      <div className="spread">
+        <h2 style={{ margin: 0 }}>Last two weeks</h2>
+        <HomeScope value={scope} />
+      </div>
       {recent.length === 0 ? (
-        <p className="muted">No approved games yet.</p>
+        <p className="muted">{scope === "mine" ? "You haven't played any games yet." : "No approved games yet."}</p>
       ) : (
         <GamesByDate games={recent} names={names} />
       )}
