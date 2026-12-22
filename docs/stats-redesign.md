@@ -1,6 +1,6 @@
 # Stats page redesign: plan for approval
 
-Status: **proposal, nothing built yet** (apart from the player-link fix, already committed).
+Status: **steps 1–5 built** on this branch (plus the player-link fix). Turn order was then simplified at Henry's request: shorter columns with the figure inside, no fair-share key, no "All seats even?" line or "How this is worked out" fold; the "Does going first win more?" summary sits under the charts with a one-line explanation. Steps 6–11 are still proposals.
 Henry picks which steps to build first; the build order at the end is in small steps that can each ship alone.
 
 ---

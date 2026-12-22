@@ -26,30 +26,28 @@ function Verdict({ p }: { p: number | null }) {
   );
 }
 
-/** Win % per seat as columns, with a dashed line at the fair share. */
+/** Win % per seat as columns; the figure sits inside the bottom of each column. */
 function SeatBars({ table, test, perPlayer }: { table: SeatTable; test: SeatTest; perPlayer: boolean }) {
-  const top = Math.max(test.fair, ...table.seats.map((s) => s.winRate)) * 1.18 || 1;
+  const top = Math.max(test.fair, ...table.seats.map((s) => s.winRate)) * 1.1 || 1;
   return (
     <div className="seat-bars" style={{ ["--cols" as string]: table.podSize }}>
-      <div className="sb-key small muted">
-        <i /> {perPlayer ? "usual win rate" : "fair share"} {pct(test.fair)}
-      </div>
       <div className="sb-plot">
-        {table.seats.map((s) => (
-          <div key={s.seat} className={`sb-col${s.seat === 1 ? " first" : ""}`}>
-            <i style={{ height: `${(s.winRate / top) * 100}%` }}>
-              <span className="sb-pct">{s.played ? pct0(s.winRate) : "—"}</span>
-            </i>
+        {table.seats.map((s) => {
+          const h = (s.winRate / top) * 100;
+          return (
+          <div key={s.seat} className={`sb-col${s.seat === 1 ? " first" : ""}${h < 24 ? " low" : ""}`}>
+            <i style={{ height: `${h}%` }} />
+            <span className="sb-pct">{s.played ? pct0(s.winRate) : "—"}</span>
           </div>
-        ))}
-        <div className="sb-fair" style={{ bottom: `${(test.fair / top) * 100}%` }} />
+          );
+        })}
+        <div className="sb-fair" style={{ bottom: `${(test.fair / top) * 100}%` }} title={`${perPlayer ? "Usual win rate" : "Fair share"} ${pct(test.fair)}`} />
       </div>
       <div className="sb-labels">
         {table.seats.map((s) => (
           <div key={s.seat}>
             <b>Seat {s.seat}</b>
             <span>{perPlayer ? `${s.wins} of ${s.played}` : `${s.wins} wins`}</span>
-            {perPlayer && <span>sat here {pct0(s.pctPlayed)}</span>}
           </div>
         ))}
       </div>
@@ -133,12 +131,22 @@ export function TurnOrderView({
         <p className="muted">No games match these filters.</p>
       ) : (
         <>
-          <div className="card turn-headline">
-            <h2 style={{ marginTop: 0 }}>{perPlayer ? `Does going first help ${whoName}?` : "Does going first win more?"}</h2>
+          <div className="card turn-study">
+            <div className="turn-charts">
+              {tables.map((t, i) => (
+                <div key={t.podSize}>
+                  <div className="small">
+                    <strong>{t.podSize}-player</strong> <span className="muted">· {t.games} games</span>
+                  </div>
+                  <SeatBars table={t} test={tests[i]} perPlayer={perPlayer} />
+                </div>
+              ))}
+            </div>
+            <h2>{perPlayer ? `Does going first help ${whoName}?` : "Does going first win more?"}</h2>
             <ul>
               {tests.map((t) => (
                 <li key={t.podSize}>
-                  <b>{t.podSize}-player pods:</b>{" "}
+                  <b>{t.podSize}-player:</b>{" "}
                   {perPlayer ? (
                     t.seat1.played === 0 ? (
                       <>never sat first.</>
@@ -157,55 +165,13 @@ export function TurnOrderView({
                 </li>
               ))}
             </ul>
+            <p className="small muted">
+              {perPlayer
+                ? `Seat 1 is checked against ${whoName === "you" ? "your" : "their"} win rate across all seats.`
+                : "Seat 1 is checked against the even 1-in-N share each seat would get if turn order didn't matter."}{" "}
+              p is the chance of a gap this big by luck alone: under 0.05 means it&apos;s probably real.
+            </p>
           </div>
-
-          <div className="seat-grid">
-            {tables.map((t, i) => (
-              <div key={t.podSize} className="card to-card">
-                <div>
-                  <strong>{t.podSize}-player pods</strong>{" "}
-                  <span className="muted small">
-                    · {t.games} games
-                  </span>
-                </div>
-                <SeatBars table={t} test={tests[i]} perPlayer={perPlayer} />
-                <p className="small" style={{ margin: 0 }}>
-                  <span className="muted">All seats even? </span>
-                  <Verdict p={tests[i].allSeats.p} />
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <details className="more-chips how">
-            <summary className="small muted">How this is worked out</summary>
-            <div className="small muted stack" style={{ gap: 6 }}>
-              {perPlayer ? (
-                <>
-                  <p>
-                    &ldquo;Usual&rdquo; is {whoName === "you" ? "your" : "their"} win rate across every seat in that pod size. If the seat made no difference,
-                    every seat would sit near that line.
-                  </p>
-                  <p>
-                    Seat 1 is checked with an exact binomial test against that usual rate (needs 5+ games from seat 1). &ldquo;All seats even?&rdquo; is a
-                    chi-square test of wins vs losses by seat; it needs enough games in every seat to be trusted.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p>Fair share is 1 in N: in a 4-player pod each seat should win 25% of games if turn order made no difference.</p>
-                  <p>
-                    Seat 1 is checked with an exact binomial test against that fair share. &ldquo;All seats even?&rdquo; is a chi-square goodness-of-fit test of
-                    wins across all seats; it needs at least 5 expected wins per seat (5N games) to be trusted.
-                  </p>
-                </>
-              )}
-              <p>
-                The p-value is the chance of a gap at least this big if seats really didn&apos;t matter. Under 0.01: very unlikely to be luck; under 0.05:
-                unlikely; otherwise it could easily be luck.
-              </p>
-            </div>
-          </details>
         </>
       )}
     </div>

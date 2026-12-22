@@ -1056,3 +1056,35 @@ table.compare thead th { white-space: normal; }
   table.sort-table:has(th:nth-child(5)) td.bar-ratio .bar-track { display: none; }
   table.sort-table:has(th:nth-child(5)) td.bar-ratio .bar-cell { grid-template-columns: auto; }
 }
+
+/* ---- Stats tables: likely-range whisker, sort chips, small-sample fold ---- */
+.bar-cell .bar-track { position: relative; overflow: visible; }
+.bar-range { position: absolute; top: 50%; height: 0; border-top: 2px solid var(--text); opacity: 0.55; transform: translateY(-50%); }
+.bar-range::before, .bar-range::after { content: ""; position: absolute; top: -5px; height: 8px; border-left: 2px solid var(--text); }
+.bar-range::before { left: 0; }
+.bar-range::after { right: 0; }
+.sort-chips { display: none; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.sort-chips .chip { font-size: 0.8rem; }
+@media (max-width: 760px) { .sort-chips { display: flex; } }
+.under-min > summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+.under-min[open] > summary { margin-bottom: 8px; }
+.stats-sum { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; }
+.stats-sum div { display: flex; flex-direction: column; }
+.stats-sum b { font-family: var(--font-head); font-size: 1.9rem; line-height: 1; font-weight: 700; }
+.stats-sum span { font-size: 0.8rem; color: var(--muted); }
+.stats-sum .best b { font-size: 1.25rem; line-height: 1.2; }
+
+/* ---- Stats › Turn order, one section: short columns, figures inside at the bottom ---- */
+.turn-study { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
+.turn-study h2 { margin: 10px 0 0; font-size: 1.3rem; }
+.turn-study ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
+.turn-study p { margin: 0; }
+.turn-charts { display: grid; gap: 18px 32px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.turn-study .sb-plot { height: 110px; margin-top: 6px; gap: 6px; }
+.turn-study .sb-col { position: relative; background: var(--surface-2); border-radius: 5px 5px 0 0; }
+.turn-study .sb-col i { position: static; }
+.turn-study .sb-pct { position: absolute; left: 0; right: 0; bottom: 5px; transform: none; z-index: 2; padding: 0; background: none; color: var(--text); font-size: 1rem; }
+.turn-study .sb-col.first .sb-pct { color: var(--accent-text); }
+.turn-study .sb-col.low .sb-pct { color: var(--text); }
+.turn-study .sb-labels { gap: 6px; margin-top: 4px; }
+@media (max-width: 760px) { .sort-chips .chip { min-height: 34px; padding: 2px 10px; } }
