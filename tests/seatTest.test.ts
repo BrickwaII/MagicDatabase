@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameWithSeats } from "@/lib/schema";
-import { binomialP, bracketStats, colorStats, chiSquareP, gamesByMonth, headToHead, headToHeadGrid, playerSeries, rollingRate, seat1Series, seatTest, verdict, wilson, type SeatTable } from "@/lib/stats";
+import { binomialP, playerStats, bracketStats, colorStats, chiSquareP, gamesByMonth, headToHead, headToHeadGrid, playerSeries, rollingRate, seat1Series, seatTest, verdict, wilson, type SeatTable } from "@/lib/stats";
 
 let n = 0;
 function game(seats: [string, boolean][], over: Partial<GameWithSeats> = {}): GameWithSeats {
@@ -169,5 +169,14 @@ describe("deck groupings", () => {
     expect(bracketStats(stats, (id) => brackets[id]).map((g) => [g.key, g.games, g.decks])).toEqual([
       ["2", 5, 1], ["3", 10, 1], ["", 5, 2],
     ]);
+  });
+});
+
+describe("fair share", () => {
+  it("playerStats counts expected wins as 1/N per game", () => {
+    const gs = [game([["a", true], ["b", false], ["c", false]]), game([["a", false], ["b", true], ["c", false], ["d", false]])];
+    const a = playerStats(gs).find((p) => p.player_id === "a")!;
+    expect(a.expected).toBeCloseTo(1 / 3 + 1 / 4);
+    expect(a.wins / a.expected).toBeCloseTo(12 / 7);
   });
 });

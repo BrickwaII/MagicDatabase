@@ -25,8 +25,9 @@ const GRID_SIZE = 8;
 const COLUMNS: SortColumn[] = [
   { label: "Player" },
   { label: "Games", num: true, descFirst: true, bar: "max" },
-  { label: "Wins", num: true, descFirst: true },
+  { label: "Wins", num: true, descFirst: true, hidePhone: true },
   { label: "Win %", num: true, descFirst: true, bar: "ratio" },
+  { label: "vs fair", num: true, descFirst: true },
   { label: "Trend", num: true, descFirst: true, hidePhone: true },
 ];
 
@@ -70,10 +71,13 @@ export function PlayersView({
         s.games,
         s.wins,
         pct(s.winRate),
+        <span key="f" className={`fair${s.wins >= s.expected ? " up" : ""}`} title={`${s.wins} wins against a fair ${s.expected.toFixed(1)}`}>
+          ×{(s.expected ? s.wins / s.expected : 0).toFixed(2)}
+        </span>,
         <TrendLine key="t" points={trend} reference={s.winRate} mini highlight={s.player_id === me} />,
       ],
       // Trend sorts by the win % over the latest games.
-      sort: [name(s.player_id), s.games, s.wins, s.winRate, trend.length > 1 ? trend[trend.length - 1].rate : null],
+      sort: [name(s.player_id), s.games, s.wins, s.winRate, s.expected ? s.wins / s.expected : 0, trend.length > 1 ? trend[trend.length - 1].rate : null],
       range: { col: 3, lo: r.lo, hi: r.hi },
     };
   };
@@ -166,6 +170,9 @@ export function PlayersView({
       <SortTable columns={COLUMNS} rows={ranked} initial={{ col: 1, desc: true }} empty="No one has enough games with these filters." />
       <p className="small muted" style={{ margin: 0 }}>
         The thin line on each Win % bar is the likely range: with only a few games a win rate could really be a lot higher or lower.
+        {" "}
+        vs fair = wins ÷ the wins you&apos;d expect with even chances (1 in 3 at a 3-player table, 1 in 4 at a 4-player table…), so mixed pod sizes
+        compare fairly: ×1.00 is exactly a fair share.
         <span className="hide-phone"> Trend is the win % over each run of {TREND_WINDOW} games; the dashed line is that player&apos;s overall win %.</span>
       </p>
       {few.length > 0 && (

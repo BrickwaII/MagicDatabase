@@ -1242,3 +1242,5 @@ table.h2h-heat td.few { color: var(--muted); }
   .ds-dot:not(.hot) .ds-name { display: none; }
   .ds-dot.named:not(.hot) { background: color-mix(in srgb, var(--text) 35%, transparent); }
 }
+.fair { color: var(--muted); font-variant-numeric: tabular-nums; }
+.fair.up { color: var(--text); font-weight: 600; }

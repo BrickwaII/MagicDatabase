@@ -44,6 +44,8 @@ export interface PlayerStat {
   games: number;
   wins: number;
   winRate: number;
+  /** Wins they'd have with even chances: the sum of 1/N over their games (N = pod size). */
+  expected: number;
 }
 
 export function playerStats(games: GameWithSeats[], filter: StatsFilter = {}): PlayerStat[] {
@@ -52,8 +54,9 @@ export function playerStats(games: GameWithSeats[], filter: StatsFilter = {}): P
   for (const g of countedGames(games, f)) {
     for (const s of g.seats) {
       if (f.ignoredPlayers.includes(s.player_id)) continue;
-      const st = map.get(s.player_id) ?? { player_id: s.player_id, games: 0, wins: 0, winRate: 0 };
+      const st = map.get(s.player_id) ?? { player_id: s.player_id, games: 0, wins: 0, winRate: 0, expected: 0 };
       st.games++;
+      st.expected += 1 / g.seats.length;
       if (s.is_winner) st.wins++;
       map.set(s.player_id, st);
     }
