@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { playerHref, statsHref } from "@/lib/statsUrl";
+import { compareWith, playerHref, statsHref, tabHref, toggleCompare, whoParam } from "@/lib/statsUrl";
 
 describe("stats links", () => {
   it("a player's name links to their profile, never to the Turn order tab", () => {
@@ -16,5 +16,28 @@ describe("stats links", () => {
     expect(statsHref({ view: "players", pod: ["3", "4"] }, { view: "decks" })).toBe("/stats?pod=3&pod=4&view=decks");
     expect(statsHref({ view: "compare", players: ["a", "b"] }, { players: null })).toBe("/stats?view=compare");
     expect(statsHref({}, {})).toBe("/stats");
+  });
+});
+
+
+describe("stats tabs own their filters", () => {
+  it("tab links carry nothing but the tab", () => {
+    expect(tabHref("players")).toBe("/stats");
+    expect(tabHref("compare")).toBe("/stats?view=compare");
+  });
+  it("Compare keeps click order, never lists you, drops unknowns and repeats", () => {
+    const valid = (id: string) => ["henry", "curtis", "steve"].includes(id);
+    expect(compareWith(["steve", "henry", "curtis", "steve", "bob"], "henry", valid)).toEqual(["steve", "curtis"]);
+    expect(compareWith(undefined, "henry", valid)).toEqual([]);
+    expect(toggleCompare(["steve"], "curtis")).toEqual(["steve", "curtis"]);
+    expect(toggleCompare(["steve", "curtis"], "steve")).toEqual(["curtis"]);
+  });
+  it("Turn order: everyone by default, 'me' is you, the last pick wins", () => {
+    const valid = (id: string) => ["henry", "curtis"].includes(id);
+    expect(whoParam(undefined, "henry", valid)).toBe("");
+    expect(whoParam("me", "henry", valid)).toBe("henry");
+    expect(whoParam(["me", "curtis"], "henry", valid)).toBe("curtis");
+    expect(whoParam(["me", ""], "henry", valid)).toBe("henry");
+    expect(whoParam("nobody", "henry", valid)).toBe("");
   });
 });

@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import type { GameWithSeats } from "@/lib/schema";
+import { binomialP, chiSquareP, headToHead, seatTest, verdict, type SeatTable } from "@/lib/stats";
+
+let n = 0;
+function game(seats: [string, boolean][], over: Partial<GameWithSeats> = {}): GameWithSeats {
+  const id = `g${n++}`;
+  return {
+    game_id: id, day_game_no: 1, date: "2026-01-03", status: "approved", result: "won", brackets: [], win_conditions: [],
+    additional_rules: [], notes: "", submitted_by: "a", approved_by: "a", rev: 1, reject_reason: "",
+    seats: seats.map(([player_id, is_winner], i) => ({ game_id: id, seat: i + 1, player_id, deck_id: "", is_winner, guest_deck: "" })),
+    ...over,
+  };
+}
+
+const table = (podSize: number, wins: number[], played?: number[]): SeatTable => {
+  const games = wins.reduce((a, b) => a + b, 0);
+  return {
+    podSize,
+    games,
+    seats: wins.map((w, i) => {
+      const p = played ? played[i] : games;
+      return { seat: i + 1, played: p, wins: w, winRate: p ? w / p : 0, pctPlayed: 0, pctWon: 0 };
+    }),
+  };
+};
+
+describe("p-values", () => {
+  it("chi-square matches known values", () => {
+    expect(chiSquareP(3.841, 1)).toBeCloseTo(0.05, 3);
+    expect(chiSquareP(7.815, 3)).toBeCloseTo(0.05, 3);
+    expect(chiSquareP(12.23, 3)).toBeCloseTo(0.0066, 3);
+    expect(chiSquareP(0, 2)).toBe(1);
+  });
+  it("binomial test is two-sided and exact", () => {
+    expect(binomialP(5, 10, 0.5)).toBeCloseTo(1, 6);
+    expect(binomialP(9, 10, 0.5)).toBeCloseTo(0.0215, 4); // P(X<=1 or X>=9)
+    expect(binomialP(85, 258, 0.25)).toBeLessThan(0.01);
+    expect(binomialP(0, 0, 0.25)).toBe(1);
+  });
+  it("puts p in plain words", () => {
+    expect(verdict(0.005)).toBe("strong");
+    expect(verdict(0.03)).toBe("likely");
+    expect(verdict(0.4)).toBe("luck");
+    expect(verdict(null)).toBe("few");
+  });
+});
+
+describe("seat test", () => {
+  it("everyone: seats against an even 1/N share (the local 4-player data)", () => {
+    const t = seatTest(table(4, [85, 52, 70, 51]));
+    expect(t.fair).toBe(0.25);
+    expect(t.seat1.wins).toBe(85);
+    expect(t.seat1.played).toBe(258);
+    expect(t.allSeats.chi2).toBeCloseTo(12.23, 2);
+    expect(t.allSeats.p!).toBeCloseTo(0.0066, 3);
+  });
+  it("everyone: too few games for chi-square gives no p", () => {
+    expect(seatTest(table(5, [6, 7, 5, 5, 3])).allSeats.p).not.toBeNull(); // 26 games, expected 5.2
+    expect(seatTest(table(5, [2, 1, 1, 0, 1])).allSeats.p).toBeNull();
+  });
+  it("one player: compares seats with their own win rate", () => {
+    const t = seatTest(table(4, [20, 5, 5, 5], [40, 40, 40, 40]), true);
+    expect(t.fair).toBeCloseTo(35 / 160);
+    expect(t.seat1.rate).toBe(0.5);
+    expect(t.seat1.p!).toBeLessThan(0.001);
+    expect(t.allSeats.df).toBe(3);
+    expect(t.allSeats.p!).toBeLessThan(0.001);
+  });
+});
+
+describe("head to head", () => {
+  const games = [
+    game([["a", true], ["b", false], ["c", false]]),
+    game([["a", false], ["b", true]]),
+    game([["a", false], ["b", false], ["c", true]]),
+    game([["a", true], ["c", false]]),
+    game([["a", true], ["b", false]], { status: "pending" }),
+    game([["a", true], ["b", false], ["c", false], ["d", false], ["e", false]]),
+  ];
+  it("counts only games both played, and who won them", () => {
+    expect(headToHead(games, "a", "b")).toEqual({ a: "a", b: "b", together: 4, aWins: 2, bWins: 1, otherWins: 1 });
+  });
+  it("follows the filters", () => {
+    expect(headToHead(games, "a", "b", { podSizes: [3] }).together).toBe(2);
+  });
+});

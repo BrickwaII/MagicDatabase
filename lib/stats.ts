@@ -172,3 +172,146 @@ export function summary(games: GameWithSeats[], filter: StatsFilter = {}) {
     pending: games.filter((g) => g.status === "pending").length,
   };
 }
+
+/** Two players in games they both played: how many, and who won them. */
+export interface HeadToHead {
+  a: string;
+  b: string;
+  together: number;
+  aWins: number;
+  bWins: number;
+  /** Won by someone else at the table. */
+  otherWins: number;
+}
+
+export function headToHead(games: GameWithSeats[], a: string, b: string, filter: StatsFilter = {}): HeadToHead {
+  const both = countedGames(games, filter).filter((g) => g.seats.some((s) => s.player_id === a) && g.seats.some((s) => s.player_id === b));
+  const won = (id: string) => both.filter((g) => g.seats.some((s) => s.player_id === id && s.is_winner)).length;
+  const aWins = won(a);
+  const bWins = won(b);
+  return { a, b, together: both.length, aWins, bWins, otherWins: both.length - aWins - bWins };
+}
+
+// ---- Significance tests (small, dependency-free) ----
+
+function logGamma(z: number): number {
+  const g = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+  z -= 1;
+  let x = 0.99999999999980993;
+  for (let i = 0; i < 8; i++) x += g[i] / (z + i + 1);
+  const t = z + 7.5;
+  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+}
+
+/** Upper regularised incomplete gamma Q(a, x). */
+function gammaQ(a: number, x: number): number {
+  if (x <= 0) return 1;
+  const front = Math.exp(-x + a * Math.log(x) - logGamma(a));
+  if (x < a + 1) {
+    let sum = 1 / a;
+    let term = sum;
+    for (let n = 1; n < 500; n++) {
+      term *= x / (a + n);
+      sum += term;
+      if (Math.abs(term) < Math.abs(sum) * 1e-14) break;
+    }
+    return Math.max(0, 1 - sum * front);
+  }
+  let b = x + 1 - a;
+  let c = 1e300;
+  let d = 1 / b;
+  let h = d;
+  for (let i = 1; i < 500; i++) {
+    const an = -i * (i - a);
+    b += 2;
+    d = an * d + b;
+    if (Math.abs(d) < 1e-300) d = 1e-300;
+    c = b + an / c;
+    if (Math.abs(c) < 1e-300) c = 1e-300;
+    d = 1 / d;
+    const delta = d * c;
+    h *= delta;
+    if (Math.abs(delta - 1) < 1e-14) break;
+  }
+  return Math.min(1, front * h);
+}
+
+/** p-value of a chi-square statistic with `df` degrees of freedom. */
+export function chiSquareP(chi2: number, df: number): number {
+  return gammaQ(df / 2, chi2 / 2);
+}
+
+/** Two-sided exact binomial test: chance of a result at least this unlikely if the true rate is p0. */
+export function binomialP(k: number, n: number, p0: number): number {
+  if (n === 0) return 1;
+  if (p0 <= 0) return k === 0 ? 1 : 0;
+  if (p0 >= 1) return k === n ? 1 : 0;
+  const logC = (i: number) => logGamma(n + 1) - logGamma(i + 1) - logGamma(n - i + 1);
+  const prob = (i: number) => Math.exp(logC(i) + i * Math.log(p0) + (n - i) * Math.log(1 - p0));
+  const observed = prob(k);
+  let p = 0;
+  for (let i = 0; i <= n; i++) {
+    const q = prob(i);
+    if (q <= observed * (1 + 1e-7)) p += q;
+  }
+  return Math.min(1, p);
+}
+
+export type Verdict = "strong" | "likely" | "luck" | "few";
+
+/** Plain words for a p-value. */
+export function verdict(p: number | null): Verdict {
+  if (p === null) return "few";
+  return p < 0.01 ? "strong" : p < 0.05 ? "likely" : "luck";
+}
+
+export interface SeatTest {
+  podSize: number;
+  /** Games (everyone) or the player's games (one player) in this pod size. */
+  games: number;
+  /** Win rate a seat would have if seats made no difference: 1/N for everyone, the player's own rate for one player. */
+  fair: number;
+  seat1: { wins: number; played: number; rate: number; p: number | null };
+  /** Are all seats even? Chi-square; null when expected counts are too small for the test to be trusted. */
+  allSeats: { chi2: number; df: number; p: number | null };
+}
+
+/**
+ * Does the seat matter? For everyone (`perPlayer` false): wins per seat against an
+ * even 1/N share (chi-square goodness of fit) and seat 1 alone against 1/N (binomial).
+ * For one player: wins vs losses by seat (chi-square test of independence) and seat 1
+ * against the player's own win rate in that pod size.
+ */
+export function seatTest(t: SeatTable, perPlayer = false): SeatTest {
+  const n = t.podSize;
+  const totalPlayed = t.seats.reduce((a, s) => a + s.played, 0);
+  const totalWins = t.seats.reduce((a, s) => a + s.wins, 0);
+  const fair = perPlayer ? (totalPlayed ? totalWins / totalPlayed : 0) : 1 / n;
+  const s1 = t.seats[0];
+  const seat1 = {
+    wins: s1?.wins ?? 0,
+    played: s1?.played ?? 0,
+    rate: s1?.winRate ?? 0,
+    p: s1 && s1.played > 0 && (perPlayer ? s1.played >= 5 : true) ? binomialP(s1.wins, s1.played, fair) : null,
+  };
+  let chi2 = 0;
+  let ok = true;
+  if (perPlayer) {
+    // 2 x N table: wins and losses per seat.
+    const seats = t.seats.filter((s) => s.played > 0);
+    for (const s of seats) {
+      const eW = s.played * fair;
+      const eL = s.played * (1 - fair);
+      if (eW < 5 || eL < 5) ok = false;
+      if (eW > 0) chi2 += (s.wins - eW) ** 2 / eW;
+      if (eL > 0) chi2 += (s.played - s.wins - eL) ** 2 / eL;
+    }
+    const df = seats.length - 1;
+    return { podSize: n, games: totalPlayed, fair, seat1, allSeats: { chi2, df, p: ok && df > 0 ? chiSquareP(chi2, df) : null } };
+  }
+  const expected = totalWins / n;
+  if (expected < 5) ok = false;
+  for (const s of t.seats) chi2 += expected > 0 ? (s.wins - expected) ** 2 / expected : 0;
+  return { podSize: n, games: t.games, fair, seat1, allSeats: { chi2, df: n - 1, p: ok ? chiSquareP(chi2, n - 1) : null } };
+}

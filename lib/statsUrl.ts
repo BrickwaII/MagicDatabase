@@ -20,3 +20,35 @@ export function statsHref(sp: SearchParams, changes: Record<string, string | str
 export function playerHref(playerId: string): string {
   return `/players/${encodeURIComponent(playerId)}`;
 }
+
+/** A tab's link: just the tab, so no filter follows you from one tab to another. */
+export function tabHref(view: string): string {
+  return view === "players" ? "/stats" : `/stats?view=${encodeURIComponent(view)}`;
+}
+
+/**
+ * Compare's people, in the order they were added. You are never in the list
+ * (you are always the first column); unknown ids and repeats are dropped.
+ */
+export function compareWith(raw: string | string[] | undefined, me: string, valid: (id: string) => boolean): string[] {
+  const out: string[] = [];
+  for (const id of raw === undefined ? [] : [raw].flat()) if (id && id !== me && valid(id) && !out.includes(id)) out.push(id);
+  return out;
+}
+
+/** Add someone to Compare (at the end), or take them out if they're already there. */
+export function toggleCompare(current: string[], id: string): string[] {
+  return current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+}
+
+/**
+ * Turn order's "whose games": "" for everyone, otherwise a player id ("me" means
+ * you). The last non-empty value wins, so a form's player picker can override a
+ * hidden "me".
+ */
+export function whoParam(raw: string | string[] | undefined, me: string, valid: (id: string) => boolean): string {
+  const vals = (raw === undefined ? [] : [raw].flat()).filter(Boolean);
+  const last = vals[vals.length - 1] ?? "";
+  if (last === "me") return me;
+  return valid(last) ? last : "";
+}
