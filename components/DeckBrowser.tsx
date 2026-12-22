@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CardInfo } from "@/lib/cardInfo";
 
 type Entry = [name: string, qty: number];
@@ -72,6 +73,29 @@ function CardPic({ name, card, back = false, turn = true }: { name: string; card
   return turn && card?.sideways && !back ? <div className="sideways">{img}</div> : img;
 }
 
+/**
+ * A card full size over the page: both faces side by side for double-faced cards, sideways cards
+ * (battles, rooms, split cards) turned to read. Tap anywhere (or Esc) to close.
+ */
+function CardZoom({ name, card, onClose }: { name: string; card?: CardInfo; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  if (!card?.image) return null;
+  return createPortal(
+    <div className="card-peek-overlay" role="dialog" aria-label={name} onClick={onClose}>
+      <div className={`card-peek-cards card-zoom${card.back ? " pair" : ""}${card.sideways ? " turned" : ""}`}>
+        <CardPic name={name} card={card} />
+        {card.back && <CardPic name={name} card={card} back />}
+      </div>
+      <span className="card-peek-hint small">Tap anywhere to close</span>
+    </div>,
+    document.body,
+  );
+}
+
 /** Turn a double-faced card over. */
 function FlipButton({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
@@ -131,6 +155,7 @@ export function DeckBrowser({
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
+  const [zoom, setZoom] = useState<string | null>(null);
   const flip = (n: string) =>
     setFlipped((old) => {
       const next = new Set(old);
@@ -257,7 +282,7 @@ export function DeckBrowser({
                     <h4>{heading(g)}</h4>
                     <ul>
                       {g.rows.map((r) => (
-                        <li key={r.name} onMouseEnter={() => setHover(r.name)}>
+                        <li key={r.name} onMouseEnter={() => setHover(r.name)} onClick={() => setZoom(r.name)}>
                           <span className="muted qty">{r.qty}</span>
                           <span className="nm">{r.name}</span>
                           {prefs.cost && r.card && <Cost cost={r.card.cost} />}
@@ -285,7 +310,7 @@ export function DeckBrowser({
                 <h4>{heading(g)}</h4>
                 <div className="card-grid">
                   {g.rows.map((r) => (
-                    <figure key={r.name} title={r.name}>
+                    <figure key={r.name} title={r.name} onClick={() => setZoom(r.name)}>
                       <CardPic name={r.name} card={r.card} back={flipped.has(r.name)} turn={false} />
                       {r.qty > 1 && <span className="qty-badge">×{r.qty}</span>}
                       {r.card?.back && <FlipButton on={flipped.has(r.name)} onClick={() => flip(r.name)} />}
@@ -307,7 +332,7 @@ export function DeckBrowser({
                       {piles.map((pile, i) => (
                         <div key={i} className="pile">
                           {pile.map((r) => (
-                            <figure key={r.name} title={r.name} tabIndex={0}>
+                            <figure key={r.name} title={r.name} tabIndex={0} onClick={() => setZoom(r.name)} onKeyDown={(e) => e.key === "Enter" && setZoom(r.name)}>
                               <CardPic name={r.name} card={r.card} back={flipped.has(r.name)} turn={false} />
                               {r.qty > 1 && <span className="qty-badge">×{r.qty}</span>}
                               {r.card?.back && <FlipButton on={flipped.has(r.name)} onClick={() => flip(r.name)} />}
@@ -323,6 +348,7 @@ export function DeckBrowser({
           )}
         </>
       )}
+      {zoom && <CardZoom name={zoom} card={info?.[zoom]} onClose={() => setZoom(null)} />}
     </div>
   );
 }

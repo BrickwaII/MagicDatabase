@@ -955,3 +955,13 @@ header select.year-switch { appearance: none; -webkit-appearance: none; padding:
   .diff.has-pics .diff-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 560px; }
 }
 .diff-cards .diff-card { width: auto; flex: none; }
+
+/* Decklist: tap a card to see it full size */
+.browser-list li, .card-grid figure, .pile figure { cursor: zoom-in; }
+.card-zoom { align-items: center; flex-wrap: wrap; }
+.card-zoom img { width: min(340px, 86vw); height: auto; border-radius: 4.75% / 3.5%; box-shadow: 0 10px 40px rgb(0 0 0 / 0.5); }
+.card-zoom.pair img { width: min(320px, 44vw); }
+.card-zoom .sideways { width: min(480px, 92vw); box-shadow: 0 10px 40px rgb(0 0 0 / 0.5); }
+.card-zoom .sideways img { box-shadow: none; }
+.card-zoom.pair .sideways { width: min(440px, 92vw); }
+@media (max-width: 760px) { .card-zoom.pair { flex-direction: column; } .card-zoom.pair img { width: min(300px, 70vw); max-height: 42vh; width: auto; } }
