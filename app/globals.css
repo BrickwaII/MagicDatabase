@@ -1177,3 +1177,32 @@ table.h2h-heat td.few { color: var(--muted); }
   table.h2h-heat th { padding: 2px 3px; font-size: 0.72rem; }
   table.h2h-heat tbody th { max-width: 5.5em; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ---- Ratings: dot-and-range rows ---- */
+.ratings-min .fgroup { margin: 0; }
+.range-rows { display: grid; gap: 2px; margin-top: 10px; }
+.range-row { display: grid; grid-template-columns: minmax(7em, 13em) 1fr 3.4em; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.range-row.rr-axis { border-bottom: 0; padding-top: 2px; }
+.rr-label { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.rr-label .small { white-space: nowrap; }
+.rr-track { position: relative; height: 18px; }
+.rr-axis .rr-track { height: 1.2em; }
+.rr-axis .rr-track span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.rr-centre { position: absolute; top: -5px; bottom: -5px; border-left: 1px dashed var(--muted); }
+.rr-range { position: absolute; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: color-mix(in srgb, var(--text) 22%, transparent); }
+.rr-dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--text); }
+.range-row.hl .rr-dot { background: var(--accent); }
+.range-row.hl .rr-range { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.rr-num { text-align: right; font-family: var(--font-head); font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.range-row.hl .rr-num { color: var(--accent); }
+@media (max-width: 760px) {
+  .range-row { grid-template-columns: 6.5em 1fr 2.8em; gap: 8px; }
+  .rr-label .small { display: block; }
+  .rr-num { font-size: 1rem; }
+}
+/* Five stats tabs: keep them on one line on phones. */
+@media (max-width: 760px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; gap: 0; scrollbar-width: none; }
+  .tabs a { padding: 8px 6px; white-space: nowrap; flex: none; font-size: 0.95rem; }
+  .tabs a:first-child { padding-left: 2px; }
+}

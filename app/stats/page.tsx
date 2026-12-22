@@ -11,11 +11,12 @@ import { StatsTabs } from "./StatsTabs";
 import { PLAYERS_MIN, PlayersView } from "./PlayersView";
 import { CompareView } from "./CompareView";
 import { TurnOrderView } from "./TurnOrderView";
+import { RATINGS_MIN, RatingsView } from "./RatingsView";
 
 const list = (v: string | string[] | undefined) => (v === undefined ? [] : [v].flat());
-const VIEWS = ["players", "decks", "seats", "compare"] as const;
+const VIEWS = ["players", "decks", "seats", "compare", "ratings"] as const;
 type View = (typeof VIEWS)[number];
-const VIEW_LABEL: Record<View, string> = { players: "Players", decks: "Decks", seats: "Turn order", compare: "Compare" };
+const VIEW_LABEL: Record<View, string> = { players: "Players", decks: "Decks", seats: "Turn order", compare: "Compare", ratings: "Ratings" };
 
 /**
  * Each tab owns its filters: tab links carry nothing but the tab, and each tab
@@ -87,6 +88,25 @@ export default async function Stats({ searchParams }: { searchParams: Promise<Se
           rules={rules}
         />
         {counted}
+      </div>
+    );
+  }
+
+  if (view === "ratings") {
+    return (
+      <div className="stack">
+        <h1>Stats</h1>
+        {tabs}
+        <RatingsView
+          sp={sp}
+          me={me.player_id}
+          pilot={deckScope(sp.pilot, me.player_id, isPlayer)}
+          min={minGames(sp.min, RATINGS_MIN)}
+          games={games}
+          name={name}
+          decks={names.decks}
+          pickable={[...mainPlayers, ...quietPlayers]}
+        />
       </div>
     );
   }
