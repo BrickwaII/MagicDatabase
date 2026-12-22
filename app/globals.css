@@ -934,3 +934,19 @@ header select.year-switch { appearance: none; -webkit-appearance: none; padding:
   .phone-only-inline { display: inline; }
   .dh-recent .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 }
+
+/* Deck history: a small change shows the cards (wider screens); the text list stays on phones */
+.diff-cards { display: none; }
+@media (min-width: 761px) {
+  .diff.has-pics .diff-cards { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .diff.has-pics > .diff-part { display: none; }
+}
+.diff-card { position: relative; display: block; width: 130px; }
+.diff-card img { width: 100%; height: auto; border-radius: 6px; display: block; }
+.diff-card.cut img { opacity: 0.5; filter: grayscale(0.7); }
+.diff-card-tag { position: absolute; top: -6px; left: -6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; font-weight: 800; font-size: 0.85rem; color: #fff; background: #2e7d32; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); }
+.diff-card.cut .diff-card-tag { background: #c62828; }
+/* Always one row: the cards shrink to fit side by side */
+@media (min-width: 761px) { .diff.has-pics .diff-cards { flex-wrap: nowrap; gap: 8px; } }
+.diff-card { flex: 0 1 130px; min-width: 0; width: auto; }
+@media (min-width: 761px) { .history-change > .diff.has-pics { flex-basis: 100%; order: 1; } .history-change > .diff.has-pics .diff-cards { margin-top: 2px; } }
