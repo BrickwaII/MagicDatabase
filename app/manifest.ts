@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Commander",
     start_url: "/",
     display: "standalone",
-    background_color: "#f6f4ef",
+    background_color: "#f7f3ea",
     theme_color: "#6b3fa0",
-    icons: [{ src: "/icon.png", sizes: "256x256", type: "image/png" }],
+    icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png" }],
   };
 }
