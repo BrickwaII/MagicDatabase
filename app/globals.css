@@ -1237,7 +1237,7 @@ table.h2h-heat td.few { color: var(--muted); }
 .ds-avg em { position: absolute; left: 4px; bottom: 2px; font-style: normal; font-size: 0.7rem; color: var(--muted); }
 .ds-dot { position: absolute; width: 10px; height: 10px; margin: 0 0 -5px -5px; border-radius: 50%; background: color-mix(in srgb, var(--text) 35%, transparent); }
 .ds-dot:hover { background: var(--text); z-index: 2; }
-.ds-dot.named { background: var(--text); }
+.ds-dot.named:not(.unnamed) { background: var(--text); }
 .ds-dot.hot { background: var(--accent); }
 .ds-name { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 0.72rem; color: var(--text); pointer-events: none; text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface); }
 .ds-name.left { left: auto; right: 12px; }

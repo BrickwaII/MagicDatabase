@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useLayoutEffect, useRef } from "react";
 
 export interface ScatterPoint {
   key: string;
@@ -32,23 +35,27 @@ export function DeckScatter({ points, average, labelTop = 3 }: { points: Scatter
   // Gold: 5+ games and the likely range clear of the average, so 3 of 3 isn't enough.
   const isHot = (p: ScatterPoint) => p.games >= 5 && p.lo > average;
   const above = points.filter(isHot);
-  // Names: most played first, then the clearest gold; skip one that would sit on a name already placed.
-  const byKey = new Map(points.map((p) => [p.key, p]));
-  const wanted = [...mostPlayed, ...[...above].sort((a, b) => b.lo - a.lo).slice(0, labelTop).map((p) => p.key)];
-  const placed: ScatterPoint[] = [];
-  for (const k of wanted) {
-    const p = byKey.get(k)!;
-    if (placed.includes(p)) continue;
-    const clash = placed.some((q) => Math.abs(xf(q.games) - xf(p.games)) < 0.22 && Math.abs(q.winRate - p.winRate) / yTop < 0.08);
-    if (!clash) placed.push(p);
-  }
-  const named = new Set(placed.map((p) => p.key));
+  // Names: most played first, then the clearest gold. Which of them fit is settled in the
+  // browser (below), where the labels' real widths are known.
+  const wanted = [...new Set([...mostPlayed, ...[...above].sort((a, b) => b.lo - a.lo).slice(0, labelTop).map((p) => p.key)])];
+  const prio = new Map(wanted.map((k, i) => [k, i]));
+  const named = new Set(wanted);
+  const plot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = plot.current;
+    if (!el) return;
+    const fit = () => placeNames(el);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [points]);
   // Draw named and gold dots last so they sit on top.
   const rank = (p: ScatterPoint) => Number(isHot(p)) + Number(named.has(p.key));
   const ordered = [...points].sort((a, b) => rank(a) - rank(b));
   return (
     <figure className="deck-scatter">
-      <div className="ds-plot">
+      <div className="ds-plot" ref={plot}>
         <span className="ds-avg" style={{ bottom: y(average) }}>
           <em>average {pct0(average)}</em>
         </span>
@@ -63,7 +70,11 @@ export function DeckScatter({ points, average, labelTop = 3 }: { points: Scatter
               style={{ left: x(p.games), bottom: y(p.winRate) }}
               title={`${p.label}: ${p.games} games, ${pct0(p.winRate)} (likely ${pct0(p.lo)}–${pct0(p.hi)})`}
             >
-              {named.has(p.key) && <span className={`ds-name${right ? " left" : ""}`}>{p.label}</span>}
+              {named.has(p.key) && (
+                <span className={`ds-name${right ? " left" : ""}`} data-prio={prio.get(p.key)} data-side={right ? "left" : "right"}>
+                  {p.label}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -88,4 +99,49 @@ export function DeckScatter({ points, average, labelTop = 3 }: { points: Scatter
       </figcaption>
     </figure>
   );
+}
+
+/**
+ * Lay out the dot names without overlaps: in priority order, each name goes on its
+ * preferred side, else the other side, else it is hidden (its dot then looks unnamed).
+ * A name may not cover one already placed or the "average" label, nor run off the plot,
+ * and where it can it keeps off the other dots too.
+ */
+function placeNames(plot: HTMLElement) {
+  const box = plot.getBoundingClientRect();
+  const kept: DOMRect[] = [];
+  const avg = plot.querySelector(".ds-avg em");
+  if (avg) kept.push(avg.getBoundingClientRect());
+  const names = [...plot.querySelectorAll<HTMLElement>(".ds-name")].sort((a, b) => Number(a.dataset.prio) - Number(b.dataset.prio));
+  const PAD = 4;
+  const dots = [...plot.querySelectorAll<HTMLElement>(".ds-dot")];
+  const hits = (r: DOMRect, k: DOMRect) => !(r.right + PAD <= k.left || r.left >= k.right + PAD || r.bottom <= k.top || r.top >= k.bottom);
+  for (const n of names) {
+    const dot = n.parentElement!;
+    n.style.visibility = "";
+    dot.classList.remove("unnamed");
+    const others = dots.filter((d) => d !== dot).map((d) => d.getBoundingClientRect());
+    // strict: also keep off other dots; loose: only off other names.
+    const tryside = (left: boolean, strict: boolean) => {
+      n.classList.toggle("left", left);
+      const r = n.getBoundingClientRect();
+      const inside = r.left >= box.left - 40 && r.right <= box.right + 8;
+      const clear = !kept.some((k) => hits(r, k)) && (!strict || !others.some((k) => hits(r, k)));
+      return { r, ok: inside && clear };
+    };
+    const first = n.dataset.side === "left";
+    let t = tryside(first, true);
+    if (t.r.width === 0) continue; // hidden by CSS (phones show gold names only)
+    for (const [side, strict] of [[!first, true], [first, false], [!first, false]] as const) {
+      if (t.ok) break;
+      t = tryside(side, strict);
+    }
+    if (!t.ok) {
+      tryside(first, false);
+      n.style.visibility = "hidden";
+      dot.classList.add("unnamed");
+      continue;
+    }
+    kept.push(t.r);
+  }
 }
