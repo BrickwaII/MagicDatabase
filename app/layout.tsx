@@ -44,8 +44,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className={me ? "signed-in" : undefined}>
         <header className="topbar">
           <div className="wrap">
-            <Link href="/" className="brand">
-              <span aria-hidden>⚔</span> <span className="brand-first">Commander </span>Tracker
+            <Link href="/" className="brand" aria-label="Commander Tracker, home">
+              <span aria-hidden>⚔</span> <span className="brand-words"><span className="brand-first">Commander </span>Tracker</span>
             </Link>
             {me && (
               <>
@@ -94,7 +94,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                       Players
                     </NavLink>
                     {review && (
-                      <NavLink href="/review" className="phone-only">
+                      <NavLink href="/review" className="phone-only review-menu-link">
                         {REVIEW_YEAR} in Review
                       </NavLink>
                     )}
