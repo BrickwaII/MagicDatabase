@@ -1,13 +1,17 @@
 import type { CSSProperties } from "react";
 import { colorSequence } from "@/lib/colors";
-import { drawSymbol, FACTIONS, isFaction, symbolLabel, type SymbolId } from "@/lib/symbols";
+import { drawnFaction, drawSymbol, FACTIONS, isFaction, symbolLabel, type SymbolId } from "@/lib/symbols";
 
-const paint = (color: string) => (color === "off" ? "var(--sym-off)" : `var(--sym-${color.toLowerCase()})`);
+const paint = (color: string, faded = false) => {
+  const c = color === "off" ? "var(--sym-off)" : `var(--sym-${color.toLowerCase()})`;
+  return faded ? `color-mix(in srgb, ${c} var(--sym-keep), var(--sym-fade))` : c;
+};
 
 /** A deck's colours as one symbol: the pie unless it has another (pass `symbol={deckSymbol(deck)}` for a deck). */
 export function Pips({ colors, symbol = "pie" }: { colors: string; symbol?: SymbolId }) {
   const label = symbolLabel(symbol, colors);
-  if (isFaction(symbol)) {
+  const drawn = drawnFaction(symbol);
+  if (isFaction(symbol) && !drawn) {
     const { char, colors: order } = FACTIONS[symbol];
     const n = order.length;
     const stops = [...order].map((c, i) => `${paint(c)} ${(i * 100) / n}% ${((i + 1) * 100) / n}%`).join(", ");
@@ -29,12 +33,12 @@ export function Pips({ colors, symbol = "pie" }: { colors: string; symbol?: Symb
           ))}
       </span>
     );
-  const { pieces, stroke } = drawSymbol(symbol, colors);
+  const { pieces, stroke } = drawn ? { pieces: drawn, stroke: 0 } : drawSymbol(symbol as Parameters<typeof drawSymbol>[0], colors);
   return (
-    <svg className="sym" viewBox="0 0 100 100" role="img" aria-label={label} strokeWidth={stroke} strokeLinejoin="round">
+    <svg className={drawn ? "sym drawn" : "sym"} viewBox="0 0 100 100" role="img" aria-label={label} strokeWidth={stroke} strokeLinejoin="round">
       <title>{label}</title>
       {pieces.map((p, i) => (
-        <path key={i} d={p.d} style={{ fill: paint(p.color), stroke: paint(p.color) }} />
+        <path key={i} d={p.d} fillRule="evenodd" style={{ fill: paint(p.color, p.faded), stroke: paint(p.color, p.faded) }} />
       ))}
     </svg>
   );

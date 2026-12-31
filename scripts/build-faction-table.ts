@@ -12,6 +12,7 @@ const WORLDS: { group: string; sets: string[] }[] = [
   { group: "Ravnica guild", sets: ["rav", "gpt", "dis", "rtr", "gtc", "dgm", "grn", "rna", "war", "mkm", "mkc"] },
   { group: "Strixhaven college", sets: ["stx", "c21", "sos", "soc"] },
   { group: "New Capenna family", sets: ["snc", "ncc"] },
+  { group: "Alara shard", sets: ["ala", "con", "arb"] },
   { group: "Tarkir clan", sets: ["ktk", "frf", "dtk", "tdm", "tdc"] },
 ];
 

@@ -1,4 +1,5 @@
 import { colorLabel, colorSequence } from "./colors";
+import { SHARD_EMBLEMS } from "./shardEmblems";
 
 /** The ways a deck's colours can be drawn as one symbol. The pie is the default. */
 export const COLOR_SYMBOLS = [
@@ -11,7 +12,7 @@ export const COLOR_SYMBOLS = [
 ] as const;
 export type ColorSymbolId = (typeof COLOR_SYMBOLS)[number]["id"];
 
-/** Faction symbols: `char` is the glyph in app/fonts/faction-symbols.woff2, `colors` the order they're painted in. */
+/** Faction symbols: `char` is the glyph in app/fonts/faction-symbols.woff2 ("" = drawn here, see lib/shardEmblems.ts), `colors` the order they're painted in. */
 export const FACTIONS = {
   azorius: { name: "Azorius", group: "Ravnica guild", colors: "WU", char: "\ue90c" },
   dimir: { name: "Dimir", group: "Ravnica guild", colors: "UB", char: "\ue90e" },
@@ -38,6 +39,11 @@ export const FACTIONS = {
   sultai: { name: "Sultai", group: "Tarkir clan", colors: "BGU", char: "\ue919" },
   mardu: { name: "Mardu", group: "Tarkir clan", colors: "RWB", char: "\ue918" },
   temur: { name: "Temur", group: "Tarkir clan", colors: "GUR", char: "\ue91a" },
+  bant: { name: "Bant", group: "Alara shard", colors: "GWU", char: "" },
+  esper: { name: "Esper", group: "Alara shard", colors: "WUB", char: "" },
+  grixis: { name: "Grixis", group: "Alara shard", colors: "UBR", char: "" },
+  jund: { name: "Jund", group: "Alara shard", colors: "BRG", char: "" },
+  naya: { name: "Naya", group: "Alara shard", colors: "RGW", char: "" },
 } as const;
 export type FactionId = keyof typeof FACTIONS;
 export type SymbolId = ColorSymbolId | FactionId;
@@ -78,7 +84,13 @@ export const symbolLabel = (id: SymbolId, colors: string) => (isFaction(id) ? FA
 export interface Piece {
   d: string;
   color: string;
+  /** Painted fainter, behind the rest. */
+  faded?: boolean;
 }
+/** The pieces of a faction that's drawn here instead of being a glyph. */
+export const drawnFaction = (id: SymbolId): Piece[] | undefined => (SHARD_EMBLEMS as Partial<Record<SymbolId, Piece[]>>)[id];
+
+
 type Point = [number, number];
 /** The order around the card back: white on top, then clockwise. */
 const WHEEL = ["W", "U", "B", "R", "G"];
