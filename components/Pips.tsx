@@ -12,12 +12,14 @@ export function Pips({ colors, symbol = "pie" }: { colors: string; symbol?: Symb
   const label = symbolLabel(symbol, colors);
   const drawn = drawnFaction(symbol);
   if (isFaction(symbol) && !drawn) {
-    const { char, colors: order } = FACTIONS[symbol];
+    const f = FACTIONS[symbol];
+    const { char, colors: order } = f;
+    const scale = "scale" in f ? { "--sym-scale": f.scale } : {};
     const n = order.length;
     const stops = [...order].map((c, i) => `${paint(c)} ${(i * 100) / n}% ${((i + 1) * 100) / n}%`).join(", ");
     return (
       <span className="sym faction" role="img" aria-label={label} title={label}>
-        <span aria-hidden="true" style={{ backgroundImage: `linear-gradient(90deg, ${stops})` } as CSSProperties}>
+        <span aria-hidden="true" style={{ backgroundImage: `linear-gradient(90deg, ${stops})`, ...scale } as CSSProperties}>
           {char}
         </span>
       </span>

@@ -6,6 +6,7 @@ import { formatDate, playerName, type Names } from "./GameCard";
 import { splitDeckCell } from "@/lib/migrate";
 import { Pips } from "./Pips";
 import { idStripe } from "@/lib/idStripe";
+import { deckSymbol } from "@/lib/symbols";
 
 /** A small box per game: seats in turn order, the winner marked, details on the game page. */
 export function GameTile({ game, names, showStatus = false, showDate = false, className }: { game: GameWithSeats; names: Names; showStatus?: boolean; showDate?: boolean; className?: string }) {
@@ -24,12 +25,10 @@ export function GameTile({ game, names, showStatus = false, showDate = false, cl
       <ol className="tile-seats">
         {game.seats.map((s) => {
           const deck = s.deck_id ? names.decks.get(s.deck_id) : undefined;
+          const colors = deck?.colors ?? (s.guest_deck ? splitDeckCell(s.guest_deck).colors : "");
           return (
-            <li
-              key={s.seat}
-              className={s.is_winner ? "win" : undefined}
-              style={{ "--id": idStripe(deck?.colors ?? (s.guest_deck ? splitDeckCell(s.guest_deck).colors : "")) } as React.CSSProperties}
-            >
+            <li key={s.seat} className={s.is_winner ? "win" : undefined}>
+              <span className="seat-sym">{colors && <Pips colors={colors} symbol={deck && deckSymbol(deck)} />}</span>
               <span className="who-name">
                 {s.player_id === GUEST_PLAYER_ID ? (
                   playerName(names, s.player_id)
@@ -45,7 +44,7 @@ export function GameTile({ game, names, showStatus = false, showDate = false, cl
                   {deck.name}
                 </Link>
               )}
-              {!deck && s.guest_deck && <GuestDeck text={s.guest_deck} />}
+              {!deck && s.guest_deck && <GuestDeck text={s.guest_deck} pips={false} />}
             </li>
           );
         })}
@@ -54,12 +53,12 @@ export function GameTile({ game, names, showStatus = false, showDate = false, cl
   );
 }
 
-/** A guest's deck as typed: colour emoji become pips, shown in italics since it isn't a tracked deck. */
-export function GuestDeck({ text }: { text: string }) {
+/** A guest's deck as typed: colour emoji become a symbol (unless `pips` is off), shown in italics since it isn't a tracked deck. */
+export function GuestDeck({ text, pips = true }: { text: string; pips?: boolean }) {
   const { colors, name } = splitDeckCell(text);
   return (
     <span className="deck guest-deck">
-      {colors && <Pips colors={colors} />} {name}
+      {pips && colors && <Pips colors={colors} />} {name}
     </span>
   );
 }
