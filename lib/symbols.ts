@@ -12,7 +12,14 @@ export const COLOR_SYMBOLS = [
 ] as const;
 export type ColorSymbolId = (typeof COLOR_SYMBOLS)[number]["id"];
 
-/** Faction symbols: `char` is the glyph in app/fonts/faction-symbols.woff2 ("" = drawn here, see lib/shardEmblems.ts), `colors` the order they're painted in. */
+/** Faction symbols: `char` is the glyph in app/fonts/faction-symbols.woff2 ("" = drawn here, see lib/shardEmblems.ts), `colors` the order they're painted in, `scale` enlarges a flat glyph to match the rest. */
+interface Faction {
+  name: string;
+  group: string;
+  colors: string;
+  char: string;
+  scale?: number;
+}
 export const FACTIONS = {
   azorius: { name: "Azorius", group: "Ravnica guild", colors: "WU", char: "\ue90c" },
   dimir: { name: "Dimir", group: "Ravnica guild", colors: "UB", char: "\ue90e" },
@@ -37,14 +44,14 @@ export const FACTIONS = {
   abzan: { name: "Abzan", group: "Tarkir clan", colors: "WBG", char: "\ue916" },
   jeskai: { name: "Jeskai", group: "Tarkir clan", colors: "URW", char: "\ue917" },
   sultai: { name: "Sultai", group: "Tarkir clan", colors: "BGU", char: "\ue919" },
-  mardu: { name: "Mardu", group: "Tarkir clan", colors: "RWB", char: "\ue918" },
+  mardu: { name: "Mardu", group: "Tarkir clan", colors: "RWB", char: "\ue918", scale: 1.4 },
   temur: { name: "Temur", group: "Tarkir clan", colors: "GUR", char: "\ue91a" },
   bant: { name: "Bant", group: "Alara shard", colors: "GWU", char: "" },
   esper: { name: "Esper", group: "Alara shard", colors: "WUB", char: "" },
   grixis: { name: "Grixis", group: "Alara shard", colors: "UBR", char: "" },
   jund: { name: "Jund", group: "Alara shard", colors: "BRG", char: "" },
   naya: { name: "Naya", group: "Alara shard", colors: "RGW", char: "" },
-} as const;
+} as const satisfies Record<string, Faction>;
 export type FactionId = keyof typeof FACTIONS;
 export type SymbolId = ColorSymbolId | FactionId;
 
