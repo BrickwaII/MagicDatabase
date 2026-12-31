@@ -519,7 +519,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
           </label>
           <label className="short-nick">
             <span className="lbl">Short nickname (optional)</span>
-            <input value={shortName} onChange={(e) => setShortName(e.target.value)} maxLength={SHORT_NAME_MAX} style={{ width: "100%" }} placeholder="For small spots, like game cards" />
+            <input value={shortName} onChange={(e) => setShortName(e.target.value)} maxLength={SHORT_NAME_MAX} style={{ width: "100%" }} placeholder="If the full one won't fit" />
           </label>
           <label>
             <span className="lbl">Bracket</span>

@@ -1,9 +1,10 @@
-import { compactName, GUEST_PLAYER_ID } from "@/lib/schema";
+import { GUEST_PLAYER_ID } from "@/lib/schema";
 import { cardImage } from "@/lib/cardImage";
 import Link from "next/link";
 import type { GameWithSeats } from "@/lib/schema";
 import { formatDate, playerName, type Names } from "./GameCard";
 import { splitDeckCell } from "@/lib/migrate";
+import { FitDeckLink } from "./FitDeckLink";
 import { Pips } from "./Pips";
 import { idStripe } from "@/lib/idStripe";
 import { deckSymbol } from "@/lib/symbols";
@@ -39,9 +40,10 @@ export function GameTile({ game, names, showStatus = false, showDate = false, cl
                 )}
                 {s.is_winner && <span className="crown"> ♛</span>}
               </span>
-              {deck && (
+              {deck?.short_name && <FitDeckLink href={`/decks/${s.deck_id}`} name={deck.name} short={deck.short_name} />}
+              {deck && !deck.short_name && (
                 <Link href={`/decks/${s.deck_id}`} className="deck deck-link" title={`${deck.name}: deck page`}>
-                  {compactName(deck)}
+                  {deck.name}
                 </Link>
               )}
               {!deck && s.guest_deck && <GuestDeck text={s.guest_deck} pips={false} />}

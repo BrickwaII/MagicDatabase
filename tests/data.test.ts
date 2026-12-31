@@ -2,7 +2,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { compactName } from "@/lib/schema";
 import {
   addPlayerQuick,
   approveGame,
@@ -142,15 +141,15 @@ describe("games", () => {
 });
 
 describe("decks and players", () => {
-  it("keeps an optional short nickname, used only where space is tight", async () => {
+  it("keeps an optional short nickname", async () => {
     const base = { owner_player_id: "sam", name: "Captain America (Avengers)", colors: "WUR" };
     const d = await createDeck({ ...base, short_name: " Cap " }, sam);
-    expect(compactName((await getDeck(d.deck_id))!)).toBe("Cap");
-    // Saves that don't mention it leave it alone; clearing it goes back to the full name.
+    expect((await getDeck(d.deck_id))!.short_name).toBe("Cap");
+    // Saves that don't mention it leave it alone; an empty one clears it.
     await updateDeck(d.deck_id, base, sam);
     expect((await getDeck(d.deck_id))!.short_name).toBe("Cap");
     await updateDeck(d.deck_id, { ...base, short_name: "" }, sam);
-    expect(compactName((await getDeck(d.deck_id))!)).toBe(base.name);
+    expect((await getDeck(d.deck_id))!.short_name || "none").toBe("none");
     await expect(updateDeck(d.deck_id, { ...base, short_name: "x".repeat(17) }, sam)).rejects.toThrow(/16 characters/);
   });
   it("allows the same deck name for different owners, or the same owner in other colours", async () => {

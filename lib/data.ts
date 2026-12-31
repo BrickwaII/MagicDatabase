@@ -448,7 +448,7 @@ export const deckInputSchema = z.object({
     .string()
     .refine((v) => v === "" || isSymbol(v), "Unknown symbol")
     .optional(),
-  /** Optional, for tight spots like game tiles. Left out = unchanged. */
+  /** Optional, shown where the full name doesn't fit. Left out = unchanged. */
   short_name: z.string().trim().max(SHORT_NAME_MAX, `Keep the short nickname to ${SHORT_NAME_MAX} characters`).optional(),
   /** New decks only: just built, rather than an older deck newly tracked. */
   brand_new: z.boolean().default(false),

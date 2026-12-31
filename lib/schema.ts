@@ -101,14 +101,12 @@ export interface Deck {
   card_art?: Record<string, string>;
   /** The symbol its owner picked (see lib/symbols.ts); "" / undefined = automatic. */
   symbol?: string;
-  /** An optional shorter name for tight spots like game tiles (see compactName). */
+  /** An optional shorter name, shown only where the full one doesn't fit (game tiles, the deck chart). */
   short_name?: string;
   /** Its commander's faction, worked out on reading and never saved. */
   auto_symbol?: string;
 }
 
-/** What a deck is called where space is tight: its short nickname if it has one. */
-export const compactName = (d: Pick<Deck, "name" | "short_name">) => d.short_name || d.name;
 /** The longest short nickname. */
 export const SHORT_NAME_MAX = 16;
 

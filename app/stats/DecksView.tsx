@@ -9,7 +9,7 @@ import { bracketStats, colorStats, deckStats, wilson, type GroupStat, type Stats
 import { BarRows } from "@/components/charts/BarRows";
 import { DeckScatter } from "@/components/charts/DeckScatter";
 import { statsHref, type SearchParams } from "@/lib/statsUrl";
-import { compactName, type Deck, type GameWithSeats } from "@/lib/schema";
+import type { Deck, GameWithSeats } from "@/lib/schema";
 import { BracketChips, GuestsChip, MinGames, PodChips, RuleChips } from "./FilterBits";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -238,8 +238,8 @@ export function DecksView({
                   const d = decks.get(s.deck_id);
                   return {
                     key: `${s.player_id}|${s.deck_id}`,
-                    label: `${d ? compactName(d) : s.deck_id}${all ? ` (${name(s.player_id)})` : ""}`,
-                    title: d?.name,
+                    label: `${d?.name ?? s.deck_id}${all ? ` (${name(s.player_id)})` : ""}`,
+                    short: d?.short_name && `${d.short_name}${all ? ` (${name(s.player_id)})` : ""}`,
                     href: `/decks/${encodeURIComponent(s.deck_id)}`,
                     games: s.games,
                     winRate: s.winRate,

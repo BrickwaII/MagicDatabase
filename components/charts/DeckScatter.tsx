@@ -6,8 +6,8 @@ import { useLayoutEffect, useRef } from "react";
 export interface ScatterPoint {
   key: string;
   label: string;
-  /** The full name for the hover text, when the label is a shorter one. */
-  title?: string;
+  /** Tried when there's no room for the label. */
+  short?: string;
   href: string;
   games: number;
   winRate: number;
@@ -70,10 +70,10 @@ export function DeckScatter({ points, average, labelTop = 3 }: { points: Scatter
               href={p.href}
               className={`ds-dot${hot ? " hot" : ""}${named.has(p.key) ? " named" : ""}`}
               style={{ left: x(p.games), bottom: y(p.winRate) }}
-              title={`${p.title ?? p.label}: ${p.games} games, ${pct0(p.winRate)} (likely ${pct0(p.lo)}–${pct0(p.hi)})`}
+              title={`${p.label}: ${p.games} games, ${pct0(p.winRate)} (likely ${pct0(p.lo)}–${pct0(p.hi)})`}
             >
               {named.has(p.key) && (
-                <span className={`ds-name${right ? " left" : ""}`} data-prio={prio.get(p.key)} data-side={right ? "left" : "right"}>
+                <span className={`ds-name${right ? " left" : ""}`} data-prio={prio.get(p.key)} data-side={right ? "left" : "right"} data-full={p.label} data-short={p.short}>
                   {p.label}
                 </span>
               )}
@@ -105,7 +105,8 @@ export function DeckScatter({ points, average, labelTop = 3 }: { points: Scatter
 
 /**
  * Lay out the dot names without overlaps: in priority order, each name goes on its
- * preferred side, else the other side, else it is hidden (its dot then looks unnamed).
+ * preferred side, else the other side, else it tries the deck's short nickname the same
+ * way, else it is hidden (its dot then looks unnamed).
  * A name may not cover one already placed or the "average" label, nor run off the plot,
  * and where it can it keeps off the other dots too.
  */
@@ -121,6 +122,7 @@ function placeNames(plot: HTMLElement) {
   for (const n of names) {
     const dot = n.parentElement!;
     n.style.visibility = "";
+    n.textContent = n.dataset.full ?? "";
     dot.classList.remove("unnamed");
     const others = dots.filter((d) => d !== dot).map((d) => d.getBoundingClientRect());
     // strict: also keep off other dots; loose: only off other names.
@@ -134,9 +136,17 @@ function placeNames(plot: HTMLElement) {
     const first = n.dataset.side === "left";
     let t = tryside(first, true);
     if (t.r.width === 0) continue; // hidden by CSS (phones show gold names only)
-    for (const [side, strict] of [[!first, true], [first, false], [!first, false]] as const) {
+    const rest = [[!first, true], [first, false], [!first, false]] as const;
+    for (const [side, strict] of rest) {
       if (t.ok) break;
       t = tryside(side, strict);
+    }
+    if (!t.ok && n.dataset.short) {
+      n.textContent = n.dataset.short;
+      for (const [side, strict] of [[first, true], ...rest] as const) {
+        t = tryside(side, strict);
+        if (t.ok) break;
+      }
     }
     if (!t.ok) {
       tryside(first, false);
