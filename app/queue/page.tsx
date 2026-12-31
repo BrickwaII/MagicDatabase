@@ -1,3 +1,4 @@
+import { deckSymbol } from "@/lib/symbols";
 import { approveGameAction, rejectGameAction } from "@/app/actions";
 import { GameCard } from "@/components/GameCard";
 import { BulkLink } from "@/components/BulkLink";
@@ -50,6 +51,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
             deck_id: d.deck_id,
             name: d.name,
             colors: d.colors,
+            symbol: deckSymbol(d),
             owner: names.players.get(d.owner_player_id)?.display_name ?? d.owner_player_id,
             slots: cmds
               .filter((c) => c.deck_id === d.deck_id && c.role !== "companion" && !c.scryfall_oracle_id)

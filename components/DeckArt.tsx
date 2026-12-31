@@ -2,13 +2,14 @@ import Link from "next/link";
 import { cardImage } from "@/lib/cardImage";
 import { Pips } from "./Pips";
 import { idStripe } from "@/lib/idStripe";
+import type { SymbolId } from "@/lib/symbols";
 
 /** A deck's commander art (both halves for a partner pair), or its colours if not linked yet. */
-export function DeckArt({ images, colors, name, size = "art_crop" }: { images: string[]; colors: string; name: string; size?: "art_crop" | "normal" }) {
+export function DeckArt({ images, colors, symbol, name, size = "art_crop" }: { images: string[]; colors: string; symbol?: SymbolId; name: string; size?: "art_crop" | "normal" }) {
   if (images.length === 0)
     return (
       <div className={`deck-art empty ${size}`}>
-        <Pips colors={colors} />
+        <Pips colors={colors} symbol={symbol} />
       </div>
     );
   return (
@@ -25,6 +26,7 @@ export interface DeckTileData {
   deck_id: string;
   name: string;
   colors: string;
+  symbol: SymbolId;
   images: string[];
   commander: string;
   games: number;
@@ -51,11 +53,11 @@ export function DeckTile({ d }: { d: DeckTileData }) {
       className="deck-tile"
       style={{ opacity: d.active ? 1 : 0.6, "--id": idStripe(d.colors) } as React.CSSProperties}
     >
-      <DeckArt images={d.images} colors={d.colors} name={d.name} />
+      <DeckArt images={d.images} colors={d.colors} symbol={d.symbol} name={d.name} />
       <div className="deck-tile-body">
         <div className="deck-tile-name">
           <strong>{d.name}</strong>
-          <Pips colors={d.colors} />
+          <Pips colors={d.colors} symbol={d.symbol} />
         </div>
         {(d.ownerName || (d.commander && d.commander !== d.name)) && (
           <div className="small muted deck-tile-sub">

@@ -1,3 +1,4 @@
+import { deckSymbol } from "@/lib/symbols";
 import { getYear, inYear } from "@/lib/year";
 import Link from "next/link";
 import { DeckFilters, DecksTable, type DeckRow } from "@/components/DecksTable";
@@ -40,6 +41,7 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     deck_id: d.deck_id,
     name: d.name,
     colors: d.colors,
+    symbol: deckSymbol(d),
     owner: name(d.owner_player_id),
     commander: (cmdsByDeck.get(d.deck_id) ?? []).join(" + "),
     unresolved: d.commander_status === "unresolved",
@@ -61,6 +63,7 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     deck_id: r.deck_id,
     name: r.name,
     colors: r.colors,
+    symbol: r.symbol,
     images: images.get(r.deck_id) ?? [],
     commander: r.commander,
     games: r.games,

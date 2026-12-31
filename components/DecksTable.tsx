@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Pips } from "@/components/Pips";
 import { colorRank } from "@/lib/colors";
+import type { SymbolId } from "@/lib/symbols";
 import { BorrowersToggle, withPilots } from "./DeckGrid";
 import { MinGames } from "./DeckGrid";
 
@@ -12,6 +13,7 @@ export interface DeckRow {
   deck_id: string;
   name: string;
   colors: string;
+  symbol: SymbolId;
   owner: string;
   commander: string;
   unresolved: boolean;
@@ -202,7 +204,7 @@ export function DecksTable({
                   </Link>
                 </td>
                 <td>
-                  <Pips colors={d.colors} />
+                  <Pips colors={d.colors} symbol={d.symbol} />
                 </td>
                 {showOwner && <td>{d.owner}</td>}
                 <td className="opt">

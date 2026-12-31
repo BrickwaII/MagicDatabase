@@ -2,6 +2,7 @@ import { YearSwitch } from "@/components/YearSwitch";
 import { getYear, yearOptions } from "@/lib/year";
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { REVIEW_YEAR, reviewOpen } from "@/lib/review/data";
@@ -17,6 +18,8 @@ import "./globals.css";
 
 const barlow = Barlow_Condensed({ subsets: ["latin"], weight: ["500", "600", "700", "800"], variable: "--font-barlow", display: "swap" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+
+const factionFont = localFont({ src: "./fonts/faction-symbols.woff2", variable: "--font-faction", display: "block", preload: false });
 
 export const metadata: Metadata = { title: "Commander Tracker", description: "Our Commander games, decks and stats" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -40,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const adminBadge = pending + newFeedback + joining;
   const review = reviewOpen();
   return (
-    <html lang="en" data-theme={themeAttr} className={`${barlow.variable} ${inter.variable}`}>
+    <html lang="en" data-theme={themeAttr} className={`${barlow.variable} ${inter.variable} ${factionFont.variable}`}>
       <body className={me ? "signed-in" : undefined}>
         <header className="topbar">
           <div className="wrap">
