@@ -56,7 +56,7 @@ export function DeckPicker({ value, onChange, decks, ownerId, playerName, comman
       deck: d,
       own: d.owner_player_id === ownerId,
       // Leading space so " word" finds the start of any word in the name, owner or commanders.
-      haystack: ` ${d.name} ${playerName(d.owner_player_id)} ${commanders[d.deck_id] ?? ""}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " "),
+      haystack: ` ${d.name} ${d.short_name ?? ""} ${playerName(d.owner_player_id)} ${commanders[d.deck_id] ?? ""}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " "),
     });
     const own = decks.filter((d) => d.owner_player_id === ownerId).sort(byName).map(mk);
     const others = decks

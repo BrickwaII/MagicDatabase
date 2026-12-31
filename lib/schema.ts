@@ -18,6 +18,7 @@ export const TABS = {
     "art_y",
     "card_art",
     "symbol",
+    "short_name",
   ],
   DeckCommanders: ["deck_id", "slot", "role", "scryfall_oracle_id", "card_name", "typed_name", "scryfall_id", "image"],
   Games: [
@@ -100,9 +101,16 @@ export interface Deck {
   card_art?: Record<string, string>;
   /** The symbol its owner picked (see lib/symbols.ts); "" / undefined = automatic. */
   symbol?: string;
+  /** An optional shorter name for tight spots like game tiles (see compactName). */
+  short_name?: string;
   /** Its commander's faction, worked out on reading and never saved. */
   auto_symbol?: string;
 }
+
+/** What a deck is called where space is tight: its short nickname if it has one. */
+export const compactName = (d: Pick<Deck, "name" | "short_name">) => d.short_name || d.name;
+/** The longest short nickname. */
+export const SHORT_NAME_MAX = 16;
 
 export type DeckChangeKind = "created" | "bracket" | "commander" | "list" | "note";
 
@@ -308,6 +316,7 @@ export const parse = {
     ...(r.art_y !== undefined && r.art_y !== "" && !isNaN(Number(r.art_y)) ? { art_y: Math.max(0, Math.min(100, Number(r.art_y))) } : {}),
     ...(r.card_art ? { card_art: jsonMap(r.card_art) } : {}),
     ...(r.symbol ? { symbol: r.symbol } : {}),
+    ...(r.short_name ? { short_name: r.short_name } : {}),
   }),
   comment: (r: RawRow): Comment => ({
     comment_id: r.comment_id ?? "",
@@ -413,7 +422,7 @@ const s = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 
 export const serialize = {
   player: (p: Player): RawRow => ({ ...p, active: s(p.active) }),
-  deck: ({ auto_symbol: _auto, ...d }: Deck): RawRow => ({ ...d, symbol: d.symbol ?? "", active: s(d.active), precon: d.precon ? "true" : "", art_y: d.art_y === undefined ? "" : String(Math.round(d.art_y)), card_art: d.card_art && Object.keys(d.card_art).length ? JSON.stringify(d.card_art) : "" }),
+  deck: ({ auto_symbol: _auto, ...d }: Deck): RawRow => ({ ...d, symbol: d.symbol ?? "", short_name: d.short_name ?? "", active: s(d.active), precon: d.precon ? "true" : "", art_y: d.art_y === undefined ? "" : String(Math.round(d.art_y)), card_art: d.card_art && Object.keys(d.card_art).length ? JSON.stringify(d.card_art) : "" }),
   deckCommander: (c: DeckCommander): RawRow => ({ ...c, slot: s(c.slot) }),
   deckChange: (c: DeckChange): RawRow => ({ ...c }),
   feedback: (f: Feedback): RawRow => ({ ...f }),

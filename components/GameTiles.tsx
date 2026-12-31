@@ -1,4 +1,4 @@
-import { GUEST_PLAYER_ID } from "@/lib/schema";
+import { compactName, GUEST_PLAYER_ID } from "@/lib/schema";
 import { cardImage } from "@/lib/cardImage";
 import Link from "next/link";
 import type { GameWithSeats } from "@/lib/schema";
@@ -41,7 +41,7 @@ export function GameTile({ game, names, showStatus = false, showDate = false, cl
               </span>
               {deck && (
                 <Link href={`/decks/${s.deck_id}`} className="deck deck-link" title={`${deck.name}: deck page`}>
-                  {deck.name}
+                  {compactName(deck)}
                 </Link>
               )}
               {!deck && s.guest_deck && <GuestDeck text={s.guest_deck} pips={false} />}

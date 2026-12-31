@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
 import { ratingsFor, runningElo, winChance, type DeckRating } from "@/lib/ratings";
 import { FormChart } from "@/components/charts/FormChart";
-import { GUEST_PLAYER_ID, type Deck, type GameWithSeats } from "@/lib/schema";
+import { compactName, GUEST_PLAYER_ID, type Deck, type GameWithSeats } from "@/lib/schema";
 import { playerHref, statsHref, tabHref, type SearchParams } from "@/lib/statsUrl";
 import { MinGames } from "./FilterBits";
 
@@ -92,8 +92,11 @@ export function RatingsView({
     id === GUEST_PLAYER_ID ? <span className="muted">Guests (pooled)</span> : <Link href={playerHref(id)}>{name(id)}</Link>;
 
   const all = pilot === "all";
-  const deckName = (d: DeckRating) =>
-    d.key.startsWith("guest:") ? d.key.slice(6).replace(/\b\w/g, (c) => c.toUpperCase()) || "Unknown guest deck" : (decks.get(d.key)?.name ?? "No deck recorded");
+  const deckName = (d: DeckRating) => {
+    const deck = decks.get(d.key);
+    if (deck) return compactName(deck);
+    return d.key.startsWith("guest:") ? d.key.slice(6).replace(/\b\w/g, (c) => c.toUpperCase()) || "Unknown guest deck" : "No deck recorded";
+  };
   const deckRows = r.decks
     .filter((d) => d.games >= DECK_MIN && (all ? true : d.pilot === pilot) && !d.key.startsWith("unknown:"))
     .sort((a, b) => (all ? name(a.pilot).localeCompare(name(b.pilot)) : 0) || b.vsPilot - a.vsPilot);
@@ -206,7 +209,7 @@ export function RatingsView({
               centreLabel="pilot's usual"
               rows={deckRows.map((d) => ({
                 key: d.key,
-                label: d.key.startsWith("guest:") ? deckName(d) : <Link href={`/decks/${encodeURIComponent(d.key)}`}>{deckName(d)}</Link>,
+                label: d.key.startsWith("guest:") ? deckName(d) : <Link href={`/decks/${encodeURIComponent(d.key)}`} title={decks.get(d.key)?.name}>{deckName(d)}</Link>,
                 sub: `${all ? `${name(d.pilot)} · ` : ""}${d.wins} of ${d.games}`,
                 value: d.vsPilot,
                 lo: d.vsLo,
