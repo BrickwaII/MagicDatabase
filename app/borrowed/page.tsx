@@ -1,3 +1,4 @@
+import { deckSymbol } from "@/lib/symbols";
 import { HowItWorks } from "@/components/HowItWorks";
 import Link from "next/link";
 import { moveBorrowedAction } from "@/app/actions";
@@ -47,7 +48,7 @@ function Suggestion({ s, pilot, ticked }: { s: BorrowSuggestion; pilot: string; 
               {pilot}&apos;s {s.from.name}
             </strong>
           </Link>{" "}
-          <Pips colors={s.from.colors} /> <span className="muted small">({s.seats.length} game{s.seats.length === 1 ? "" : "s"})</span>
+          <Pips colors={s.from.colors} symbol={deckSymbol(s.from)} /> <span className="muted small">({s.seats.length} game{s.seats.length === 1 ? "" : "s"})</span>
           {"  →  "}
           {s.into ? (
             <Link href={`/decks/${s.into.deck_id}`}>

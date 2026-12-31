@@ -1,3 +1,4 @@
+import { deckSymbol, isFaction, symbolName } from "@/lib/symbols";
 import { getYear, inYear, yearOptions } from "@/lib/year";
 import { YearSwitch } from "@/components/YearSwitch";
 import { OpenOnDesktop, SubTabs } from "@/components/DeckSections";
@@ -74,6 +75,8 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
       }
   const borrowed = [...pilots.entries()].filter(([pid]) => pid !== deck.owner_player_id);
 
+  const symbol = deckSymbol(deck);
+  const symbolTitle = isFaction(symbol) ? symbolName(symbol) : colorName(deck.colors);
   return (
     <div className="stack">
       <div className="deck-hero">
@@ -87,8 +90,8 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
           {art.length > 0 && <CardPeek images={art} name={deck.name} />}
           <div className="db-text">
             <h1>
-              {deck.name} <Pips colors={deck.colors} />
-              {colorName(deck.colors) && <span className="color-name">{colorName(deck.colors)}</span>}
+              {deck.name} <Pips colors={deck.colors} symbol={symbol} />
+              {symbolTitle && <span className="color-name">{symbolTitle}</span>}
               {deck.precon && <span className="badge" style={{ marginLeft: 8, verticalAlign: "middle" }}>Unaltered precon</span>}
             </h1>
             <div className="muted">

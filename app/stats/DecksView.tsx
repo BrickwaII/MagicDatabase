@@ -1,3 +1,4 @@
+import { deckSymbol } from "@/lib/symbols";
 import Link from "next/link";
 import { AutoForm } from "@/components/AutoForm";
 import { Fold } from "@/components/Fold";
@@ -84,7 +85,7 @@ export function DecksView({
         {d && !d.active && <span className="small muted"> · retired</span>}
       </span>
     );
-    const pips = d ? <Pips key="colors" colors={d.colors} /> : "";
+    const pips = d ? <Pips key="colors" colors={d.colors} symbol={deckSymbol(d)} /> : "";
     return {
       key: `${s.player_id}|${s.deck_id}`,
       cells: [deckCell, pips, ...(all ? [name(s.player_id)] : []), s.games, s.wins, pct(s.winRate), s.lastPlayed],
@@ -204,7 +205,7 @@ export function DecksView({
           {best && bestDeck && (
             <div className="best">
               <b>
-                <Pips colors={bestDeck.colors} /> {bestDeck.name}
+                <Pips colors={bestDeck.colors} symbol={deckSymbol(bestDeck)} /> {bestDeck.name}
               </b>
               <span>
                 best: {best.wins} of {best.games} ({pct(best.winRate)})

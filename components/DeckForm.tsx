@@ -22,6 +22,8 @@ import {
 import { cardImage } from "@/lib/cardImage";
 import { colorLabel } from "@/lib/colors";
 import { Pips } from "./Pips";
+import { SymbolPicker } from "./SymbolPicker";
+import { commanderFaction } from "@/lib/commanderFaction";
 
 /** A commander slot is either a real Scryfall card or a typed, unresolved name. */
 interface Slot {
@@ -311,6 +313,7 @@ interface Props {
     active: boolean;
     list_url?: string;
     precon?: boolean;
+    symbol?: string;
     commanders: DeckCommander[];
   };
 }
@@ -328,6 +331,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   const [linkText, setLinkText] = useState("");
   const [linkNote, setLinkNote] = useState("");
   const [precon, setPrecon] = useState(!!initial?.precon);
+  const [symbol, setSymbol] = useState(initial?.symbol ?? "");
   const [active, setActive] = useState(initial?.active ?? true);
   const [manualColors, setManualColors] = useState(initial?.colors ?? "");
   const cmds = initial?.commanders ?? [];
@@ -420,7 +424,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
       const res = await saveDeck({
         id: deckId,
         active,
-        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, precon, brand_new: brandNew },
+        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, precon, symbol, brand_new: brandNew },
       });
       if (res.ok) {
         router.push(backTo);
@@ -629,6 +633,8 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
           </div>
         )}
       </fieldset>
+
+      {colors && <SymbolPicker colors={colors} picked={symbol} auto={commanderFaction(mainSlots.map((s) => s.oracle_id).filter(Boolean), colors)} onPick={setSymbol} />}
 
       <label className="card">
         <span className="lbl">Notes</span>

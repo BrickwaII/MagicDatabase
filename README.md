@@ -30,6 +30,12 @@ A website for our Commander group: friends sign in with Google, log games, manag
 - Decks are keyed by owner, so two players can both have a "Tidus". Colors are stored as WUBRG letters.
 - Commanders link to Scryfall oracle IDs. The second slot only offers legal pairs: Partner, Partner with, Partner—X, Friends forever, Choose a Background, and Doctor's companion. A companion can go in a separate third slot. If a card can't be found, type its name and pick colors; the deck is saved as `unresolved` and shows up in the admin queue.
 
+### Deck symbols
+
+- A deck's colors show as one symbol (`components/Pips.tsx`, `lib/symbols.ts`): the pie, unless its commander belongs to a faction (Ravnica guild, Strixhaven college, New Capenna family or Tarkir clan) whose colors match the deck, or its owner picks another one in the deck editor.
+- The pick is saved in the Decks tab's `symbol` column (blank = automatic). The app adds the column on the first deck save.
+- Commanders' factions come from `lib/factionCommanders.json`: the card's watermark, or else its first printing's set plus its colors. Rebuild it with `npx tsx scripts/build-faction-table.ts` after a set returns to one of those worlds. Corrections go in `OVERRIDES` in `lib/commanderFaction.ts`.
+
 ## Spreadsheet layout
 
 `npm run setup-sheet` creates these tabs. Each tab holds one record per row, with no formulas or merged cells. Don't edit the sheet by hand.
@@ -37,7 +43,7 @@ A website for our Commander group: friends sign in with Google, log games, manag
 | Tab | Columns |
 | --- | --- |
 | Players | player_id, display_name, email, role, active |
-| Decks | deck_id, owner_player_id, name, colors, bracket, notes, commander_status, active |
+| Decks | deck_id, owner_player_id, name, colors, bracket, notes, commander_status, active, list_url, precon, art_y, card_art, symbol |
 | DeckCommanders | deck_id, slot, role, scryfall_oracle_id, card_name, typed_name |
 | Games | game_id, day_game_no, date, status, result, brackets, win_conditions, additional_rules, notes, submitted_by, approved_by, rev, reject_reason |
 | GameSeats | game_id, seat, player_id, deck_id, is_winner |

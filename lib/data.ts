@@ -36,6 +36,8 @@ import { splitOwnerSuffix } from "./borrowed";
 import { guestDeckKey, splitGuestName } from "./guests";
 import { splitDeckCell } from "./migrate";
 import { getStore, onWrite } from "./store";
+import { commanderFaction } from "./commanderFaction";
+import { isSymbol } from "./symbols";
 import { slugify } from "./util";
 
 export class AppError extends Error {}
@@ -140,8 +142,15 @@ export async function getPlayer(id: string): Promise<Player | null> {
 }
 
 export async function listDecks(opts: { owner?: string; includeInactive?: boolean } = {}): Promise<Deck[]> {
-  return (await rows("Decks"))
+  const [deckRows, cmds] = await Promise.all([rows("Decks"), listDeckCommanders()]);
+  const oracleIds = new Map<string, string[]>();
+  for (const c of cmds) if (c.role !== "companion" && c.scryfall_oracle_id) oracleIds.set(c.deck_id, [...(oracleIds.get(c.deck_id) ?? []), c.scryfall_oracle_id]);
+  return deckRows
     .map((r) => parse.deck(r.data))
+    .map((d) => {
+      const auto_symbol = commanderFaction(oracleIds.get(d.deck_id) ?? [], d.colors);
+      return auto_symbol ? { ...d, auto_symbol } : d;
+    })
     .filter((d) => d.deck_id && (opts.includeInactive || d.active) && (!opts.owner || d.owner_player_id === opts.owner))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -433,6 +442,11 @@ export const deckInputSchema = z.object({
     .transform(cleanDeckUrl)
     .refine((u) => u === "" || /^https:\/\/(www\.)?(moxfield\.com|archidekt\.com)\//i.test(u), "Deck links must be a Moxfield or Archidekt page"),
   precon: z.boolean().optional(),
+  /** "" = automatic: the commander's faction, else the pie. Left out = unchanged. */
+  symbol: z
+    .string()
+    .refine((v) => v === "" || isSymbol(v), "Unknown symbol")
+    .optional(),
   /** New decks only: just built, rather than an older deck newly tracked. */
   brand_new: z.boolean().default(false),
 });
@@ -524,6 +538,7 @@ export async function createDeck(input: DeckInput, actor: Player, opts: { truste
     active: true,
     list_url: d.list_url,
     precon: !!d.precon,
+    ...(d.symbol ? { symbol: d.symbol } : {}),
   };
   const store = getStore();
   await store.appendRows("Decks", [serialize.deck(deck)]);
@@ -558,6 +573,7 @@ export async function updateDeck(id: string, input: DeckInput & { active?: boole
     active: input.active ?? before.active,
     list_url: d.list_url,
     precon: d.precon ?? before.precon,
+    symbol: d.symbol ?? before.symbol,
   };
   const beforeCmds = await listDeckCommanders(id);
   await store.updateRow("Decks", row.index, serialize.deck(next));

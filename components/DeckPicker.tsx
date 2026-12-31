@@ -5,6 +5,7 @@ import { colorRank } from "@/lib/colors";
 import { cardImage } from "@/lib/cardImage";
 import type { Deck } from "@/lib/schema";
 import { Pips } from "./Pips";
+import { deckSymbol } from "@/lib/symbols";
 
 interface Props {
   value: string;
@@ -125,7 +126,7 @@ export function DeckPicker({ value, onChange, decks, ownerId, playerName, comman
           }}
         >
           {thumb(selected.deck_id)}
-          <Pips colors={selected.colors} /> <strong>{selected.name}</strong>
+          <Pips colors={selected.colors} symbol={deckSymbol(selected)} /> <strong>{selected.name}</strong>
           {selected.owner_player_id !== ownerId && <span className="muted"> · {playerName(selected.owner_player_id)}&apos;s</span>}
         </button>
       ) : (
@@ -169,7 +170,7 @@ export function DeckPicker({ value, onChange, decks, ownerId, playerName, comman
                   {thumb(o.deck.deck_id)}
                   {!o.own && <span className="owner">{playerName(o.deck.owner_player_id)} —</span>}
                   <span className="name">{o.deck.name}</span>
-                  <Pips colors={o.deck.colors} />
+                  <Pips colors={o.deck.colors} symbol={deckSymbol(o.deck)} />
                 </li>
               </FragmentWithHeader>
             );

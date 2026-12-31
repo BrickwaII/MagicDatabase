@@ -7,11 +7,13 @@ import { bulkLinkAction } from "@/app/actions";
 import { normalizeColors } from "@/lib/schema";
 import { commanderQuery, identityOf, named, search, type ScryCard } from "@/lib/scryfall";
 import { Pips } from "./Pips";
+import type { SymbolId } from "@/lib/symbols";
 
 export interface UnlinkedDeck {
   deck_id: string;
   name: string;
   colors: string;
+  symbol: SymbolId;
   owner: string;
   /** Commander slots still to link, with what was typed. */
   slots: { slot: number; typed: string }[];
@@ -129,7 +131,7 @@ export function BulkLink({ decks }: { decks: UnlinkedDeck[] }) {
             <label className="bulk-head">
               <input type="checkbox" checked={!!ticked[d.deck_id]} onChange={(e) => setTicked((t) => ({ ...t, [d.deck_id]: e.target.checked }))} />
               <span>
-                <Pips colors={d.colors} /> <strong>{d.name}</strong> <span className="small muted">· {d.owner}</span>
+                <Pips colors={d.colors} symbol={d.symbol} /> <strong>{d.name}</strong> <span className="small muted">· {d.owner}</span>
               </span>
               <Link href={`/decks/${d.deck_id}/edit?back=queue`} className="small" style={{ marginLeft: "auto" }}>
                 Open editor

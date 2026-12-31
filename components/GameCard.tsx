@@ -4,6 +4,7 @@ import { splitDeckCell } from "@/lib/migrate";
 import { DeckArt } from "./DeckArt";
 import { GuestDeck } from "./GameTiles";
 import { Pips } from "./Pips";
+import { deckSymbol } from "@/lib/symbols";
 import { idStripe } from "@/lib/idStripe";
 
 export interface Names {
@@ -87,7 +88,7 @@ export function GameCard({
                   <span className="muted">
                     {" "}
                     · <Link href={`/decks/${s.deck_id}`} className="deck-link">
-                      <Pips colors={deck.colors} /> {deck.name}
+                      <Pips colors={deck.colors} symbol={deckSymbol(deck)} /> {deck.name}
                     </Link>
                   </span>
                 )}
@@ -202,7 +203,7 @@ function SeatCards({ game, names, images }: { game: GameWithSeats; names: Names;
             </div>
             {deck ? (
               <Link href={`/decks/${deck.deck_id}`} className="seat-card-art" title={`${deck.name}: deck page`}>
-                <DeckArt images={pics} colors={deck.colors} name={deck.name} size="art_crop" />
+                <DeckArt images={pics} colors={deck.colors} symbol={deckSymbol(deck)} name={deck.name} size="art_crop" />
               </Link>
             ) : (
               <div className="seat-card-art">
@@ -212,7 +213,7 @@ function SeatCards({ game, names, images }: { game: GameWithSeats; names: Names;
             <div className="seat-card-body">
               {deck ? (
                 <Link href={`/decks/${deck.deck_id}`} className="seat-card-deck">
-                  <Pips colors={deck.colors} /> <strong>{deck.name}</strong>
+                  <Pips colors={deck.colors} symbol={deckSymbol(deck)} /> <strong>{deck.name}</strong>
                 </Link>
               ) : s.guest_deck ? (
                 <GuestDeck text={s.guest_deck} />

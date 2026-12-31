@@ -1,3 +1,4 @@
+import { deckSymbol } from "@/lib/symbols";
 import { getYear, inYear } from "@/lib/year";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,6 +43,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     const r = records.get(d.deck_id) ?? { games: 0, wins: 0, last: "", lastKey: "", ownerGames: 0, ownerWins: 0 };
     return {
       ...d,
+      symbol: deckSymbol(d),
       images: images.get(d.deck_id) ?? [],
       commander: cmdNames[d.deck_id] ?? "",
       ...r,
@@ -68,6 +70,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     const d = allDecks.find((x) => x.deck_id === deckId)!;
     return {
       ...d,
+      symbol: deckSymbol(d),
       images: images.get(deckId) ?? [],
       commander: cmdNames[deckId] ?? "",
       ...r,
