@@ -6,6 +6,8 @@ import { useLayoutEffect, useRef } from "react";
 export interface ScatterPoint {
   key: string;
   label: string;
+  /** The full name for the hover text, when the label is a shorter one. */
+  title?: string;
   href: string;
   games: number;
   winRate: number;
@@ -68,7 +70,7 @@ export function DeckScatter({ points, average, labelTop = 3 }: { points: Scatter
               href={p.href}
               className={`ds-dot${hot ? " hot" : ""}${named.has(p.key) ? " named" : ""}`}
               style={{ left: x(p.games), bottom: y(p.winRate) }}
-              title={`${p.label}: ${p.games} games, ${pct0(p.winRate)} (likely ${pct0(p.lo)}–${pct0(p.hi)})`}
+              title={`${p.title ?? p.label}: ${p.games} games, ${pct0(p.winRate)} (likely ${pct0(p.lo)}–${pct0(p.hi)})`}
             >
               {named.has(p.key) && (
                 <span className={`ds-name${right ? " left" : ""}`} data-prio={prio.get(p.key)} data-side={right ? "left" : "right"}>

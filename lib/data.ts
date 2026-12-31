@@ -9,6 +9,7 @@ import {
   GUEST_PLAYER_ID,
   MAX_SEATS,
   MIN_SEATS,
+  SHORT_NAME_MAX,
   normalizeColors,
   parse,
   serialize,
@@ -447,6 +448,8 @@ export const deckInputSchema = z.object({
     .string()
     .refine((v) => v === "" || isSymbol(v), "Unknown symbol")
     .optional(),
+  /** Optional, for tight spots like game tiles. Left out = unchanged. */
+  short_name: z.string().trim().max(SHORT_NAME_MAX, `Keep the short nickname to ${SHORT_NAME_MAX} characters`).optional(),
   /** New decks only: just built, rather than an older deck newly tracked. */
   brand_new: z.boolean().default(false),
 });
@@ -539,6 +542,7 @@ export async function createDeck(input: DeckInput, actor: Player, opts: { truste
     list_url: d.list_url,
     precon: !!d.precon,
     ...(d.symbol ? { symbol: d.symbol } : {}),
+    ...(d.short_name ? { short_name: d.short_name } : {}),
   };
   const store = getStore();
   await store.appendRows("Decks", [serialize.deck(deck)]);
@@ -574,6 +578,7 @@ export async function updateDeck(id: string, input: DeckInput & { active?: boole
     list_url: d.list_url,
     precon: d.precon ?? before.precon,
     symbol: d.symbol ?? before.symbol,
+    short_name: d.short_name ?? before.short_name,
   };
   const beforeCmds = await listDeckCommanders(id);
   await store.updateRow("Decks", row.index, serialize.deck(next));

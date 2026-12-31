@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { deleteDeckAction, previewDeckLinkAction, saveDeck } from "@/app/actions";
-import { BRACKETS, COLOR_ORDER, type DeckCommander, type Player } from "@/lib/schema";
+import { BRACKETS, COLOR_ORDER, SHORT_NAME_MAX, type DeckCommander, type Player } from "@/lib/schema";
 import {
   byOracleId,
   canPair,
@@ -314,6 +314,7 @@ interface Props {
     list_url?: string;
     precon?: boolean;
     symbol?: string;
+    short_name?: string;
     commanders: DeckCommander[];
   };
 }
@@ -332,6 +333,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
   const [linkNote, setLinkNote] = useState("");
   const [precon, setPrecon] = useState(!!initial?.precon);
   const [symbol, setSymbol] = useState(initial?.symbol ?? "");
+  const [shortName, setShortName] = useState(initial?.short_name ?? "");
   const [active, setActive] = useState(initial?.active ?? true);
   const [manualColors, setManualColors] = useState(initial?.colors ?? "");
   const cmds = initial?.commanders ?? [];
@@ -424,7 +426,7 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
       const res = await saveDeck({
         id: deckId,
         active,
-        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, precon, symbol, brand_new: brandNew },
+        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, precon, symbol, short_name: shortName, brand_new: brandNew },
       });
       if (res.ok) {
         router.push(backTo);
@@ -514,6 +516,10 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
               style={{ width: "100%" }}
               placeholder={mainSlots.map((s) => s.name || s.typed).filter(Boolean).join(" + ") || "Blank = the commander's name"}
             />
+          </label>
+          <label className="short-nick">
+            <span className="lbl">Short nickname (optional)</span>
+            <input value={shortName} onChange={(e) => setShortName(e.target.value)} maxLength={SHORT_NAME_MAX} style={{ width: "100%" }} placeholder="For small spots, like game cards" />
           </label>
           <label>
             <span className="lbl">Bracket</span>

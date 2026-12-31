@@ -34,6 +34,7 @@ A website for our Commander group: friends sign in with Google, log games, manag
 
 - A deck's colors show as one symbol (`components/Pips.tsx`, `lib/symbols.ts`): the pie, unless its commander belongs to a faction (Ravnica guild, Strixhaven college, New Capenna family, Tarkir clan or Alara shard) whose colors match the deck, or its owner picks another one in the deck editor.
 - The pick is saved in the Decks tab's `symbol` column (blank = automatic). The app adds the column on the first deck save.
+- A deck can have an optional short nickname (`short_name`, up to 16 characters). Game tiles, the deck chart and deck ratings use it (`compactName` in `lib/schema.ts`); everywhere else shows the full name.
 - Commanders' factions come from `lib/factionCommanders.json`: the card's watermark, or else its first printing's set plus its colors. Rebuild it with `npx tsx scripts/build-faction-table.ts` after a set returns to one of those worlds. Corrections go in `OVERRIDES` in `lib/commanderFaction.ts`.
 - The five Alara shard emblems are drawn in `lib/shardEmblems.ts`, since the shards have no published symbols. The other factions are glyphs in `app/fonts`.
 
@@ -44,7 +45,7 @@ A website for our Commander group: friends sign in with Google, log games, manag
 | Tab | Columns |
 | --- | --- |
 | Players | player_id, display_name, email, role, active |
-| Decks | deck_id, owner_player_id, name, colors, bracket, notes, commander_status, active, list_url, precon, art_y, card_art, symbol |
+| Decks | deck_id, owner_player_id, name, colors, bracket, notes, commander_status, active, list_url, precon, art_y, card_art, symbol, short_name |
 | DeckCommanders | deck_id, slot, role, scryfall_oracle_id, card_name, typed_name |
 | Games | game_id, day_game_no, date, status, result, brackets, win_conditions, additional_rules, notes, submitted_by, approved_by, rev, reject_reason |
 | GameSeats | game_id, seat, player_id, deck_id, is_winner |
