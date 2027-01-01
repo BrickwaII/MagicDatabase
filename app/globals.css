@@ -594,8 +594,9 @@ input, select, textarea { font-size: max(16px, 1em); }
 /* ---------- Top bar ---------- */
 .topbar { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
 .topbar .wrap { display: flex; align-items: center; gap: 18px; min-height: 52px; }
-.brand { font-weight: 800; font-size: 1.35rem; color: var(--text); white-space: nowrap; text-transform: uppercase; letter-spacing: 0.02em; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 1.35rem; color: var(--text); white-space: nowrap; text-transform: uppercase; letter-spacing: 0.02em; }
 .brand:hover { text-decoration: none; }
+.brand-mark { flex: none; width: 30px; height: 30px; }
 .nav { display: flex; gap: 2px; flex: 1; min-width: 0; }
 .nav a { color: var(--muted); padding: 6px 10px; border-radius: var(--radius); font-weight: 500; white-space: nowrap; }
 .nav a:hover { color: var(--text); text-decoration: none; background: var(--surface-2); }
@@ -911,8 +912,9 @@ header select.year-switch { width: 78px; max-width: 78px; }
 header select.year-switch { width: 90px; max-width: 90px; padding-right: 24px; }
 @media (max-width: 760px) { header select.year-switch { width: 64px; max-width: 64px; height: 28px; padding: 0 16px 0 6px; font-size: 0.9rem; background-position: right 4px center; } header .bar-end { gap: 6px; } }
 header select.year-switch { appearance: none; -webkit-appearance: none; padding: 0 20px 0 8px; height: 30px; width: auto; max-width: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 10px center, right 6px center; background-size: 4px 4px, 4px 4px; background-repeat: no-repeat; }
-@media (max-width: 760px) { .brand { font-size: 1rem; letter-spacing: 0; } header .bar-end { gap: 4px; } }
+@media (max-width: 760px) { .brand { font-size: 1rem; letter-spacing: 0; gap: 7px; } .brand-mark { width: 26px; height: 26px; } header .bar-end { gap: 4px; } }
 @media (max-width: 400px) { .signed-in .brand-first { display: none; } }
+@media (max-width: 380px) { .signed-in .brand-words { display: none; } }
 /* Tablet widths: the full menu doesn't fit beside the year switch, Admin and Log game.
    Shorten the name, then drop it to the mark; Review stays in the name menu. */
 @media (min-width: 761px) and (max-width: 1060px) {
