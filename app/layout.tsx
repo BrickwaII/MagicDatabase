@@ -13,6 +13,7 @@ import { isAdmin } from "@/lib/permissions";
 import { SignOutButton } from "@/components/AuthButtons";
 import { Dropdown } from "@/components/Dropdown";
 import { ThemePicker } from "@/components/ThemePicker";
+import { Logo } from "@/components/Logo";
 import { NavLink } from "@/components/NavLink";
 import "./globals.css";
 
@@ -48,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="topbar">
           <div className="wrap">
             <Link href="/" className="brand" aria-label="Commander Tracker, home">
-              <span aria-hidden>⚔</span> <span className="brand-words"><span className="brand-first">Commander </span>Tracker</span>
+              <Logo className="brand-mark" /><span className="brand-words"><span className="brand-first">Commander </span>Tracker</span>
             </Link>
             {me && (
               <>
