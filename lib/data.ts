@@ -325,8 +325,7 @@ export async function createGame(input: GameInput, actor: Player): Promise<GameW
   };
   const seats: GameSeat[] = v.seats.map((s) => ({ ...s, game_id: game.game_id }));
   const store = getStore();
-  await store.appendRows("Games", [serialize.game(game)]);
-  await store.appendRows("GameSeats", seats.map(serialize.seat));
+  await Promise.all([store.appendRows("Games", [serialize.game(game)]), store.appendRows("GameSeats", seats.map(serialize.seat))]);
   await audit(actor, "game", game.game_id, "create", undefined, { ...game, seats });
   return { ...game, seats };
 }
