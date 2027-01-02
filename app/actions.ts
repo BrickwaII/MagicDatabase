@@ -21,6 +21,9 @@ import {
   linkDeckCommanders,
   type CommanderLink,
   createDeck,
+  createDecks,
+  setCommanderArt,
+  type BulkDeckItem,
   createGame,
   DoubleEntryError,
   keepBothGames,
@@ -135,6 +138,33 @@ export async function saveDeck(payload: { id?: string; active?: boolean; input: 
   );
   // A new deck with an Archidekt link: save its list now (best effort).
   if (res.ok && !payload.id && archidektId(payload.input.list_url ?? "")) await syncDeckList(res.id, {}, actor).catch(() => {});
+  if (res.ok) refreshPages();
+  return res;
+}
+
+export type BulkResult = { ok: true; id: string } | { ok: false; error: string };
+
+/** "Add several decks": add them all in one go. Problems come back per deck; the others are still added. */
+export async function addDecksAction(ownerId: string, items: BulkDeckItem[]): Promise<{ ok: true; results: BulkResult[] } | { ok: false; error: string }> {
+  const actor = await requirePlayer();
+  try {
+    const results = await createDecks(ownerId, items, actor);
+    refreshPages();
+    return { ok: true, results: results.map((r) => (r.ok ? { ok: true, id: r.deck.deck_id } : r)) };
+  } catch (e) {
+    if (e instanceof AppError) return { ok: false, error: e.message };
+    console.error(e);
+    return { ok: false, error: "Something went wrong saving those. Check the Decks page before trying again." };
+  }
+}
+
+/** After adding several decks: save the art picked for their commanders. */
+export async function setCommanderArtAction(picks: { deck_id: string; slot: number; scryfall_id: string; image: string }[]): Promise<ActionResult> {
+  const actor = await requirePlayer();
+  const res = await attempt(async () => {
+    await setCommanderArt(picks, actor);
+    return "";
+  });
   if (res.ok) refreshPages();
   return res;
 }

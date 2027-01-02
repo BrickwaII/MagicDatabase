@@ -81,9 +81,14 @@ export default async function Decks({ searchParams }: { searchParams: Promise<{ 
     <div className="stack">
       <div className="spread">
         <h1>Decks</h1>
-        <Link className="btn primary" href="/decks/new">
-          + Add deck
-        </Link>
+        <div className="row">
+          <Link className="btn" href={owner !== "all" && owner !== me.player_id ? `/decks/bulk?owner=${encodeURIComponent(owner)}` : "/decks/bulk"}>
+            + Several
+          </Link>
+          <Link className="btn primary" href="/decks/new">
+            + Add deck
+          </Link>
+        </div>
       </div>
       <DeckFilters
         owner={owner}

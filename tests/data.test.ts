@@ -8,6 +8,8 @@ import {
   assignGuestSeats,
   assignGuestSeatList,
   createDeck,
+  createDecks,
+  setCommanderArt,
   createInvite,
   claimInvite,
   inviteInfo,
@@ -374,5 +376,50 @@ describe("decks and players", () => {
     await upsertPlayer({ player_id: "sam", display_name: "Sammy", email: "s@x.com", role: "player", active: true }, henry);
     invalidate();
     expect(await getPlayer("sam")).toMatchObject({ display_name: "Sammy", avatar: img, avatar_crop: "30,40,1.50" });
+  });
+});
+
+describe("adding several decks", () => {
+  const cmd = (name: string) => [{ role: "commander" as const, scryfall_oracle_id: `o-${name}`, card_name: name, typed_name: name }];
+  const noList = async () => {
+    throw new Error("down");
+  };
+  it("adds them together, naming them after their commanders, and reports the ones it can't", async () => {
+    const res = await createDecks(
+      "sam",
+      [
+        { name: "", colors: "R", commanders: cmd("Krenko, Mob Boss") },
+        { name: "Tidus", colors: "WU", commanders: cmd("Tidus") },
+        { name: "", colors: "R", commanders: cmd("Krenko, Mob Boss") },
+        { name: "Goblins", colors: "R", commanders: cmd("Krenko, Mob Boss") },
+      ],
+      sam,
+      noList,
+    );
+    expect(res.map((r) => r.ok)).toEqual([true, false, false, true]);
+    const names = (await listDecks({ owner: "sam" })).map((d) => d.name);
+    expect(names).toEqual(["Goblins", "Krenko, Mob Boss", "Tidus"]);
+    const first = res[0].ok ? res[0].deck : null;
+    expect(first?.commander_status).toBe("resolved");
+    expect((await listDeckChanges(first!.deck_id)).map((c) => c.kind)).toEqual(["created"]);
+  });
+  it("saves Archidekt lists, art and bracket, and still adds the deck when Archidekt is down", async () => {
+    const item = { name: "", colors: "G", list_url: "https://archidekt.com/decks/123/x", commanders: cmd("Tifa Lockhart") };
+    const print = "0000579f-7b35-4ed3-b44c-db2a538066fe";
+    const [a] = await createDecks("sam", [item], sam, async () => ({ name: "x", commanders: [], cards: new Map([["Sol Ring", 1], ["Forest", 30]]), maybe: new Map(), prints: { "Sol Ring": print }, bracket: "4", updatedAt: "2026-12-01" }));
+    const deck = a.ok ? (await getDeck(a.deck.deck_id))! : null;
+    expect(deck).toMatchObject({ bracket: "4", card_art: { "Sol Ring": print } });
+    expect((await listDeckChanges(deck!.deck_id)).map((c) => c.kind).sort()).toEqual(["created", "list"]);
+    const [b] = await createDecks("alex", [item], alex, noList);
+    expect(b.ok).toBe(true);
+  });
+  it("only lets you add your own, and set art on your own", async () => {
+    await expect(createDecks("alex", [{ name: "X", colors: "R" }], sam, noList)).rejects.toThrow("your own");
+    const [r] = await createDecks("sam", [{ name: "", colors: "R", commanders: cmd("Krenko, Mob Boss") }], sam, noList);
+    const pick = { deck_id: r.ok ? r.deck.deck_id : "", slot: 1, scryfall_id: "new", image: "https://cards.scryfall.io/new.jpg" };
+    await expect(setCommanderArt([pick], alex)).rejects.toThrow("your own");
+    await expect(setCommanderArt([{ ...pick, image: "https://evil.example/x.jpg" }], sam)).rejects.toThrow("Scryfall");
+    await setCommanderArt([pick], sam);
+    expect((await listDeckCommanders(pick.deck_id))[0]).toMatchObject({ scryfall_id: "new", image: pick.image, card_name: "Krenko, Mob Boss" });
   });
 });

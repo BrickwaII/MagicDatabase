@@ -102,7 +102,8 @@ export async function prints(oracleId: string): Promise<ScryCard[]> {
 /** Exact or fuzzy single-card lookup by name. */
 export async function named(name: string, fuzzy = true): Promise<ScryCard | null> {
   const res = await get(`${API}/cards/named?${fuzzy ? "fuzzy" : "exact"}=${encodeURIComponent(name)}`);
-  if (!res.ok) return null;
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Scryfall error ${res.status}`);
   return toCard((await res.json()) as RawCard);
 }
 
