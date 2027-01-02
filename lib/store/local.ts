@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { TABS, type RawRow, type TabName } from "../schema";
-import type { Store, StoredRow } from "./types";
+import { DELETED, type RowChange, type Store, type StoredRow } from "./types";
 
 type Db = Partial<Record<TabName, RawRow[]>>;
 
@@ -34,7 +34,7 @@ export class LocalStore implements Store {
   }
 
   async getRows(tab: TabName): Promise<StoredRow[]> {
-    return (this.load()[tab] ?? []).map((data, index) => ({ index, data: { ...data } }));
+    return (this.load()[tab] ?? []).map((data, index) => ({ index, data: { ...data } })).filter((r) => r.data[TABS[tab][0]] !== DELETED);
   }
 
   async appendRows(tab: TabName, rows: RawRow[]) {
@@ -44,18 +44,20 @@ export class LocalStore implements Store {
   }
 
   async updateRow(tab: TabName, index: number, row: RawRow) {
-    const db = this.load();
-    const rows = db[tab] ?? [];
-    if (index < 0 || index >= rows.length) throw new Error(`${tab}: no row ${index}`);
-    rows[index] = this.clean(tab, row);
-    db[tab] = rows;
-    this.save(db);
+    await this.writeRows([{ tab, index, row }]);
   }
 
   async deleteRows(tab: TabName, indices: number[]) {
+    await this.writeRows(indices.map((index) => ({ tab, index, row: null })));
+  }
+
+  async writeRows(changes: RowChange[]) {
     const db = this.load();
-    const drop = new Set(indices);
-    db[tab] = (db[tab] ?? []).filter((_, i) => !drop.has(i));
+    for (const { tab, index, row } of changes) {
+      const rows = db[tab] ?? [];
+      if (index < 0 || index >= rows.length) throw new Error(`${tab}: no row ${index}`);
+      rows[index] = this.clean(tab, row ?? { [TABS[tab][0]]: DELETED });
+    }
     this.save(db);
   }
 
