@@ -1,6 +1,6 @@
 import { GoogleAuth } from "google-auth-library";
 import { TABS, type RawRow, type TabName } from "../schema";
-import type { Store, StoredRow } from "./types";
+import { DELETED, type RowChange, type Store, type StoredRow } from "./types";
 
 const API = "https://sheets.googleapis.com/v4/spreadsheets";
 
@@ -27,7 +27,6 @@ export function parseServiceAccountKey(raw: string): { client_email: string; pri
 export class SheetsStore implements Store {
   private auth: GoogleAuth;
   private headers = new Map<TabName, string[]>();
-  private sheetIds = new Map<string, number>();
 
   constructor(
     private spreadsheetId: string,
@@ -133,8 +132,10 @@ export class SheetsStore implements Store {
       .map((cells, index) => {
         const data: RawRow = {};
         header.forEach((h, i) => (data[h] = cells[i] ?? ""));
-        return { index, data };
+        return { index, data, deleted: cells[0] === DELETED };
       })
+      .filter((r) => !r.deleted)
+      .map(({ index, data }) => ({ index, data }))
       .filter((r) => Object.values(r.data).some((v) => v !== ""));
   }
 
@@ -149,39 +150,28 @@ export class SheetsStore implements Store {
   }
 
   async updateRow(tab: TabName, index: number, row: RawRow) {
-    const header = await this.header(tab);
-    const n = index + 2;
-    const a1 = `A${n}:${columnLetter(header.length - 1)}${n}`;
-    await this.call("PUT", this.url(`/values/${this.range(tab, a1)}?valueInputOption=RAW`), {
-      values: [this.toCells(header, row)],
-    });
-  }
-
-  private async sheetId(tab: string): Promise<number> {
-    if (!this.sheetIds.has(tab)) {
-      const meta = await this.call<{ sheets: { properties: { title: string; sheetId: number } }[] }>(
-        "GET",
-        this.url("?fields=sheets.properties(title,sheetId)"),
-      );
-      for (const s of meta.sheets) this.sheetIds.set(s.properties.title, s.properties.sheetId);
-    }
-    const id = this.sheetIds.get(tab);
-    if (id === undefined) throw new Error(`No tab named ${tab}`);
-    return id;
+    await this.writeRows([{ tab, index, row }]);
   }
 
   async deleteRows(tab: TabName, indices: number[]) {
-    if (indices.length === 0) return;
-    const sheetId = await this.sheetId(tab);
-    // Delete bottom-up so earlier deletes don't shift later ones.
-    const requests = [...new Set(indices)]
-      .sort((a, b) => b - a)
-      .map((i) => ({
-        deleteDimension: {
-          range: { sheetId, dimension: "ROWS", startIndex: i + 1, endIndex: i + 2 },
-        },
-      }));
-    await this.call("POST", this.url(":batchUpdate"), { requests });
+    await this.writeRows([...new Set(indices)].map((index) => ({ tab, index, row: null })));
+  }
+
+  async writeRows(changes: RowChange[]) {
+    if (changes.length === 0) return;
+    const tabs = [...new Set(changes.map((c) => c.tab))];
+    const headers = new Map(await Promise.all(tabs.map(async (t) => [t, await this.header(t)] as const)));
+    await this.call("POST", this.url("/values:batchUpdate"), {
+      valueInputOption: "RAW",
+      data: changes.map(({ tab, index, row }) => {
+        const header = headers.get(tab)!;
+        const n = index + 2;
+        return {
+          range: `'${tab}'!A${n}:${columnLetter(header.length - 1)}${n}`,
+          values: [row ? this.toCells(header, row) : header.map((_, i) => (i === 0 ? DELETED : ""))],
+        };
+      }),
+    });
   }
 
   async replaceAll(tab: TabName, rows: RawRow[]) {
@@ -216,6 +206,5 @@ export class SheetsStore implements Store {
         await this.header(tab); // adds any new columns
       }
     }
-    this.sheetIds.clear();
   }
 }

@@ -2,7 +2,7 @@ import { LocalStore } from "./local";
 import { SheetsStore } from "./sheets";
 import type { Store } from "./types";
 
-export type { Store, StoredRow } from "./types";
+export type { RowChange, Store, StoredRow } from "./types";
 
 import type { TabName } from "../schema";
 
@@ -15,11 +15,11 @@ export function onWrite(fn: (tab: TabName) => void) {
 }
 
 function notifying(s: Store): Store {
-  const after = async <T>(tab: TabName, p: Promise<T>) => {
+  const after = async <T>(tabs: TabName | TabName[], p: Promise<T>) => {
     try {
       return await p;
     } finally {
-      for (const fn of writeListeners) fn(tab);
+      for (const tab of new Set([tabs].flat())) for (const fn of writeListeners) fn(tab);
     }
   };
   return {
@@ -27,6 +27,7 @@ function notifying(s: Store): Store {
     appendRows: (tab, rows) => after(tab, s.appendRows(tab, rows)),
     updateRow: (tab, i, row) => after(tab, s.updateRow(tab, i, row)),
     deleteRows: (tab, idx) => after(tab, s.deleteRows(tab, idx)),
+    writeRows: (changes) => after(changes.map((c) => c.tab), s.writeRows(changes)),
     replaceAll: (tab, rows) => after(tab, s.replaceAll(tab, rows)),
     ensureTabs: () => s.ensureTabs(),
   };

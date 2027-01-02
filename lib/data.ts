@@ -35,7 +35,7 @@ import { archidektId, cardTotal, cleanDeckUrl, parseDeckText, describeDiff, diff
 import { splitOwnerSuffix } from "./borrowed";
 import { guestDeckKey, splitGuestName } from "./guests";
 import { splitDeckCell } from "./migrate";
-import { getStore, onWrite } from "./store";
+import { getStore, onWrite, type RowChange } from "./store";
 import { commanderFaction } from "./commanderFaction";
 import { isSymbol } from "./symbols";
 import { slugify } from "./util";
@@ -186,6 +186,21 @@ function attachSeats(games: Game[], seats: GameSeat[]): GameWithSeats[] {
   return games.map((g) => ({ ...g, seats: (byGame.get(g.game_id) ?? []).sort((a, b) => a.seat - b.seat) }));
 }
 
+/**
+ * Two games logged at the same moment can be saved with the same number for the
+ * day. Every page counts the second one as the next number along.
+ */
+export function numberGames(games: Game[]): Game[] {
+  const last = new Map<string, number>();
+  const number = new Map<string, number>();
+  for (const g of games.map((g, i) => ({ g, i })).sort((a, b) => a.g.date.localeCompare(b.g.date) || a.g.day_game_no - b.g.day_game_no || a.i - b.i).map((x) => x.g)) {
+    const n = Math.max(g.day_game_no, (last.get(g.date) ?? 0) + 1);
+    last.set(g.date, n);
+    number.set(g.game_id, n);
+  }
+  return games.map((g) => (number.get(g.game_id) === g.day_game_no ? g : { ...g, day_game_no: number.get(g.game_id)! }));
+}
+
 export interface GameFilter {
   from?: string;
   to?: string;
@@ -196,8 +211,7 @@ export interface GameFilter {
 export async function listGames(filter: GameFilter = {}): Promise<GameWithSeats[]> {
   const [gameRows, seatRows] = await Promise.all([rows("Games"), rows("GameSeats")]);
   const statuses = filter.status ? [filter.status].flat() : undefined;
-  const games = gameRows
-    .map((r) => parse.game(r.data))
+  const games = numberGames(gameRows.map((r) => parse.game(r.data)))
     .filter(
       (g) =>
         g.game_id &&
@@ -212,7 +226,7 @@ export async function listGames(filter: GameFilter = {}): Promise<GameWithSeats[
 
 export async function getGame(id: string): Promise<GameWithSeats | null> {
   const [gameRows, seatRows] = await Promise.all([rows("Games"), rows("GameSeats")]);
-  const g = gameRows.map((r) => parse.game(r.data)).find((x) => x.game_id === id);
+  const g = numberGames(gameRows.map((r) => parse.game(r.data))).find((x) => x.game_id === id);
   if (!g) return null;
   return attachSeats([g], seatRows.map((r) => parse.seat(r.data)).filter((s) => s.game_id === id))[0];
 }
@@ -248,6 +262,12 @@ export async function validateGame(input: GameInput) {
   const parsed = gameInputSchema.safeParse(input);
   if (!parsed.success) throw new AppError(parsed.error.issues.map((i) => i.message).join("; "));
   const g = parsed.data;
+  // A player or deck added moments ago on another server may not be in this one's copy yet.
+  const known = new Set([...(await rows("Players")).map((r) => r.data.player_id), ...(await rows("Decks")).map((r) => r.data.deck_id)]);
+  if (g.seats.some((s) => s.player_id !== GUEST_PLAYER_ID && (!known.has(s.player_id) || (s.deck_id && !known.has(s.deck_id))))) {
+    cache.delete("Players");
+    cache.delete("Decks");
+  }
   const [players, decks, wcs, rules] = await Promise.all([
     listPlayers({ includeInactive: true }),
     listDecks({ includeInactive: true }),
@@ -303,9 +323,12 @@ export function nextDayGameNo(games: Pick<Game, "date" | "day_game_no">[], date:
   return games.filter((g) => g.date === date).reduce((max, g) => Math.max(max, g.day_game_no), 0) + 1;
 }
 
-export async function createGame(input: GameInput, actor: Player): Promise<GameWithSeats> {
-  const v = await validateGame(input);
-  const existing = (await rows("Games")).map((r) => parse.game(r.data));
+export const createGame = (input: GameInput, actor: Player) => oneAtATime("new-game", () => saveNewGame(input, actor));
+
+async function saveNewGame(input: GameInput, actor: Player): Promise<GameWithSeats> {
+  // Read fresh, so a game someone else just logged gets its own number.
+  const [v, gameRows] = await Promise.all([validateGame(input), getStore().getRows("Games")]);
+  const existing = gameRows.map((r) => parse.game(r.data));
   const admin = isAdmin(actor);
   const game: Game = {
     game_id: newId("g"),
@@ -336,14 +359,55 @@ async function findGameRow(id: string) {
   return r;
 }
 
-async function replaceSeats(gameId: string, seats: GameSeat[]) {
-  const store = getStore();
-  const old = (await store.getRows("GameSeats")).filter((r) => r.data.game_id === gameId).map((r) => r.index);
-  await store.deleteRows("GameSeats", old);
-  await store.appendRows("GameSeats", seats.map(serialize.seat));
+/** Put `next` in the rows `old` held: overwrite in place, delete any left over, and add any extra. */
+function rowsInPlace(tab: TabName, old: number[], next: RawRow[]): { changes: RowChange[]; extra: RawRow[] } {
+  return { changes: old.map((index, i) => ({ tab, index, row: next[i] ?? null })), extra: next.slice(old.length) };
 }
 
-export async function updateGame(id: string, input: GameInput, expectedRev: number, actor: Player) {
+/** Save a game's row and its seats together, so nobody reads (or is left with) half a game. `game: null` deletes it. */
+async function writeGame(rowIndex: number, id: string, game: Game | null, seats: GameSeat[]) {
+  const store = getStore();
+  const old = (await store.getRows("GameSeats")).filter((r) => r.data.game_id === id).map((r) => r.index);
+  const { changes, extra } = rowsInPlace("GameSeats", old, seats.map(serialize.seat));
+  if (extra.length) await store.appendRows("GameSeats", extra);
+  await store.writeRows([{ tab: "Games", index: rowIndex, row: game && serialize.game(game) }, ...changes]);
+}
+
+/**
+ * Saves of one game wait for each other. This only covers saves handled by the
+ * same server; `assertSaved` catches the rest.
+ */
+const g2 = globalThis as unknown as { __commanderTrackerLocks?: Map<string, Promise<unknown>> };
+const locks = (g2.__commanderTrackerLocks ??= new Map());
+async function oneAtATime<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const mine = (locks.get(key) ?? Promise.resolve()).catch(() => {}).then(run);
+  locks.set(key, mine);
+  try {
+    return await mine;
+  } finally {
+    if (locks.get(key) === mine) locks.delete(key);
+  }
+}
+
+/** What a game says, ignoring how the sheet may tidy spaces and punctuation in its notes. */
+const gameContent = (g: Game, seats: GameSeat[]) =>
+  JSON.stringify([
+    g.date, g.status, g.result, g.brackets, g.win_conditions, g.additional_rules, g.notes.replace(/[^\p{L}\p{N}]/gu, ""), g.rev,
+    [...seats].sort((a, b) => a.seat - b.seat).map((s) => [s.seat, s.player_id, s.deck_id, s.is_winner]),
+  ]);
+
+/** Two people can save the same version of a game at the same instant. Look again, so the one whose save was replaced is told. */
+async function assertSaved(game: Game, seats: GameSeat[]) {
+  const [gameRows, seatRows] = await Promise.all([getStore().getRows("Games"), getStore().getRows("GameSeats")]);
+  const row = gameRows.find((r) => r.data.game_id === game.game_id);
+  const now = row && gameContent(parse.game(row.data), seatRows.map((r) => parse.seat(r.data)).filter((s) => s.game_id === game.game_id));
+  if (now !== gameContent(game, seats)) throw new AppError("Someone else saved this game at the same moment, and theirs was kept. Reload to see it, then make your change again.");
+}
+
+export const updateGame = (id: string, input: GameInput, expectedRev: number, actor: Player) =>
+  oneAtATime(id, () => saveGameEdit(id, input, expectedRev, actor));
+
+async function saveGameEdit(id: string, input: GameInput, expectedRev: number, actor: Player) {
   const before = await getGame(id);
   if (!before) throw new AppError("Game not found");
   if (!canEditGame(actor, before)) throw new AppError("You can only edit games you played in");
@@ -372,13 +436,14 @@ export async function updateGame(id: string, input: GameInput, expectedRev: numb
     rev: current.rev + 1,
   };
   const seats: GameSeat[] = v.seats.map((s) => ({ ...s, game_id: id }));
-  await getStore().updateRow("Games", row.index, serialize.game(next));
-  await replaceSeats(id, seats);
-  await audit(actor, "game", id, "update", before, { ...next, seats });
+  await writeGame(row.index, id, next, seats);
+  await Promise.all([audit(actor, "game", id, "update", before, { ...next, seats }), assertSaved(next, seats)]);
   return { ...next, seats };
 }
 
-async function setGameStatus(id: string, actor: Player, status: Game["status"], reason = "") {
+const setGameStatus = (id: string, actor: Player, status: Game["status"], reason = "") => oneAtATime(id, () => saveGameStatus(id, actor, status, reason));
+
+async function saveGameStatus(id: string, actor: Player, status: Game["status"], reason: string) {
   if (!canApprove(actor)) throw new AppError("Only admins can approve or reject games");
   const row = await findGameRow(id);
   const before = parse.game(row.data);
@@ -405,8 +470,7 @@ export async function deleteGame(id: string, actor: Player) {
   const before = await getGame(id);
   if (!before) throw new AppError("Game not found");
   const row = await findGameRow(id);
-  await getStore().deleteRows("Games", [row.index]);
-  await replaceSeats(id, []);
+  await writeGame(row.index, id, null, []);
   await audit(actor, "game", id, "delete", before, undefined);
 }
 
@@ -511,8 +575,9 @@ async function assertUniqueDeckName(owner: string, name: string, colors: string,
 async function replaceCommanders(deckId: string, cmds: DeckCommander[]) {
   const store = getStore();
   const old = (await store.getRows("DeckCommanders")).filter((r) => r.data.deck_id === deckId).map((r) => r.index);
-  await store.deleteRows("DeckCommanders", old);
-  await store.appendRows("DeckCommanders", cmds.map(serialize.deckCommander));
+  const { changes, extra } = rowsInPlace("DeckCommanders", old, cmds.map(serialize.deckCommander));
+  if (changes.length) await store.writeRows(changes);
+  await store.appendRows("DeckCommanders", extra);
   invalidate("DeckCommanders");
 }
 
@@ -1024,10 +1089,17 @@ export async function assignGuestSeatList(
     if (seatNos.length > 1) skipped.push(`${label}: two seats ticked for one player; only seat ${seat.seat} moved`);
     const deck = await deckOf(seat.guest_deck);
     const seats = game.seats.map((s) => (s === seat ? { ...s, player_id: owner.player_id, deck_id: deck.deck_id, guest_deck: "" } : s));
-    const row = await findGameRow(id);
-    const current = parse.game(row.data);
-    await store.updateRow("Games", row.index, serialize.game({ ...current, rev: current.rev + 1 }));
-    await replaceSeats(id, seats.map(({ game_id, seat: n, player_id, deck_id, is_winner, guest_deck }) => ({ game_id, seat: n, player_id, deck_id, is_winner, guest_deck })));
+    const taken = await oneAtATime(id, async () => {
+      const row = await findGameRow(id);
+      const current = parse.game(row.data);
+      if (current.rev !== game.rev) return true;
+      await writeGame(row.index, id, { ...current, rev: current.rev + 1 }, seats.map(({ game_id, seat: n, player_id, deck_id, is_winner, guest_deck }) => ({ game_id, seat: n, player_id, deck_id, is_winner, guest_deck })));
+      return false;
+    });
+    if (taken) {
+      skipped.push(`${label}: someone else just changed it, so try it again`);
+      continue;
+    }
     await audit(actor, "game", id, "assign-guest", { seat: seat.seat, guest_deck: seat.guest_deck }, { seat: seat.seat, player_id: owner.player_id, deck_id: deck.deck_id });
     moved++;
   }
@@ -1379,7 +1451,10 @@ export async function moveBorrowedGames(
       { trusted: true },
     );
   }
-  for (const r of ticked) await store.updateRow("GameSeats", r.index, serialize.seat({ ...parse.seat(r.data), deck_id: into.deck_id }));
+  // Read again: adding the deck took a moment, and a seat may have changed since.
+  const targetId = into.deck_id;
+  const still = (await store.getRows("GameSeats")).filter((r) => r.data.deck_id === from.deck_id && input.gameIds.includes(r.data.game_id));
+  await store.writeRows(still.map((r) => ({ tab: "GameSeats" as const, index: r.index, row: serialize.seat({ ...parse.seat(r.data), deck_id: targetId }) })));
   await audit(actor, "deck", from.deck_id, "borrowed-move", { deck_id: from.deck_id, games: input.gameIds }, { deck_id: into.deck_id });
   let deletedFrom = false;
   if (ticked.length === seatRows.length) {
