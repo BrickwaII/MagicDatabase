@@ -31,7 +31,7 @@ import {
   type RawRow,
   type TabName,
 } from "./schema";
-import { archidektId, cardTotal, cleanDeckUrl, parseDeckText, describeDiff, diffLists, fetchArchidekt, listToText, parseListText, type CardCounts } from "./decklist";
+import { archidektId, cardTotal, cleanDeckUrl, parseDeckText, describeDiff, diffLists, fetchArchidekt, listToText, parseListText, type ArchidektDeck, type CardCounts } from "./decklist";
 import { splitOwnerSuffix } from "./borrowed";
 import { guestDeckKey, splitGuestName } from "./guests";
 import { splitDeckCell } from "./migrate";
@@ -108,19 +108,32 @@ export function invalidate(...tabs: TabName[]) {
 }
 onWrite((tab) => invalidate(tab));
 
-async function audit(actor: Player | string, entity: string, entityId: string, action: string, before: unknown, after: unknown) {
-  await getStore().appendRows("AuditLog", [
-    {
-      timestamp: new Date().toISOString(),
-      user: typeof actor === "string" ? actor : actor.player_id,
-      entity,
-      entity_id: entityId,
-      action,
-      before: before === undefined ? "" : JSON.stringify(before),
-      after: after === undefined ? "" : JSON.stringify(after),
-    },
-  ]);
+interface AuditItem {
+  entity: string;
+  entityId: string;
+  action: string;
+  before?: unknown;
+  after?: unknown;
 }
+
+async function auditMany(actor: Player | string, items: AuditItem[]) {
+  const timestamp = new Date().toISOString();
+  await getStore().appendRows(
+    "AuditLog",
+    items.map((i) => ({
+      timestamp,
+      user: typeof actor === "string" ? actor : actor.player_id,
+      entity: i.entity,
+      entity_id: i.entityId,
+      action: i.action,
+      before: i.before === undefined ? "" : JSON.stringify(i.before),
+      after: i.after === undefined ? "" : JSON.stringify(i.after),
+    })),
+  );
+}
+
+const audit = (actor: Player | string, entity: string, entityId: string, action: string, before: unknown, after: unknown) =>
+  auditMany(actor, [{ entity, entityId, action, before, after }]);
 
 // ---------------------------------------------------------------------------
 // Reads
@@ -325,8 +338,7 @@ export async function createGame(input: GameInput, actor: Player): Promise<GameW
   };
   const seats: GameSeat[] = v.seats.map((s) => ({ ...s, game_id: game.game_id }));
   const store = getStore();
-  await store.appendRows("Games", [serialize.game(game)]);
-  await store.appendRows("GameSeats", seats.map(serialize.seat));
+  await Promise.all([store.appendRows("Games", [serialize.game(game)]), store.appendRows("GameSeats", seats.map(serialize.seat))]);
   await audit(actor, "game", game.game_id, "create", undefined, { ...game, seats });
   return { ...game, seats };
 }
@@ -549,6 +561,129 @@ export async function createDeck(input: DeckInput, actor: Player, opts: { truste
     change(deck_id, "created", d.brand_new ? "Brand new deck, added to the tracker" : "Added to the tracker", "", d.brand_new ? "new" : "existing", actor),
   ]);
   return deck;
+}
+
+export interface BulkDeckItem extends Pick<DeckInput, "name" | "colors" | "list_url" | "commanders"> {}
+export const MAX_BULK_DECKS = 60;
+
+/**
+ * Add many decks for one player at once (the "Add several decks" page). Each
+ * sheet tab is written once however many decks there are. A deck with a problem
+ * is left out and reported, and the rest are still added. Archidekt decks also
+ * get their list, card art and bracket, if Archidekt answers.
+ */
+export async function createDecks(
+  ownerId: string,
+  items: BulkDeckItem[],
+  actor: Player,
+  readList: (id: string) => Promise<ArchidektDeck> = fetchArchidekt,
+): Promise<({ ok: true; deck: Deck } | { ok: false; error: string })[]> {
+  if (items.length > MAX_BULK_DECKS) throw new AppError(`Add up to ${MAX_BULK_DECKS} decks at a time`);
+  const owner = await getPlayer(ownerId);
+  if (!owner) throw new AppError("Unknown owner");
+  if (!canAddDeckFor(actor, owner)) throw new AppError("You can only add your own decks");
+  const nameKey = (name: string, colors: string) => `${name.trim().toLowerCase()}|${normalizeColors(colors)}`;
+  const store = getStore();
+  // Read fresh, so a deck added a moment ago on another phone isn't added twice.
+  const taken = new Set(
+    (await store.getRows("Decks")).map((r) => parse.deck(r.data)).filter((d) => d.owner_player_id === ownerId).map((d) => nameKey(d.name, d.colors)),
+  );
+
+  const added: { deck: Deck; cmds: DeckCommander[] }[] = [];
+  const results = items.map((item): { ok: true; deck: Deck } | { ok: false; error: string } => {
+    const parsed = deckInputSchema.safeParse(withDefaultName({ ...item, owner_player_id: ownerId }));
+    if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => i.message).join("; ") };
+    const d = parsed.data;
+    const key = nameKey(d.name, d.colors);
+    if (taken.has(key)) return { ok: false, error: `There's already a deck called ${d.name} in those colors. Give this one a nickname.` };
+    const deck_id = newId("d");
+    let cmds: DeckCommander[];
+    try {
+      cmds = normalizeCommanders(deck_id, d.commanders);
+    } catch (e) {
+      if (e instanceof AppError) return { ok: false, error: e.message };
+      throw e;
+    }
+    taken.add(key);
+    const deck: Deck = {
+      deck_id,
+      owner_player_id: ownerId,
+      name: d.name,
+      colors: normalizeColors(d.colors),
+      bracket: d.bracket,
+      notes: d.notes.trim(),
+      commander_status: commanderStatusFor(cmds),
+      active: true,
+      list_url: d.list_url,
+      precon: !!d.precon,
+    };
+    added.push({ deck, cmds });
+    return { ok: true, deck };
+  });
+  if (added.length === 0) return results;
+
+  // Archidekt lists, a few at a time. One that can't be read just has no saved list yet.
+  const lists: DeckList[] = [];
+  const queue = added.filter((a) => archidektId(a.deck.list_url));
+  const worker = async () => {
+    for (let a = queue.shift(); a; a = queue.shift()) {
+      try {
+        const remote = await readList(archidektId(a.deck.list_url)!);
+        for (const c of a.cmds) remote.cards.delete(c.card_name);
+        if ((BRACKETS as readonly string[]).includes(remote.bracket)) a.deck.bracket = remote.bracket;
+        const art = cleanPrints(remote.prints);
+        if (Object.keys(art).length) a.deck.card_art = art;
+        lists.push({
+          deck_id: a.deck.deck_id,
+          source: "archidekt",
+          fetched_at: new Date().toISOString(),
+          source_updated: remote.updatedAt,
+          cards: listToText(remote.cards),
+          maybe: listToText(remote.maybe),
+        });
+      } catch {}
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+
+  const listed = new Map(lists.map((l) => [l.deck_id, cardTotal(parseListText(l.cards))]));
+  const changes = added.flatMap(({ deck }) => {
+    const n = listed.get(deck.deck_id);
+    return [
+      change(deck.deck_id, "created", "Added to the tracker", "", "existing", actor),
+      ...(n === undefined ? [] : [change(deck.deck_id, "list", `Decklist first saved (${n} cards)`, "", String(n), actor)]),
+    ];
+  });
+  await Promise.all([
+    store.appendRows("Decks", added.map((a) => serialize.deck(a.deck))),
+    store.appendRows("DeckCommanders", added.flatMap((a) => a.cmds.map(serialize.deckCommander))),
+  ]);
+  await Promise.all([
+    addDeckChanges(changes),
+    lists.length ? store.appendRows("DeckLists", lists.map(serialize.deckList)) : undefined,
+    auditMany(actor, added.map((a) => ({ entity: "deck", entityId: a.deck.deck_id, action: "create", after: { ...a.deck, card_art: undefined, commanders: a.cmds } }))),
+  ]);
+  return results;
+}
+
+/** Set the art of several decks' commanders at once (the step after adding decks in bulk). */
+export async function setCommanderArt(picks: { deck_id: string; slot: number; scryfall_id: string; image: string }[], actor: Player): Promise<void> {
+  if (picks.length > MAX_BULK_DECKS * 2) throw new AppError("That's too many at once");
+  const decks = new Map((await listDecks({ includeInactive: true })).map((d) => [d.deck_id, d]));
+  const players = new Map((await listPlayers({ includeInactive: true })).map((p) => [p.player_id, p]));
+  const store = getStore();
+  const cmdRows = await store.getRows("DeckCommanders");
+  const updates = picks.map((p) => {
+    const deck = decks.get(p.deck_id);
+    const row = cmdRows.find((r) => r.data.deck_id === p.deck_id && parse.deckCommander(r.data).slot === p.slot);
+    if (!deck || !row) throw new AppError("Deck not found");
+    const owner = players.get(deck.owner_player_id);
+    if (!owner || !canAddDeckFor(actor, owner)) throw new AppError("You can only edit your own decks");
+    const art = commanderInput.pick({ scryfall_id: true, image: true }).safeParse(p);
+    if (!art.success) throw new AppError(art.error.issues[0].message);
+    return { index: row.index, before: parse.deckCommander(row.data), art: art.data };
+  });
+  for (const u of updates) await store.updateRow("DeckCommanders", u.index, serialize.deckCommander({ ...u.before, ...u.art }));
 }
 
 export async function updateDeck(id: string, input: DeckInput & { active?: boolean }, actor: Player): Promise<Deck> {
@@ -885,6 +1020,10 @@ export async function setDeckArtPosition(deckId: string, y: number, actor: Playe
   invalidate("Decks");
 }
 
+/** Only real printings: a Scryfall card id, or "set/collector_number". */
+const cleanPrints = (prints: Record<string, string>) =>
+  Object.fromEntries(Object.entries(prints).filter(([n, p]) => n && n.length < 200 && /^([0-9a-f-]{36}|[a-z0-9]{2,6}\/[\w★-]+)$/i.test(p)));
+
 /**
  * Save the printing (art) of some of a deck's cards: name → Scryfall card id or "set/collector_number".
  * New values win; cards not given keep theirs; "" goes back to the default art. Owner or admin.
@@ -895,9 +1034,7 @@ export async function mergeCardArt(deckId: string, prints: Record<string, string
   if (!row) throw new AppError("Deck not found");
   const deck = parse.deck(row.data);
   if (!canEditDeck(actor, deck)) throw new AppError("You can only edit your own decks");
-  const clean = Object.fromEntries(
-    Object.entries(prints).filter(([n, p]) => n && n.length < 200 && /^([0-9a-f-]{36}|[a-z0-9]{2,6}\/[\w★-]+)$/i.test(p)),
-  );
+  const clean = cleanPrints(prints);
   const next: Record<string, string> = { ...(deck.card_art ?? {}), ...clean };
   for (const [n, p] of Object.entries(prints)) if (p === "") delete next[n];
   if (JSON.stringify(next) === JSON.stringify(deck.card_art ?? {})) return;

@@ -2,7 +2,7 @@
 
 import type { Player } from "@/lib/schema";
 import { archidektId, cleanDeckUrl, fetchArchidekt, isMoxfield, type ArchidektCommander } from "@/lib/decklist";
-import { revalidatePath } from "next/cache";
+import { refreshPages } from "@/lib/refresh";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getRealPlayer, INVITE_COOKIE, JOIN_COOKIE, requireAdmin, requirePlayer, VIEW_AS_PLAYER_COOKIE } from "@/lib/auth";
@@ -21,6 +21,9 @@ import {
   linkDeckCommanders,
   type CommanderLink,
   createDeck,
+  createDecks,
+  setCommanderArt,
+  type BulkDeckItem,
   createGame,
   deleteGame,
   rejectGame,
@@ -70,14 +73,14 @@ export async function saveGame(payload: { id?: string; rev?: number; input: Game
       ? (await updateGame(payload.id, payload.input, payload.rev ?? 0, actor)).game_id
       : (await createGame(payload.input, actor)).game_id,
   );
-  if (res.ok) revalidatePath("/", "layout");
+  if (res.ok) refreshPages();
   return res;
 }
 
 export async function approveGameAction(formData: FormData) {
   const actor = await requireAdmin();
   await approveGame(String(formData.get("id")), actor);
-  revalidatePath("/", "layout");
+  refreshPages();
 }
 
 export async function rejectGameAction(formData: FormData) {
@@ -90,13 +93,13 @@ export async function rejectGameAction(formData: FormData) {
     if (e instanceof AppError) redirect(`/queue?error=${encodeURIComponent(e.message)}#${id}`);
     throw e;
   }
-  revalidatePath("/", "layout");
+  refreshPages();
 }
 
 export async function deleteGameAction(formData: FormData) {
   const actor = await requireAdmin();
   await deleteGame(String(formData.get("id")), actor);
-  revalidatePath("/", "layout");
+  refreshPages();
   redirect("/games");
 }
 
@@ -109,7 +112,34 @@ export async function saveDeck(payload: { id?: string; active?: boolean; input: 
   );
   // A new deck with an Archidekt link: save its list now (best effort).
   if (res.ok && !payload.id && archidektId(payload.input.list_url ?? "")) await syncDeckList(res.id, {}, actor).catch(() => {});
-  if (res.ok) revalidatePath("/", "layout");
+  if (res.ok) refreshPages();
+  return res;
+}
+
+export type BulkResult = { ok: true; id: string } | { ok: false; error: string };
+
+/** "Add several decks": add them all in one go. Problems come back per deck; the others are still added. */
+export async function addDecksAction(ownerId: string, items: BulkDeckItem[]): Promise<{ ok: true; results: BulkResult[] } | { ok: false; error: string }> {
+  const actor = await requirePlayer();
+  try {
+    const results = await createDecks(ownerId, items, actor);
+    refreshPages();
+    return { ok: true, results: results.map((r) => (r.ok ? { ok: true, id: r.deck.deck_id } : r)) };
+  } catch (e) {
+    if (e instanceof AppError) return { ok: false, error: e.message };
+    console.error(e);
+    return { ok: false, error: "Something went wrong saving those. Check the Decks page before trying again." };
+  }
+}
+
+/** After adding several decks: save the art picked for their commanders. */
+export async function setCommanderArtAction(picks: { deck_id: string; slot: number; scryfall_id: string; image: string }[]): Promise<ActionResult> {
+  const actor = await requirePlayer();
+  const res = await attempt(async () => {
+    await setCommanderArt(picks, actor);
+    return "";
+  });
+  if (res.ok) refreshPages();
   return res;
 }
 
@@ -140,7 +170,7 @@ export async function deleteDeckAction(id: string): Promise<ActionResult> {
     await deleteDeck(id, actor);
     return id;
   });
-  if (res.ok) revalidatePath("/", "layout");
+  if (res.ok) refreshPages();
   return res;
 }
 
@@ -148,7 +178,7 @@ export async function deleteDeckAction(id: string): Promise<ActionResult> {
 export async function addPlayerAction(name: string): Promise<ActionResult> {
   const actor = await requirePlayer();
   const res = await attempt(async () => (await addPlayerQuick(name, actor)).player_id);
-  if (res.ok) revalidatePath("/", "layout");
+  if (res.ok) refreshPages();
   return res;
 }
 
@@ -162,7 +192,7 @@ async function deckHistoryStep(formData: FormData, run: (deckId: string) => Prom
     if (!(e instanceof AppError)) throw e;
     redirect(`/decks/${deckId}?error=${encodeURIComponent(e.message)}#history`);
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   redirect(`/decks/${deckId}?done=${encodeURIComponent(msg)}#history`);
 }
 
@@ -190,7 +220,7 @@ export async function swapPartnersAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
     redirect(`/decks/${deckId}?error=${encodeURIComponent(e.message)}`);
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   redirect(`/decks/${deckId}`);
 }
 
@@ -204,7 +234,7 @@ export async function setDeckListUrlAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
     redirect(`/decks/${deckId}?error=${encodeURIComponent(e.message)}#decklist`);
   }
-  revalidatePath(`/decks/${deckId}`);
+  refreshPages();
   redirect(`/decks/${deckId}?done=${encodeURIComponent("Deck link saved.")}#decklist`);
 }
 
@@ -228,7 +258,7 @@ export async function bulkLinkAction(items: { deck_id: string; links: CommanderL
       failed.push({ deck_id: it.deck_id, error: e.message });
     }
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   return { linked: items.length - failed.length, failed };
 }
 
@@ -260,7 +290,7 @@ export async function assignGuestPersonAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
     redirect(`/guests?error=${encodeURIComponent(e.message)}`);
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   redirect(`/guests?done=${encodeURIComponent(message)}`);
 }
 
@@ -273,7 +303,7 @@ export async function setAvatarAction(playerId: string, image: string, crop = ""
     if (e instanceof AppError) return { ok: false, error: e.message };
     throw e;
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   return { ok: true };
 }
 
@@ -298,7 +328,7 @@ export async function assignGuestAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
     redirect(`/guests?error=${encodeURIComponent(e.message)}`);
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   redirect(`/guests?done=${encodeURIComponent(message)}`);
 }
 
@@ -324,7 +354,7 @@ export async function savePlayerAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
     error = e.message;
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   back("/admin", error);
 }
 
@@ -342,7 +372,7 @@ export async function saveLookupAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
     error = e.message;
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   back("/admin", error);
 }
 
@@ -355,7 +385,7 @@ async function feedbackStep(fn: () => Promise<string>, anchor = "") {
     if (!(e instanceof AppError)) throw e;
     redirect(`/feedback?error=${encodeURIComponent(e.message)}${anchor}`);
   }
-  revalidatePath("/feedback");
+  refreshPages();
   redirect(`/feedback?done=${encodeURIComponent(message)}${anchor}`);
 }
 
@@ -393,14 +423,14 @@ export async function viewAsPlayerAction() {
   const real = await getRealPlayer();
   if (!real || !isAdmin(real)) redirect("/");
   (await cookies()).set(VIEW_AS_PLAYER_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
-  revalidatePath("/", "layout");
+  refreshPages();
   redirect("/");
 }
 
 /** Back to the admin view. Checks the real role, so it only works for real admins. */
 export async function stopViewAsPlayerAction() {
   (await cookies()).delete(VIEW_AS_PLAYER_COOKIE);
-  revalidatePath("/", "layout");
+  refreshPages();
   redirect("/admin");
 }
 
@@ -414,7 +444,7 @@ export async function createInviteAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
     redirect(`/admin?error=${encodeURIComponent(e.message)}#p-${id}`);
   }
-  revalidatePath("/admin");
+  refreshPages();
   redirect(`/admin?invited=${encodeURIComponent(id)}#p-${id}`);
 }
 
@@ -422,7 +452,7 @@ export async function cancelInviteAction(formData: FormData) {
   const actor = await requireAdmin();
   const id = String(formData.get("player_id") ?? "");
   await cancelInvites(id, actor);
-  revalidatePath("/admin");
+  refreshPages();
   redirect(`/admin#p-${id}`);
 }
 
@@ -452,7 +482,7 @@ export async function moveBorrowedAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
     redirect(`/borrowed?error=${encodeURIComponent(e.message)}`);
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   redirect(`/borrowed?done=${encodeURIComponent(message)}`);
 }
 
@@ -467,7 +497,7 @@ export async function rememberJoinAction(token: string, choice: { player_id?: st
 export async function createGroupInviteAction() {
   const actor = await requireAdmin();
   await createGroupInvite(actor);
-  revalidatePath("/admin");
+  refreshPages();
   redirect("/admin?invited=*#group-invite");
 }
 
@@ -475,7 +505,7 @@ export async function createGroupInviteAction() {
 export async function cancelGroupInviteAction() {
   const actor = await requireAdmin();
   await cancelInvites("*", actor);
-  revalidatePath("/admin");
+  refreshPages();
   redirect("/admin#group-invite");
 }
 
@@ -489,7 +519,7 @@ export async function decideJoinAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
     redirect(`/admin?error=${encodeURIComponent(e.message)}#join-requests`);
   }
-  revalidatePath("/", "layout");
+  refreshPages();
   redirect("/admin#join-requests");
 }
 
@@ -510,7 +540,7 @@ async function commentStep(formData: FormData, run: (actor: Player) => Promise<{
     if (!(e instanceof AppError)) throw e;
     redirect(`${page.path}?cerror=${encodeURIComponent(e.message)}#comments`);
   }
-  revalidatePath(page.path);
+  refreshPages();
   redirect(`${page.path}#${anchor ?? (id || "comments")}`);
 }
 
@@ -562,7 +592,7 @@ export async function markDrawAction(formData: FormData) {
     g.rev,
     actor,
   );
-  revalidatePath("/", "layout");
+  refreshPages();
 }
 
 /** Deck page: save where the commander art sits in wide crops. */
@@ -572,7 +602,7 @@ export async function setDeckArtPositionAction(deckId: string, y: number): Promi
     await setDeckArtPosition(deckId, y, actor);
     return deckId;
   });
-  if (res.ok) revalidatePath("/", "layout");
+  if (res.ok) refreshPages();
   return res;
 }
 
@@ -583,7 +613,7 @@ export async function setCardArtAction(deckId: string, card: string, print: stri
     await mergeCardArt(deckId, { [card]: print }, actor);
     return deckId;
   });
-  if (res.ok) revalidatePath(`/decks/${deckId}`, "layout");
+  if (res.ok) refreshPages();
   return res;
 }
 

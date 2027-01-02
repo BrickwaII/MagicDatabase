@@ -16,6 +16,7 @@ A website for our Commander group: friends sign in with Google, log games, manag
 | `/games/:id` | View a game; edit it if you played in it (or you're an admin) |
 | `/queue` | Admin: approve or reject pending games (rejecting needs a reason); decks still waiting to be linked to a real card |
 | `/decks` | Decks per owner with records; add or edit your own |
+| `/decks/bulk` | Add several decks: a commander and an optional deck link per row, then pick art for commanders that have more than one |
 | `/stats` | Player, deck and turn-order stats with filters for pod size, bracket, ignored rules and hidden players (Guest hidden by default) |
 | `/admin` | Players and invite list, admin grants, win conditions and rules; `/admin/audit` shows the change log |
 

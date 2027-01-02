@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { addPlayerAction, saveDeck, saveGame } from "@/app/actions";
 import { BRACKETS, GUEST_PLAYER_ID, MAX_SEATS, MIN_SEATS, type Deck, type GameResult, type Lookup, type Player } from "@/lib/schema";
 import { DeckPicker } from "./DeckPicker";
+import { useLeave } from "./useLeave";
 import { idStripe } from "@/lib/idStripe";
 
 interface SeatState {
@@ -69,7 +70,10 @@ const NEW_OWNER = "__new_owner";
 
 export function GameForm({ players: initialPlayers, decks: initialDecks, commanders = {}, images = {}, winConditions, rules, meId, gameId, rev, initial, saveNote, lastTable, lastDeck = {}, recentPlayers = [] }: Props) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [busy, start] = useTransition();
+  const [saving, setSaving] = useState(false);
+  const { leave } = useLeave();
+  const pending = busy || saving;
   const [error, setError] = useState("");
   const [players, setPlayers] = useState(initialPlayers);
   const [decks, setDecks] = useState(initialDecks);
@@ -196,7 +200,8 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
   function save(result: GameResult) {
     setError("");
     setAskResult(false);
-    start(async () => {
+    setSaving(true);
+    void (async () => {
       const res = await saveGame({
         id: gameId,
         rev,
@@ -210,12 +215,12 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
           seats: seats.map((s) => ({ ...s, guest_deck: s.guest_deck ?? "", is_winner: result === "won" && s.is_winner })),
         },
       });
-      if (res.ok) {
-        router.push(`/games/${res.id}`);
-        router.refresh();
-      } else {
-        setError(res.error);
-      }
+      if (res.ok) return leave(`/games/${res.id}`);
+      setError(res.error);
+      setSaving(false);
+    })().catch(() => {
+      setError("Lost the connection while saving. Check the Games page before trying again, in case it went through.");
+      setSaving(false);
     });
   }
 

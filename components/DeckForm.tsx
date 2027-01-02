@@ -23,6 +23,7 @@ import { cardImage } from "@/lib/cardImage";
 import { colorLabel } from "@/lib/colors";
 import { Pips } from "./Pips";
 import { SymbolPicker } from "./SymbolPicker";
+import { useLeave } from "./useLeave";
 import { commanderFaction } from "@/lib/commanderFaction";
 
 /** A commander slot is either a real Scryfall card or a typed, unresolved name. */
@@ -320,7 +321,10 @@ interface Props {
 
 export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", initial, defaultOwner }: Props) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [busy, start] = useTransition();
+  const [saving, setSaving] = useState(false);
+  const { leave } = useLeave();
+  const pending = busy || saving;
   const [error, setError] = useState("");
   const [owner, setOwner] = useState(initial?.owner_player_id ?? defaultOwner ?? meId);
   const [name, setName] = useState(initial?.name ?? "");
@@ -420,17 +424,21 @@ export function DeckForm({ players, meId, admin, deckId, backTo = "/decks", init
       ...(showSecond && hasSlot(second) ? [toCmd(second, "partner")] : []),
       ...(showCompanion && hasSlot(companion) ? [toCmd(companion, "companion")] : []),
     ];
-    start(async () => {
-      const res = await saveDeck({
-        id: deckId,
-        active,
-        input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, precon, symbol, brand_new: brandNew },
+    setSaving(true);
+    saveDeck({
+      id: deckId,
+      active,
+      input: { owner_player_id: owner, name, colors, bracket: bracket as never, notes, commanders, list_url: listUrl, precon, symbol, brand_new: brandNew },
+    })
+      .then((res) => {
+        if (res.ok) return leave(backTo);
+        setError(res.error);
+        setSaving(false);
+      })
+      .catch(() => {
+        setError("Lost the connection while saving. Check the Decks page before trying again, in case it went through.");
+        setSaving(false);
       });
-      if (res.ok) {
-        router.push(backTo);
-        router.refresh();
-      } else setError(res.error);
-    });
   }
 
   async function fromLink() {
