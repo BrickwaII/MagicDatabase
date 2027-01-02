@@ -1271,3 +1271,7 @@ table.h2h-heat td.few { color: var(--muted); }
 }
 .fair { color: var(--muted); font-variant-numeric: tabular-nums; }
 .fair.up { color: var(--text); font-weight: 600; }
+
+/* Queue: two entries that look like one game, side by side (stacked on a phone). */
+.double.two-people { border-color: var(--warn); }
+.double-pair { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }

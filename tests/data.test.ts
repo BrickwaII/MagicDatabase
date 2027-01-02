@@ -93,17 +93,17 @@ async function input(over: Partial<GameInput> = {}): Promise<GameInput> {
 
 describe("games", () => {
   it("counts every signed-in player's game straight away", async () => {
-    const g1 = await createGame(await input(), sam);
+    const g1 = await createGame(await input(), sam, { evenIfDouble: true });
     expect(g1).toMatchObject({ status: "approved", approved_by: "" });
     expect(g1.seats[2]).toMatchObject({ player_id: "RANDOM", deck_id: "" });
-    const g2 = await createGame(await input(), henry);
+    const g2 = await createGame(await input(), henry, { evenIfDouble: true });
     expect(g2).toMatchObject({ status: "approved", approved_by: "henry" });
   });
 
   it("numbers games per day", async () => {
-    const a = await createGame(await input(), henry);
-    const b = await createGame(await input(), henry);
-    const c = await createGame(await input({ date: "2026-03-02" }), henry);
+    const a = await createGame(await input(), henry, { evenIfDouble: true });
+    const b = await createGame(await input(), henry, { evenIfDouble: true });
+    const c = await createGame(await input({ date: "2026-03-02" }), henry, { evenIfDouble: true });
     expect([a.day_game_no, b.day_game_no, c.day_game_no]).toEqual([1, 2, 1]);
   });
 

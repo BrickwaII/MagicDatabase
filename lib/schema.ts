@@ -34,6 +34,7 @@ export const TABS = {
     "approved_by",
     "rev",
     "reject_reason",
+    "separate_from",
   ],
   GameSeats: ["game_id", "seat", "player_id", "deck_id", "is_winner", "guest_deck"],
   WinConditions: ["id", "name"],
@@ -234,6 +235,8 @@ export interface Game {
   approved_by: string;
   rev: number;
   reject_reason: string;
+  /** Games an admin has checked this one against: they look alike, but both were really played. */
+  separate_from?: string[];
 }
 
 export interface GameWithSeats extends Game {
@@ -397,6 +400,7 @@ export const parse = {
     approved_by: r.approved_by ?? "",
     rev: int(r.rev, 1),
     reject_reason: r.reject_reason ?? "",
+    ...(r.separate_from ? { separate_from: splitList(r.separate_from) } : {}),
   }),
   seat: (r: RawRow): GameSeat => ({
     game_id: r.game_id ?? "",
@@ -428,6 +432,7 @@ export const serialize = {
     brackets: joinList(g.brackets),
     win_conditions: joinList(g.win_conditions),
     additional_rules: joinList(g.additional_rules),
+    separate_from: joinList(g.separate_from ?? []),
   }),
   seat: (x: GameSeat): RawRow => ({ ...x, seat: s(x.seat), is_winner: s(x.is_winner) }),
   lookup: (l: Lookup): RawRow => ({ ...l }),

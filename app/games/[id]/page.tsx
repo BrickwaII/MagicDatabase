@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { doubleReason, findDoubles } from "@/lib/doubles";
 import { approveGameAction, deleteGameAction, rejectGameAction } from "@/app/actions";
 import { Comments } from "@/components/Comments";
 import { GameCard, formatDate, resultLine } from "@/components/GameCard";
@@ -6,7 +8,7 @@ import { GameForm } from "@/components/GameForm";
 import { deckImages } from "@/lib/deckView";
 import { commanderNames } from "@/lib/names";
 import { requirePlayer } from "@/lib/auth";
-import { getGame, listComments, listDeckCommanders, listDecks, listPlayers, listRules, listWinConditions } from "@/lib/data";
+import { getGame, listComments, listDeckCommanders, listDecks, listGames, listPlayers, listRules, listWinConditions } from "@/lib/data";
 import { loadNames } from "@/lib/names";
 import { canEditGame, isAdmin } from "@/lib/permissions";
 
@@ -58,8 +60,18 @@ export default async function GamePage({
     );
   }
 
+  // Only that day's games can be the same one. Shown to everyone: the players know best whether it was played twice.
+  const double = findDoubles(await listGames({ from: game.date, to: game.date })).find((d) => d.game.game_id === id || d.like.game_id === id);
+  const twin = double && (double.game.game_id === id ? double.like : double.game);
+
   return (
     <div className="stack">
+      {double && twin && (
+        <div className="notice small">
+          <strong>Possibly logged twice.</strong> {doubleReason(double)} in <Link href={`/games/${twin.game_id}`}>game {twin.day_game_no}</Link>, logged by{" "}
+          {names.players.get(twin.submitted_by)?.display_name ?? twin.submitted_by}. {admin ? <Link href="/queue">Review it in the queue</Link> : "An admin will check it."}
+        </div>
+      )}
       <div className="spread">
         <div>
           <h1 style={{ marginBottom: 2 }}>

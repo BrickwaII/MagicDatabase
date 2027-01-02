@@ -1,6 +1,6 @@
 "use server";
 
-import type { Player } from "@/lib/schema";
+import type { GameWithSeats, Player } from "@/lib/schema";
 import { archidektId, cleanDeckUrl, fetchArchidekt, isMoxfield, type ArchidektCommander } from "@/lib/decklist";
 import { refreshPages } from "@/lib/refresh";
 import { redirect } from "next/navigation";
@@ -22,6 +22,8 @@ import {
   type CommanderLink,
   createDeck,
   createGame,
+  DoubleEntryError,
+  keepBothGames,
   deleteGame,
   rejectGame,
   updateDeck,
@@ -63,13 +65,25 @@ async function attempt(fn: () => Promise<string>): Promise<ActionResult> {
   }
 }
 
-export async function saveGame(payload: { id?: string; rev?: number; input: GameInput }): Promise<ActionResult> {
+/** A new game that looks already logged comes back with `double`, unless the player has said it's a different one. */
+export async function saveGame(payload: {
+  id?: string;
+  rev?: number;
+  input: GameInput;
+  evenIfDouble?: boolean;
+}): Promise<ActionResult | { ok: false; error: string; double: { game_id: string; day_game_no: number; submitted_by: string } }> {
   const actor = await requirePlayer();
-  const res = await attempt(async () =>
-    payload.id
-      ? (await updateGame(payload.id, payload.input, payload.rev ?? 0, actor)).game_id
-      : (await createGame(payload.input, actor)).game_id,
-  );
+  let double: GameWithSeats | undefined;
+  const res = await attempt(async () => {
+    if (payload.id) return (await updateGame(payload.id, payload.input, payload.rev ?? 0, actor)).game_id;
+    try {
+      return (await createGame(payload.input, actor, { evenIfDouble: payload.evenIfDouble })).game_id;
+    } catch (e) {
+      if (e instanceof DoubleEntryError) double = e.like;
+      throw e;
+    }
+  });
+  if (!res.ok && double) return { ...res, double: { game_id: double.game_id, day_game_no: double.day_game_no, submitted_by: double.submitted_by } };
   if (res.ok) refreshPages();
   return res;
 }
@@ -97,7 +111,19 @@ export async function deleteGameAction(formData: FormData) {
   const actor = await requireAdmin();
   await deleteGame(String(formData.get("id")), actor);
   refreshPages();
-  redirect("/games");
+  redirect(formData.get("back") === "queue" ? "/queue" : "/games");
+}
+
+/** Queue, possible double entries: both games were really played. */
+export async function keepBothGamesAction(formData: FormData) {
+  const actor = await requireAdmin();
+  try {
+    await keepBothGames(String(formData.get("id")), String(formData.get("other")), actor);
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(`/queue?error=${encodeURIComponent(e.message)}`);
+  }
+  refreshPages();
 }
 
 export async function saveDeck(payload: { id?: string; active?: boolean; input: DeckInput }): Promise<ActionResult> {

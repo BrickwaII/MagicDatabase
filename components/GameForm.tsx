@@ -24,6 +24,9 @@ export interface GameFormInitial {
   seats: SeatState[];
 }
 
+/** A question that replaces the save bar can be below the screen on a phone: bring it into view. */
+const showQuestion = (el: HTMLDivElement | null) => el?.scrollIntoView({ block: "center" });
+
 interface Props {
   players: Player[];
   decks: Deck[];
@@ -70,6 +73,8 @@ const NEW_OWNER = "__new_owner";
 export function GameForm({ players: initialPlayers, decks: initialDecks, commanders = {}, images = {}, winConditions, rules, meId, gameId, rev, initial, saveNote, lastTable, lastDeck = {}, recentPlayers = [] }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  /** The game already logged that this one looks like, while asking whether to save anyway. */
+  const [double, setDouble] = useState<{ game_id: string; day_game_no: number; submitted_by: string; result: GameResult } | null>(null);
   const [error, setError] = useState("");
   const [players, setPlayers] = useState(initialPlayers);
   const [decks, setDecks] = useState(initialDecks);
@@ -193,13 +198,15 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
     });
   }
 
-  function save(result: GameResult) {
+  function save(result: GameResult, evenIfDouble = false) {
     setError("");
+    setDouble(null);
     setAskResult(false);
     start(async () => {
       const res = await saveGame({
         id: gameId,
         rev,
+        evenIfDouble,
         input: {
           date,
           result,
@@ -213,6 +220,8 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
       if (res.ok) {
         router.push(`/games/${res.id}`);
         router.refresh();
+      } else if ("double" in res) {
+        setDouble({ ...res.double, result });
       } else {
         setError(res.error);
       }
@@ -536,8 +545,30 @@ export function GameForm({ players: initialPlayers, decks: initialDecks, command
       {error && <div className="error">{error}</div>}
       {saveNote && <p className="small muted">{saveNote}</p>}
 
-      {askResult ? (
-        <div className="card notice stack" role="alertdialog" aria-label="No winner picked">
+      {double ? (
+        <div className="card notice stack" ref={showQuestion} role="alertdialog" aria-label="Possibly logged already">
+          <strong>Is this already logged?</strong>
+          <div className="small">
+            It looks the same as{" "}
+            <a href={`/games/${double.game_id}`} target="_blank" rel="noreferrer">
+              game {double.day_game_no}
+            </a>{" "}
+            that day, logged by {double.submitted_by === meId ? "you" : (players.find((p) => p.player_id === double.submitted_by)?.display_name ?? "someone else")}.
+          </div>
+          <div className="row">
+            <button type="button" onClick={() => router.push(`/games/${double.game_id}`)} disabled={pending}>
+              Yes, don&apos;t save
+            </button>
+            <button type="button" onClick={() => save(double.result, true)} disabled={pending}>
+              {pending ? "Saving…" : "No, it's another game"}
+            </button>
+            <button type="button" className="link" onClick={() => setDouble(null)}>
+              Go back and edit
+            </button>
+          </div>
+        </div>
+      ) : askResult ? (
+        <div className="card notice stack" ref={showQuestion} role="alertdialog" aria-label="No winner picked">
           <strong>No winner picked. What happened?</strong>
           <div className="small muted">Draws and unfinished games are saved but don&apos;t count in stats.</div>
           <div className="row">

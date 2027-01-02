@@ -36,6 +36,7 @@ import { splitOwnerSuffix } from "./borrowed";
 import { guestDeckKey, splitGuestName } from "./guests";
 import { splitDeckCell } from "./migrate";
 import { getStore, onWrite, type RowChange } from "./store";
+import { findDoubles } from "./doubles";
 import { commanderFaction } from "./commanderFaction";
 import { isSymbol } from "./symbols";
 import { slugify } from "./util";
@@ -323,12 +324,21 @@ export function nextDayGameNo(games: Pick<Game, "date" | "day_game_no">[], date:
   return games.filter((g) => g.date === date).reduce((max, g) => Math.max(max, g.day_game_no), 0) + 1;
 }
 
-export const createGame = (input: GameInput, actor: Player) => oneAtATime("new-game", () => saveNewGame(input, actor));
+/** The game looks like one already logged: `like` is that one. */
+export class DoubleEntryError extends AppError {
+  constructor(public like: GameWithSeats) {
+    super("This game looks like one that's already logged.");
+  }
+}
 
-async function saveNewGame(input: GameInput, actor: Player): Promise<GameWithSeats> {
+/** Log a game. One that looks already logged is refused unless `evenIfDouble`, and then it's listed for an admin to check. */
+export const createGame = (input: GameInput, actor: Player, opts: { evenIfDouble?: boolean } = {}) =>
+  oneAtATime("new-game", () => saveNewGame(input, actor, !!opts.evenIfDouble));
+
+async function saveNewGame(input: GameInput, actor: Player, evenIfDouble: boolean): Promise<GameWithSeats> {
   // Read fresh, so a game someone else just logged gets its own number.
-  const [v, gameRows] = await Promise.all([validateGame(input), getStore().getRows("Games")]);
-  const existing = gameRows.map((r) => parse.game(r.data));
+  const [v, gameRows, seatRows] = await Promise.all([validateGame(input), getStore().getRows("Games"), getStore().getRows("GameSeats")]);
+  const existing = numberGames(gameRows.map((r) => parse.game(r.data)));
   const admin = isAdmin(actor);
   const game: Game = {
     game_id: newId("g"),
@@ -347,6 +357,11 @@ async function saveNewGame(input: GameInput, actor: Player): Promise<GameWithSea
     reject_reason: "",
   };
   const seats: GameSeat[] = v.seats.map((s) => ({ ...s, game_id: game.game_id }));
+  if (!evenIfDouble) {
+    const today = attachSeats(existing.filter((g) => g.date === v.date), seatRows.map((r) => parse.seat(r.data)));
+    const double = findDoubles([...today, { ...game, seats }]).find((d) => d.game.game_id === game.game_id);
+    if (double) throw new DoubleEntryError(double.like);
+  }
   const store = getStore();
   await Promise.all([store.appendRows("Games", [serialize.game(game)]), store.appendRows("GameSeats", seats.map(serialize.seat))]);
   await audit(actor, "game", game.game_id, "create", undefined, { ...game, seats });
@@ -463,6 +478,18 @@ export const approveGame = (id: string, actor: Player) => setGameStatus(id, acto
 export async function rejectGame(id: string, actor: Player, reason: string) {
   if (!reason.trim()) throw new AppError("Give a reason for rejecting");
   return setGameStatus(id, actor, "rejected", reason);
+}
+
+/** An admin checked two games that look alike: both were really played. */
+export async function keepBothGames(id: string, otherId: string, actor: Player) {
+  if (!isAdmin(actor)) throw new AppError("Only admins can review double entries");
+  await oneAtATime(id, async () => {
+    const [row] = await Promise.all([findGameRow(id), findGameRow(otherId)]);
+    const before = parse.game(row.data);
+    const after: Game = { ...before, separate_from: [...new Set([...(before.separate_from ?? []), otherId])] };
+    await getStore().updateRow("Games", row.index, serialize.game(after));
+    await audit(actor, "game", id, "not-a-double", undefined, { other: otherId });
+  });
 }
 
 export async function deleteGame(id: string, actor: Player) {
