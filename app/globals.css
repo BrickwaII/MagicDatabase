@@ -582,14 +582,11 @@ input, select, textarea { font-size: max(16px, 1em); }
 /* Q5: Won? is an outlined button; the winning seat turns gold. */
 .win-btn { border-color: var(--gold); color: var(--gold-text); background: transparent; }
 .seat-edit.won { background: color-mix(in srgb, var(--gold) 14%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 8px; padding: 6px; margin: -6px; }
-/* Q11: loading skeleton */
-.skeleton { display: flex; flex-direction: column; gap: 12px; }
-.sk { background: var(--surface-2); border-radius: 8px; animation: sk-pulse 1.2s ease-in-out infinite alternate; }
-.sk-title { height: 30px; width: 40%; }
-.sk-line { height: 16px; width: 65%; }
-.sk-card { height: 150px; }
-@keyframes sk-pulse { from { opacity: 1; } to { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+/* A thin line across the top while a tapped page loads; it waits a moment, so quick ones show nothing. */
+.link-hint { display: none; }
+.link-hint.on { display: block; position: fixed; inset: 0 0 auto; height: 3px; z-index: 6000; background: var(--gold); transform-origin: left; animation: link-hint 4s 0.2s cubic-bezier(0.1, 0.8, 0.3, 1) both; }
+@keyframes link-hint { from { transform: scaleX(0); } to { transform: scaleX(0.9); } }
+@media (prefers-reduced-motion: reduce) { .link-hint.on { animation-duration: 0.01s; } }
 
 /* ---------- Top bar ---------- */
 .topbar { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
