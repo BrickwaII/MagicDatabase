@@ -9,6 +9,7 @@ import { REVIEW_YEAR, reviewOpen } from "@/lib/review/data";
 import { stopViewAsPlayerAction } from "@/app/actions";
 import { getCurrentPlayer, getRealPlayer, viewingAsPlayer } from "@/lib/auth";
 import { listFeedback, listJoinRequests, listGames } from "@/lib/data";
+import { findDoubles } from "@/lib/doubles";
 import { isAdmin } from "@/lib/permissions";
 import { SignOutButton } from "@/components/AuthButtons";
 import { Dropdown } from "@/components/Dropdown";
@@ -30,9 +31,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const admin = isAdmin(me);
   const previewing = !admin && (await viewingAsPlayer()) && isAdmin(await getRealPlayer());
   // Admin counts: read together (one Sheets request, usually from the cache).
-  const [pending, newFeedback, joining] = admin
+  const [toReview, newFeedback, joining] = admin
     ? await Promise.all([
-        listGames({ status: "pending" }).then((g) => g.length),
+        listGames().then((g) => g.filter((x) => x.status === "pending").length + findDoubles(g).length),
         listFeedback().then((f) => f.filter((x) => x.status === "new").length),
         listJoinRequests().then((j) => j.length),
       ])
@@ -41,7 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const years = me ? yearOptions(await listGames({ status: "approved" }), year) : [];
   const theme = (await cookies()).get("theme")?.value;
   const themeAttr = theme === "light" || theme === "dark" ? theme : undefined;
-  const adminBadge = pending + newFeedback + joining;
+  const adminBadge = toReview + newFeedback + joining;
   const review = reviewOpen();
   return (
     <html lang="en" data-theme={themeAttr} className={`${barlow.variable} ${inter.variable} ${factionFont.variable}`}>
@@ -77,7 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                       }
                     >
                       <NavLink href="/queue">
-                        Queue{pending > 0 && <span className="badge count">{pending}</span>}
+                        Queue{toReview > 0 && <span className="badge count">{toReview}</span>}
                       </NavLink>
                       <NavLink href="/admin#join-requests">
                         Players &amp; invites{joining > 0 && <span className="badge count">{joining}</span>}

@@ -14,7 +14,7 @@ A website for our Commander group: friends sign in with Google, log games, manag
 | `/games/new` | Log a game: 3–6 seats in turn order, guests (untracked), borrowed decks, shared wins, draws and unfinished games, brackets, win conditions, extra rules, notes |
 | `/games` | Search games by date range, player and status |
 | `/games/:id` | View a game; edit it if you played in it (or you're an admin) |
-| `/queue` | Admin: approve or reject pending games (rejecting needs a reason); decks still waiting to be linked to a real card |
+| `/queue` | Admin: approve or reject pending games (rejecting needs a reason); check games that look logged twice; decks still waiting to be linked to a real card |
 | `/decks` | Decks per owner with records; add or edit your own |
 | `/stats` | Player, deck and turn-order stats with filters for pod size, bracket, ignored rules and hidden players (Guest hidden by default) |
 | `/admin` | Players and invite list, admin grants, win conditions and rules; `/admin/audit` shows the change log |
