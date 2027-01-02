@@ -17,22 +17,18 @@ const flagged = (...g: GameWithSeats[]) => findDoubles(g).length;
 
 describe("possible double entries", () => {
   it("flags an identical game that day, from one person or two", () => {
-    expect(findDoubles([entry(T, "sam"), entry(T, "sam")])).toMatchObject([{ differentPeople: false, differs: [] }]);
-    expect(findDoubles([entry(T, "sam"), entry(T, "alex")])).toMatchObject([{ differentPeople: true, differs: [] }]);
+    expect(findDoubles([entry(T, "sam"), entry(T, "sam")])).toMatchObject([{ differentPeople: false }]);
+    expect(findDoubles([entry(T, "sam"), entry(T, "alex")])).toMatchObject([{ differentPeople: true }]);
   });
-  it("leaves ordinary rematches alone", () => {
-    expect(flagged(entry(T, "sam"), entry("sam:goblins alex:elves* kim:zombies", "alex"))).toBe(0);
-    expect(flagged(entry(T, "sam"), entry("alex:elves sam:goblins* kim:zombies", "sam"))).toBe(0);
-    expect(flagged(entry(T, "sam"), entry(T, "alex", { date: "2027-01-03" }))).toBe(0);
-    expect(flagged(entry(T, "sam"), entry("sam:goblins* alex:elves lee:zombies", "alex"))).toBe(0);
-  });
-  it("is looser when two people logged it: one thing may differ", () => {
-    expect(findDoubles([entry(T, "sam"), entry("alex:elves sam:goblins* kim:zombies", "alex")])).toMatchObject([{ differs: ["turn order"] }]);
-    expect(findDoubles([entry(T, "sam"), entry("sam:goblins* alex:elves kim:dragons", "alex")])).toMatchObject([{ differs: ["decks"] }]);
-    expect(flagged(entry(T, "sam"), entry("alex:elves sam:goblins* kim:dragons", "alex"))).toBe(0);
-    const open = entry("sam:goblins alex:elves kim:zombies", "sam", { result: "unfinished" });
-    expect(findDoubles([open, entry(T, "alex")])).toMatchObject([{ differs: ["result"] }]);
-    expect(flagged(entry("sam:goblins alex:elves kim:zombies", "sam"), entry(T, "alex"))).toBe(0);
+  it("leaves a game alone when anything is different, whoever logged it", () => {
+    for (const by of ["sam", "alex"]) {
+      expect(flagged(entry(T, "sam"), entry("sam:goblins alex:elves* kim:zombies", by))).toBe(0); // winner
+      expect(flagged(entry(T, "sam"), entry("alex:elves sam:goblins* kim:zombies", by))).toBe(0); // turn order
+      expect(flagged(entry(T, "sam"), entry("sam:goblins* alex:elves kim:dragons", by))).toBe(0); // deck
+      expect(flagged(entry(T, "sam"), entry("sam:goblins* alex:elves lee:zombies", by))).toBe(0); // player
+      expect(flagged(entry(T, "sam"), entry("sam:goblins alex:elves kim:zombies", by))).toBe(0); // result
+      expect(flagged(entry(T, "sam"), entry(T, by, { date: "2027-01-03" }))).toBe(0); // day
+    }
   });
   it("compares guests by the deck they played", () => {
     expect(flagged(entry("sam:goblins* alex:elves RANDOM:Dragons", "sam"), entry("sam:goblins* alex:elves RANDOM:dragons", "sam"))).toBe(1);

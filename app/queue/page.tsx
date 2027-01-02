@@ -1,7 +1,7 @@
 import { deckSymbol } from "@/lib/symbols";
 import { approveGameAction, deleteGameAction, keepBothGamesAction, rejectGameAction } from "@/app/actions";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { doubleReason, findDoubles } from "@/lib/doubles";
+import { findDoubles } from "@/lib/doubles";
 import { GameCard } from "@/components/GameCard";
 import { BulkLink } from "@/components/BulkLink";
 import { requireAdmin } from "@/lib/auth";
@@ -57,7 +57,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
             <div key={d.game.game_id} className={`card stack double${d.differentPeople ? " two-people" : ""}`}>
               <div>
                 <strong>{d.differentPeople ? `Logged by both ${who(d.like.submitted_by)} and ${who(d.game.submitted_by)}` : `Logged twice by ${who(d.game.submitted_by)}`}</strong>
-                <div className="small muted">{doubleReason(d)}.</div>
+                <div className="small muted">Same players, decks, turn order and winner.</div>
               </div>
               <div className="double-pair">
                 {[d.like, d.game].map((g) => (
