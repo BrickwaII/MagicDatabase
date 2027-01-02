@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { doubleReason, findDoubles } from "@/lib/doubles";
+import { findDoubles } from "@/lib/doubles";
 import { approveGameAction, deleteGameAction, rejectGameAction } from "@/app/actions";
 import { Comments } from "@/components/Comments";
 import { GameCard, formatDate, resultLine } from "@/components/GameCard";
@@ -68,7 +68,7 @@ export default async function GamePage({
     <div className="stack">
       {double && twin && (
         <div className="notice small">
-          <strong>Possibly logged twice.</strong> {doubleReason(double)} in <Link href={`/games/${twin.game_id}`}>game {twin.day_game_no}</Link>, logged by{" "}
+          <strong>Possibly logged twice.</strong> The same players, decks, turn order and winner are in <Link href={`/games/${twin.game_id}`}>game {twin.day_game_no}</Link>, logged by{" "}
           {names.players.get(twin.submitted_by)?.display_name ?? twin.submitted_by}. {admin ? <Link href="/queue">Review it in the queue</Link> : "An admin will check it."}
         </div>
       )}
